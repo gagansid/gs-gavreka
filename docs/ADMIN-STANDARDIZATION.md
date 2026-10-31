@@ -42,3 +42,7 @@ Implementasi adalah dasar bersama yang dapat ditinjau. Jangan mengklaim seluruh 
 ## Koreksi dari screenshot filter
 
 Header tabel memakai flex dengan wrapper display:contents. Panel `.fi-ta-filters` kini memiliki order 10 dan flex-basis 100%, sehingga toolbar tetap pada baris pertama dan panel mendapat baris penuh. Date filter dibuat full-span dengan dua kolom; grid filter responsif 1/2/3 kolom. Reset dipindahkan ke footer. TrashedFilter eksplisit non-native agar sama dengan select status. Focus outline global dipersempit ke button/link; input kalender memakai focus wrapper. Cursor kalender, hover action, padding td, serta hover/focus FilePond diperbaiki. Tes 39/201 assertion dan build lulus; visual browser masih belum terverifikasi.
+
+## Single frame untuk card form
+
+Frame dimiliki form luar. Semua section di dalam shared create/edit, profil, dan pengaturan tidak lagi memiliki border luar, radius, shadow, atau background card tambahan. Padding schema luar dihapus supaya header dan body menyatu dengan footer. Header tetap memiliki separator horizontal. Frame tab pengaturan juga dilepas dalam card form. Pengujian 39 tes / 201 assertion lulus; build berhasil; tampilan langsung browser belum terverifikasi.

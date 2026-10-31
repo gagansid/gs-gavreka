@@ -91,7 +91,7 @@
 /* Standard admin card form: one footer, no overlapping sticky actions. */
 .fi-body .fi-input:focus-visible,.fi-body .fi-select-input:focus-visible{outline:none;box-shadow:none}
 .gv-record-form,.gv-settings-form{border:1px solid var(--border-color);border-radius:8px;background:var(--bg-surface);gap:0!important;overflow:visible}
-.gv-record-form>.fi-sc,.gv-settings-form>.fi-sc{padding:20px}
+.gv-record-form>.fi-sc,.gv-settings-form>.fi-sc{padding:0}
 .gv-record-form>.fi-sc-form-actions,.gv-record-form>.fi-sc-actions,.gv-form-actions{position:static!important;margin:0!important;padding:16px 20px!important;border-top:1px solid var(--border-color);background:var(--bg-surface-secondary);border-radius:0 0 8px 8px}
 .gv-record-form .fi-ac{justify-content:flex-end}
 .fi-section-header-heading,.fi-modal-heading,.fi-ta-header-heading{font-size:15px;font-weight:600;line-height:1.5}
@@ -107,7 +107,7 @@
 .fi-fo-file-upload .filepond--drop-label{min-height:100px}.fi-fo-file-upload .filepond--panel-root{background:var(--bg-surface-secondary);border:1px dashed var(--field-border);border-radius:8px}.fi-fo-file-upload .filepond--label-action{border:0;text-decoration:underline;text-underline-offset:3px}.fi-fo-file-upload .filepond--drop-label label{border:0!important;outline:0!important;box-shadow:none!important}.fi-fo-file-upload input[type=file]:focus-visible{outline:none}
 .gv-permission-toolbar,.gv-permission-group header{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:12px 0}.gv-permission-toolbar label,.gv-permission-group label{display:flex;align-items:center;gap:8px;font-size:13px}.gv-search{border:1px solid var(--field-border);border-radius:6px;max-width:360px;padding:8px 12px!important}.gv-permission-group{border-top:1px solid var(--border-color)}.gv-permission-options{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px;padding:8px 0 16px}
 .gv-workspace-dashboard{display:grid;gap:24px}.gv-kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:16px}.gv-kpis article{border:1px solid var(--border-color);border-radius:8px;padding:16px}.gv-kpis article>strong{display:block;font-size:28px;margin-block:8px}.gv-kpis p,.gv-metric-note{font-size:12px;color:var(--text-muted);line-height:1.6}.gv-metric-note{margin-bottom:16px}.gv-trend{width:100%;height:150px;margin-top:20px}.gv-status-bars>div{display:flex;gap:16px;align-items:center;padding-block:8px}.gv-status-bars span{width:150px}.gv-status-bars progress{flex:1;accent-color:var(--primary);height:8px}.gv-dashboard-tables{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px}.gv-compact-table{width:100%;font-size:13px;border-collapse:collapse}.gv-compact-table td,.gv-compact-table th{padding:8px;text-align:left;border-bottom:1px solid var(--border-color)}@media(max-width:800px){.gv-dashboard-tables{grid-template-columns:1fr}}
-.gv-record-form>.fi-sc:last-child{padding:16px 20px!important;border-top:1px solid var(--border-color);background:var(--bg-surface-secondary);border-radius:0 0 8px 8px}.gv-record-form>.fi-sc:last-child .fi-ac{justify-content:flex-end}.gv-record-form>.fi-sc:first-child>.fi-grid-col>.fi-sc-component>.fi-section{border:0;box-shadow:none}
+.gv-record-form>.fi-sc:last-child{padding:16px 20px!important;border-top:1px solid var(--border-color);background:var(--bg-surface-secondary);border-radius:0 0 8px 8px}.gv-record-form>.fi-sc:last-child .fi-ac{justify-content:flex-end}
 .fi-modal-footer .fi-ac-btn-action[name=cancel]{order:0}.fi-modal-footer .fi-ac-btn-action[name=submit]{order:1}
 
 /* Filters share the toolbar flex container through display:contents: reserve a full row. */
@@ -126,3 +126,13 @@
 .fi-body .fi-fo-file-upload .filepond--label-action,.fi-body .fi-fo-file-upload .filepond--label-action:hover{border:0!important;background:transparent!important;box-shadow:none!important;outline:none;text-decoration:underline;text-underline-offset:3px}
 .fi-body .fi-fo-file-upload .filepond--root:hover .filepond--panel-root{background:var(--primary-lt);border-color:var(--primary)}
 .fi-body .fi-fo-file-upload .filepond--root:focus-within .filepond--panel-root{border-color:var(--primary);box-shadow:0 0 0 3px var(--field-focus-ring)}
+
+/* The form owns the card frame; sections inside it are header/body groups. */
+.fi-body :is(.gv-record-form,.gv-settings-form) .fi-section:not(.fi-aside){border:0;border-radius:0;box-shadow:none;background:transparent}
+.fi-body :is(.gv-record-form,.gv-settings-form) .fi-section-content-ctn{border-radius:0}
+.fi-body :is(.gv-record-form,.gv-settings-form) .fi-section-header{border-radius:0;border-bottom:1px solid var(--border-color);padding:16px 24px}
+.fi-body :is(.gv-record-form,.gv-settings-form) .fi-section-content{padding:24px}
+.fi-body :is(.gv-record-form,.gv-settings-form) .fi-section-header+.fi-section-content-ctn{border-top:0}
+.fi-body .gv-settings-form :is(.fi-tabs,.fi-sc-tabs){border:0;border-radius:0;box-shadow:none;background:transparent}
+.fi-body .gv-settings-form .fi-tabs-content{padding:24px}
+@media(max-width:40rem){.fi-body :is(.gv-record-form,.gv-settings-form) .fi-section-header{padding:16px}.fi-body :is(.gv-record-form,.gv-settings-form) .fi-section-content,.fi-body .gv-settings-form .fi-tabs-content{padding:16px}}
