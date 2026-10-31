@@ -38,3 +38,7 @@
 Akses browser sebelumnya ditolak; tidak dicoba lewat jalur lain. Tidak ada screenshot baru desktop/mobile. Tes backend tidak membuktikan stacking dropdown, urutan visual tombol modal, hover upload, kalender atau focus trap di browser. Select-all/indeterminate permission memakai Alpine; persistence relationship teruji, interaksi checkbox perlu pemeriksaan browser. Nomor halaman dan positioning footer juga harus ditinjau secara visual. Label audit memakai kamus admin jika tersedia dan humanized field name sebagai fallback.
 
 Implementasi adalah dasar bersama yang dapat ditinjau. Jangan mengklaim seluruh acceptance visual telah lulus sampai diuji di browser yang diizinkan.
+
+## Koreksi dari screenshot filter
+
+Header tabel memakai flex dengan wrapper display:contents. Panel `.fi-ta-filters` kini memiliki order 10 dan flex-basis 100%, sehingga toolbar tetap pada baris pertama dan panel mendapat baris penuh. Date filter dibuat full-span dengan dua kolom; grid filter responsif 1/2/3 kolom. Reset dipindahkan ke footer. TrashedFilter eksplisit non-native agar sama dengan select status. Focus outline global dipersempit ke button/link; input kalender memakai focus wrapper. Cursor kalender, hover action, padding td, serta hover/focus FilePond diperbaiki. Tes 39/201 assertion dan build lulus; visual browser masih belum terverifikasi.

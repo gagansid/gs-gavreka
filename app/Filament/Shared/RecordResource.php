@@ -204,7 +204,7 @@ class RecordResource extends Resource
         }
         $columns[] = TextColumn::make('updated_at')->label(__('admin.updated'))->since()->sortable();
 
-        $filters = [TrashedFilter::make()];
+        $filters = [TrashedFilter::make()->native(false)];
         $select = fn ($field, $label) => SelectFilter::make($field)->label($label)->native(false);
         if ($name === 'Category') {
             $filters[] = $select('type', __('admin.category'))->options(['post' => __('admin.models.Post'), 'project' => __('admin.models.Project')]);
@@ -237,7 +237,7 @@ class RecordResource extends Resource
         if ($name === 'Project') {
             $filters[] = $select('members', __('admin.members'))->relationship('members', 'name')->searchable();
         }
-        $filters[] = Filter::make('date')->schema([
+        $filters[] = Filter::make('date')->columnSpanFull()->columns(2)->schema([
             DatePicker::make('from')->label(__('admin.from')),
             DatePicker::make('until')->label(__('admin.until'))->afterOrEqual('from'),
         ])->query(fn ($query, $data) => $query->when($data['from'] ?? null, fn ($q, $date) => $q->whereDate('updated_at', '>=', $date))->when($data['until'] ?? null, fn ($q, $date) => $q->whereDate('updated_at', '<=', $date)));

@@ -16,6 +16,7 @@ use Filament\Schemas\Components\Form;
 use Filament\Support\Enums\Alignment;
 use Filament\Support\Facades\FilamentIcon;
 use Filament\Tables\Enums\FiltersLayout;
+use Filament\Tables\Enums\FiltersResetActionPosition;
 use Filament\Tables\Table;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\ServiceProvider;
@@ -31,7 +32,7 @@ class AppServiceProvider extends ServiceProvider
         Form::configureUsing(fn ($form) => $form->extraAttributes(['novalidate' => true]));
         Select::configureUsing(fn ($field) => $field->native(false));
         DateTimePicker::configureUsing(fn ($field) => $field->native(false)->suffixIcon('heroicon-o-calendar-days'));
-        Table::configureUsing(fn ($table) => $table->filtersLayout(FiltersLayout::AboveContentCollapsible)->deferFilters()->filtersFormColumns(3)->paginated([5, 10, 25, 50, 100])->extremePaginationLinks()->searchPlaceholder(__('ui.search')));
+        Table::configureUsing(fn ($table) => $table->filtersLayout(FiltersLayout::AboveContentCollapsible)->deferFilters()->filtersFormColumns(['default' => 1, 'md' => 2, 'xl' => 3])->filtersResetActionPosition(FiltersResetActionPosition::Footer)->paginated([5, 10, 25, 50, 100])->extremePaginationLinks()->searchPlaceholder(__('ui.search')));
         Action::configureUsing(function ($action) {
             $action->modalFooterActionsAlignment(Alignment::End);
             if ($action instanceof CreateAction) {
