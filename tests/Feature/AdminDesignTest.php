@@ -100,4 +100,15 @@ class AdminDesignTest extends TestCase
         $this->assertTrue(Cookie::hasQueued($cookieName));
         $this->assertNotEmpty($owner->fresh()->getRememberToken());
     }
+
+    public function test_login_uses_inline_email_validation_instead_of_browser_validation(): void
+    {
+        $this->get('/admin/login')->assertOk()->assertSee('novalidate', false);
+        Livewire::test(Login::class)->fillForm(['email' => 'asda', 'password' => 'password'])
+            ->call('authenticate')->assertHasFormErrors(['email' => 'email']);
+        $this->assertGuest();
+        Livewire::test(Login::class)->fillForm(['email' => '', 'password' => ''])
+            ->call('authenticate')->assertHasFormErrors(['email' => 'required', 'password' => 'required']);
+        $this->assertGuest();
+    }
 }

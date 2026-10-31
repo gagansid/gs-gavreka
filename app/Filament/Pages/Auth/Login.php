@@ -17,6 +17,11 @@ class Login extends \Filament\Auth\Pages\Login
         return __('ui.login_subheading');
     }
 
+    public function getFormContentComponent(): Component
+    {
+        return parent::getFormContentComponent()->extraAttributes(['novalidate' => true]);
+    }
+
     public function form(Schema $schema): Schema
     {
         return $schema->components([
