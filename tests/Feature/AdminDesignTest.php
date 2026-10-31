@@ -5,18 +5,24 @@ namespace Tests\Feature;
 use App\Filament\Pages\Auth\Login;
 use App\Filament\Resources\CategoryHandlers\ListRecords;
 use App\Filament\Resources\PostResource;
+use App\Filament\Resources\RoleHandlers\CreateRecord;
 use App\Filament\Shared\Badge;
 use App\Filament\Shared\Theme;
+use App\Filament\Widgets\PublishingWorkspace;
 use App\Models\Category;
+use App\Models\Permission;
 use App\Models\Post;
 use App\Models\PostTranslation;
 use App\Models\PublicationStatus;
+use App\Models\Role;
 use App\Models\User;
 use App\Services\SiteSettings;
 use Filament\Actions\Testing\TestAction;
 use Filament\Facades\Filament;
+use Filament\Tables\Enums\FiltersLayout;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Cookie;
+use Livewire\Attributes\Url;
 use Livewire\Livewire;
 use Tests\TestCase;
 
@@ -110,5 +116,44 @@ class AdminDesignTest extends TestCase
         Livewire::test(Login::class)->fillForm(['email' => '', 'password' => ''])
             ->call('authenticate')->assertHasFormErrors(['email' => 'required', 'password' => 'required']);
         $this->assertGuest();
+    }
+
+    public function test_table_filters_are_deferred_and_not_url_bound_and_master_search_works(): void
+    {
+        $owner = User::factory()->create();
+        $owner->assignRole('Owner');
+        $this->actingAs($owner);
+        $category = Category::create(['name' => ['id' => 'Karya unik', 'en' => 'Unique work'], 'slug' => 'unique-work', 'type' => 'post']);
+        $live = Livewire::test(ListRecords::class)->searchTable('Karya unik')->assertCanSeeTableRecords([$category]);
+        $this->assertTrue($live->instance()->getTable()->hasDeferredFilters());
+        $this->assertSame(FiltersLayout::AboveContentCollapsible, $live->instance()->getTable()->getFiltersLayout());
+        $this->assertSame([], (new \ReflectionProperty(ListRecords::class, 'tableFilters'))->getAttributes(Url::class));
+        $this->assertSame([5, 10, 25, 50, 100], $live->instance()->getTable()->getPaginationPageOptions());
+    }
+
+    public function test_grouped_permission_form_saves_selected_grants(): void
+    {
+        $owner = User::factory()->create();
+        $owner->assignRole('Owner');
+        $this->actingAs($owner);
+        $ids = Permission::whereIn('name', ['posts.view', 'posts.create'])->pluck('id')->all();
+        Livewire::test(CreateRecord::class)->fillForm(['name' => 'Limited writer', 'permissions' => $ids])->call('create')->assertHasNoFormErrors();
+        $role = Role::where('name', 'Limited writer')->firstOrFail();
+        $this->assertEqualsCanonicalizing($ids, $role->permissions->modelKeys());
+    }
+
+    public function test_workspace_statistics_respect_ownership_and_zero_baseline(): void
+    {
+        $writer = User::factory()->create();
+        $writer->assignRole('Content Writer');
+        $other = User::factory()->create();
+        Post::create(['author_id' => $writer->id]);
+        Post::create(['author_id' => $other->id]);
+        $this->actingAs($writer);
+        $data = app(PublishingWorkspace::class)->data();
+        $this->assertCount(1, $data['metrics']);
+        $this->assertSame(1, $data['metrics'][0]['total']);
+        $this->assertNull($data['metrics'][0]['percent']);
+        $this->assertSame(1, array_sum($data['trend']));
     }
 }

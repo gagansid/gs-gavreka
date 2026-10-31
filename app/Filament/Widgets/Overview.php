@@ -21,7 +21,7 @@ class Overview extends StatsOverviewWidget
         if (auth()->user()->can('projects.view')) {
             $stats[] = Stat::make(__('admin.models.Project'), ProjectResource::getEloquentQuery()->withoutTrashed()->count())->icon('heroicon-o-cube');
         }
-        foreach (['draft', 'in_review', 'scheduled'] as $code) {
+        foreach (['draft', 'in_review', 'scheduled', 'published'] as $code) {
             $count = 0;
             foreach ([PostTranslationResource::class, ProjectTranslationResource::class] as $resource) {
                 if ($resource::canViewAny()) {

@@ -55,8 +55,8 @@ class ActivityResource extends Resource
             }), TextColumn::make('description')->label(__('admin.description'))->searchable(),
             TextColumn::make('subject_id')->label('ID')->searchable()->limit(12), TextColumn::make('properties.locale')->label(__('admin.language')),
         ])->defaultSort('created_at', 'desc')->filters([
-            SelectFilter::make('event')->options(['created' => 'Created', 'updated' => 'Updated', 'deleted' => 'Deleted', 'restored' => 'Restored', 'force_deleted' => 'Permanently deleted', 'relations_updated' => 'Relations updated']),
-            SelectFilter::make('subject_type')->label(__('admin.module'))->options(fn () => Activity::distinct()->pluck('subject_type', 'subject_type')->filter()->all()),
+            SelectFilter::make('event')->native(false)->options(['created' => 'Created', 'updated' => 'Updated', 'deleted' => 'Deleted', 'restored' => 'Restored', 'force_deleted' => 'Permanently deleted', 'relations_updated' => 'Relations updated']),
+            SelectFilter::make('subject_type')->native(false)->label(__('admin.module'))->options(fn () => Activity::distinct()->pluck('subject_type', 'subject_type')->filter()->all()),
             Filter::make('date')->schema([DatePicker::make('from')->label(__('admin.from')), DatePicker::make('until')->label(__('admin.until'))])->query(fn (Builder $query, array $data) => $query->when($data['from'] ?? null, fn ($q, $d) => $q->whereDate('created_at', '>=', $d))->when($data['until'] ?? null, fn ($q, $d) => $q->whereDate('created_at', '<=', $d))),
         ])->recordActions([Action::make('changes')->label(__('admin.changes'))->icon('heroicon-o-eye')->iconButton()->color('gray')->tooltip(__('admin.changes'))->modalHeading(__('admin.changes'))->modalContent(fn (Activity $record) => view('filament.audit-diff', ['record' => $record]))->modalSubmitAction(false)->modalCancelActionLabel(__('admin.close'))]);
     }

@@ -4,7 +4,7 @@ namespace App\Filament\Pages;
 
 use App\Filament\Shared\Concerns\HasIconBreadcrumbs;
 use App\Filament\Widgets\Overview;
-use Filament\Widgets\AccountWidget;
+use App\Filament\Widgets\PublishingWorkspace;
 
 class Dashboard extends \Filament\Pages\Dashboard
 {
@@ -22,6 +22,6 @@ class Dashboard extends \Filament\Pages\Dashboard
 
     public function getWidgets(): array
     {
-        return [Overview::class, AccountWidget::class];
+        return [Overview::class, PublishingWorkspace::class];
     }
 }

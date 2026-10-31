@@ -4,7 +4,7 @@ namespace App\Filament\Resources\ActivityHandlers;
 
 use App\Filament\Resources\ActivityResource;
 
-class ListRecords extends \Filament\Resources\Pages\ListRecords
+class ListRecords extends \App\Filament\Shared\ListRecords
 {
     protected static string $resource = ActivityResource::class;
 }

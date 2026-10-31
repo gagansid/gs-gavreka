@@ -1,6 +1,9 @@
 <?php
 
 return [
+    'search' => 'Search…',
+    'add' => 'Add',
+    'select_all' => 'Select all',
     'bio' => 'About me',
     'profile_photo' => 'Profile photo',
     'account_security' => 'Account security',

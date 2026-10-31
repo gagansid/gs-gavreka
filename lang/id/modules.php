@@ -1,0 +1,3 @@
+<?php
+
+return ['posts' => 'Tulisan', 'projects' => 'Proyek', 'pages' => 'Halaman', 'media' => 'Media', 'taxonomy' => 'Taksonomi', 'statuses' => 'Status', 'messages' => 'Pesan', 'users' => 'Pengguna', 'access' => 'Hak akses', 'publication' => 'Penerbitan', 'settings' => 'Pengaturan', 'audit' => 'Audit', 'dashboard' => 'Beranda'];

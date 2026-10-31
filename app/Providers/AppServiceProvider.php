@@ -7,8 +7,16 @@ use App\Models\PostTranslation;
 use App\Models\ProjectTranslation;
 use App\Observers\PublishingObserver;
 use App\Policies\RecordPolicy;
+use Filament\Actions\Action;
+use Filament\Actions\CreateAction;
+use Filament\Forms\Components\DateTimePicker;
+use Filament\Forms\Components\Select;
 use Filament\Pages\BasePage;
+use Filament\Schemas\Components\Form;
+use Filament\Support\Enums\Alignment;
 use Filament\Support\Facades\FilamentIcon;
+use Filament\Tables\Enums\FiltersLayout;
+use Filament\Tables\Table;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\ServiceProvider;
 
@@ -19,7 +27,17 @@ class AppServiceProvider extends ServiceProvider
     public function boot(): void
     {
         FilamentIcon::register(Icons::aliases());
-        BasePage::stickyFormActions();
+        BasePage::stickyFormActions(false);
+        Form::configureUsing(fn ($form) => $form->extraAttributes(['novalidate' => true]));
+        Select::configureUsing(fn ($field) => $field->native(false));
+        DateTimePicker::configureUsing(fn ($field) => $field->native(false)->suffixIcon('heroicon-o-calendar-days'));
+        Table::configureUsing(fn ($table) => $table->filtersLayout(FiltersLayout::AboveContentCollapsible)->deferFilters()->filtersFormColumns(3)->paginated([5, 10, 25, 50, 100])->extremePaginationLinks()->searchPlaceholder(__('ui.search')));
+        Action::configureUsing(function ($action) {
+            $action->modalFooterActionsAlignment(Alignment::End);
+            if ($action instanceof CreateAction) {
+                $action->label(__('ui.add'))->icon('heroicon-o-plus');
+            }
+        });
         PostTranslation::observe(PublishingObserver::class);
         ProjectTranslation::observe(PublishingObserver::class);
 

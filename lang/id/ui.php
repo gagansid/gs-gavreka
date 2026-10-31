@@ -1,6 +1,9 @@
 <?php
 
 return [
+    'search' => 'Cari…',
+    'add' => 'Tambah',
+    'select_all' => 'Pilih semua',
     'bio' => 'Tentang saya',
     'profile_photo' => 'Foto profil',
     'account_security' => 'Keamanan akun',

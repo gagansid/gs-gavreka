@@ -84,7 +84,7 @@ class ResourceFields
             return [TextInput::make('name')->label(__('admin.name'))->required()->maxLength(150), TextInput::make('email')->email()->required()->unique(ignoreRecord: true)->maxLength(254), TextInput::make('password')->password()->minLength(12)->required(fn ($operation) => $operation === 'create')->dehydrated(fn ($state) => filled($state)), $locale(), Toggle::make('is_active')->label(__('admin.active'))->default(true)->disabled(fn ($record) => $record?->id === auth()->id()), Select::make('roles')->label(__('admin.roles'))->relationship('roles', 'name')->multiple()->preload()->required()->disabled(fn () => ! auth()->user()->can('access.update'))->dehydrated(fn () => auth()->user()->can('access.update'))];
         }
         if ($name === 'Role') {
-            return [TextInput::make('name')->label(__('admin.name'))->required()->maxLength(100)->unique(ignoreRecord: true)->disabled(fn ($record) => $record?->name === 'Owner'), CheckboxList::make('permissions')->relationship('permissions', 'name')->columns(3)->columnSpanFull()->searchable()->disabled(fn ($record) => $record?->name === 'Owner')];
+            return [TextInput::make('name')->label(__('admin.name'))->required()->maxLength(100)->unique(ignoreRecord: true)->disabled(fn ($record) => $record?->name === 'Owner'), CheckboxList::make('permissions')->relationship('permissions', 'name')->view('filament.permission-picker')->columns(3)->columnSpanFull()->searchable()->disabled(fn ($record) => $record?->name === 'Owner')];
         }
         if ($name === 'Media') {
             return [TextInput::make('name')->label(__('admin.name'))->required()->maxLength(150), self::image('path')->required(), TextInput::make('alt')->maxLength(255)];

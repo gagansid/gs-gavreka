@@ -88,3 +88,24 @@
 
 .fi-auth-shell .gv-login-options{align-items:center;column-gap:12px;row-gap:8px}
 .fi-auth-shell .gv-login-options .fi-fo-checkbox{min-height:24px}
+/* Standard admin card form: one footer, no overlapping sticky actions. */
+.fi-body .fi-input:focus-visible,.fi-body .fi-select-input:focus-visible{outline:none;box-shadow:none}
+.gv-record-form,.gv-settings-form{border:1px solid var(--border-color);border-radius:8px;background:var(--bg-surface);gap:0!important;overflow:visible}
+.gv-record-form>.fi-sc,.gv-settings-form>.fi-sc{padding:20px}
+.gv-record-form>.fi-sc-form-actions,.gv-record-form>.fi-sc-actions,.gv-form-actions{position:static!important;margin:0!important;padding:16px 20px!important;border-top:1px solid var(--border-color);background:var(--bg-surface-secondary);border-radius:0 0 8px 8px}
+.gv-record-form .fi-ac{justify-content:flex-end}
+.fi-section-header-heading,.fi-modal-heading,.fi-ta-header-heading{font-size:15px;font-weight:600;line-height:1.5}
+.fi-modal-footer .fi-ac{justify-content:flex-end}
+.fi-body .fi-ta-cell{padding-block:4px!important}.fi-ta-cell .fi-ta-text{padding-block:6px!important}.fi-ta-cell .fi-icon-btn{min-height:28px}
+.fi-ta-header-cell{height:40px}.fi-ta-row{height:42px}
+.fi-pagination-items{gap:4px}.fi-pagination-item{border-radius:6px;overflow:hidden}
+.fi-dropdown-panel,.fi-fo-select-options-ctn{z-index:60}
+.fi-modal-window .fi-section{border:0!important;box-shadow:none!important;background:transparent}.fi-modal-window .fi-section-header{display:none}.fi-modal-window .fi-section-content{padding:0}
+.audit-diff pre{margin:0!important;padding:4px!important;line-height:1.5;max-width:none!important;font-size:12px}
+.audit-diff td,.audit-diff th{padding:8px!important}.audit-diff label{display:flex;gap:8px;align-items:center;margin-top:12px}.audit-diff table{table-layout:fixed}.audit-diff th:first-child{width:24%}
+.fi-ta-filters-above-content-ctn{padding:16px;background:var(--bg-surface-secondary);border-block:1px solid var(--border-color)}
+.fi-fo-file-upload .filepond--drop-label{min-height:100px}.fi-fo-file-upload .filepond--panel-root{background:var(--bg-surface-secondary);border:1px dashed var(--field-border);border-radius:8px}.fi-fo-file-upload .filepond--label-action{border:0;text-decoration:underline;text-underline-offset:3px}.fi-fo-file-upload .filepond--drop-label label{border:0!important;outline:0!important;box-shadow:none!important}.fi-fo-file-upload input[type=file]:focus-visible{outline:none}
+.gv-permission-toolbar,.gv-permission-group header{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:12px 0}.gv-permission-toolbar label,.gv-permission-group label{display:flex;align-items:center;gap:8px;font-size:13px}.gv-search{border:1px solid var(--field-border);border-radius:6px;max-width:360px;padding:8px 12px!important}.gv-permission-group{border-top:1px solid var(--border-color)}.gv-permission-options{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px;padding:8px 0 16px}
+.gv-workspace-dashboard{display:grid;gap:24px}.gv-kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:16px}.gv-kpis article{border:1px solid var(--border-color);border-radius:8px;padding:16px}.gv-kpis article>strong{display:block;font-size:28px;margin-block:8px}.gv-kpis p,.gv-metric-note{font-size:12px;color:var(--text-muted);line-height:1.6}.gv-metric-note{margin-bottom:16px}.gv-trend{width:100%;height:150px;margin-top:20px}.gv-status-bars>div{display:flex;gap:16px;align-items:center;padding-block:8px}.gv-status-bars span{width:150px}.gv-status-bars progress{flex:1;accent-color:var(--primary);height:8px}.gv-dashboard-tables{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px}.gv-compact-table{width:100%;font-size:13px;border-collapse:collapse}.gv-compact-table td,.gv-compact-table th{padding:8px;text-align:left;border-bottom:1px solid var(--border-color)}@media(max-width:800px){.gv-dashboard-tables{grid-template-columns:1fr}}
+.gv-record-form>.fi-sc:last-child{padding:16px 20px!important;border-top:1px solid var(--border-color);background:var(--bg-surface-secondary);border-radius:0 0 8px 8px}.gv-record-form>.fi-sc:last-child .fi-ac{justify-content:flex-end}.gv-record-form>.fi-sc:first-child>.fi-grid-col>.fi-sc-component>.fi-section{border:0;box-shadow:none}
+.fi-modal-footer .fi-ac-btn-action[name=cancel]{order:0}.fi-modal-footer .fi-ac-btn-action[name=submit]{order:1}
