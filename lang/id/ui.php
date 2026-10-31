@@ -1,6 +1,12 @@
 <?php
 
-return ['login_subheading' => 'Panel pengelola Gavreka',
+return [
+    'bio' => 'Tentang saya',
+    'profile_photo' => 'Foto profil',
+    'account_security' => 'Keamanan akun',
+    'taxonomy' => 'Taksonomi',
+    'publishing' => 'Penerbitan',
+    'system' => 'Sistem', 'login_subheading' => 'Panel pengelola Gavreka',
     'login_heading' => 'Pusat kendali konten dan karya',
     'login_description' => 'Kelola tulisan, proyek, dan kolaborasi dalam satu ruang kerja.',
     'login_content' => 'Tulisan & penerbitan multibahasa',

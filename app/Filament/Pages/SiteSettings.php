@@ -29,6 +29,8 @@ class SiteSettings extends Page implements HasForms
 
     protected static string|\BackedEnum|null $navigationIcon = 'heroicon-o-cog-6-tooth';
 
+    protected static ?int $navigationSort = 90;
+
     protected string $view = 'filament.pages.site-settings';
 
     public ?array $data = [];
@@ -57,7 +59,7 @@ class SiteSettings extends Page implements HasForms
 
     public static function getNavigationGroup(): string|\UnitEnum|null
     {
-        return __('admin.management');
+        return __('ui.system');
     }
 
     public function mount(): void
@@ -76,20 +78,20 @@ class SiteSettings extends Page implements HasForms
                 $input('site_name', 'Nama brand / Brand name')->required(), $input('contact_email', 'Email kontak / Contact email')->email(),
                 $input('tagline_id', 'Tagline (Indonesia)'), $input('tagline_en', 'Tagline (English)'), Textarea::make('hero_title_id')->label('Judul beranda (Indonesia)')->maxLength(200), Textarea::make('hero_title_en')->label('Home heading (English)')->maxLength(200), Textarea::make('hero_desc_id')->label('Deskripsi beranda (Indonesia)')->maxLength(1000), Textarea::make('hero_desc_en')->label('Home description (English)')->maxLength(1000),
                 $input('social_github', 'GitHub')->url(), $input('social_instagram', 'Instagram')->url(), $input('social_linkedin', 'LinkedIn')->url(),
-                Select::make('timezone')->label('Zona waktu / Timezone')->options(array_combine(\DateTimeZone::listIdentifiers(), \DateTimeZone::listIdentifiers()))->searchable()->required(),
-                Select::make('date_format')->label('Format tanggal / Date format')->options(['d M Y' => '31 Oct 2026', 'd/m/Y' => '31/10/2026', 'Y-m-d' => '2026-10-31'])->default('d M Y'), Select::make('time_format')->label('Format jam / Time format')->options(['H:i' => '24-hour', 'h:i A' => '12-hour'])->default('H:i'),
-                Select::make('media_types')->label('Tipe gambar / Image types')->options(['image/jpeg' => 'JPEG', 'image/png' => 'PNG', 'image/webp' => 'WebP'])->multiple()->minItems(1)->default(['image/jpeg', 'image/png', 'image/webp']), TextInput::make('image_max_dimension')->label('Dimensi gambar maksimal (px) / Image size limit')->numeric()->minValue(320)->maxValue(4096)->default(1920),
-                TextInput::make('posts_per_page')->label('Konten per halaman / Items per page')->numeric()->minValue(1)->maxValue(50)->required(),
-                TextInput::make('upload_max_kb')->label('Batas unggahan (KB) / Upload limit')->numeric()->minValue(100)->maxValue(10240)->required(),
+                Select::make('timezone')->label(__('fields.timezone'))->options(array_combine(\DateTimeZone::listIdentifiers(), \DateTimeZone::listIdentifiers()))->searchable()->required(),
+                Select::make('date_format')->label(__('fields.date_format'))->options(['d M Y' => '31 Oct 2026', 'd/m/Y' => '31/10/2026', 'Y-m-d' => '2026-10-31'])->default('d M Y'), Select::make('time_format')->label(__('fields.time_format'))->options(['H:i' => '24-hour', 'h:i A' => '12-hour'])->default('H:i'),
+                Select::make('media_types')->label(__('fields.image_types'))->options(['image/jpeg' => 'JPEG', 'image/png' => 'PNG', 'image/webp' => 'WebP'])->multiple()->minItems(1)->default(['image/jpeg', 'image/png', 'image/webp']), TextInput::make('image_max_dimension')->label(__('fields.image_size_limit'))->numeric()->minValue(320)->maxValue(4096)->default(1920),
+                TextInput::make('posts_per_page')->label(__('fields.items_per_page'))->numeric()->minValue(1)->maxValue(50)->required(),
+                TextInput::make('upload_max_kb')->label(__('fields.upload_limit'))->numeric()->minValue(100)->maxValue(10240)->required(),
                 Textarea::make('seo_description_id')->label('Deskripsi SEO (Indonesia)')->maxLength(500), Textarea::make('seo_description_en')->label('SEO description (English)')->maxLength(500),
-                ResourceFields::image('share_image'), Toggle::make('search_indexing')->label('Izinkan mesin pencari / Allow search indexing'),
-                Toggle::make('maintenance')->label('Mode pemeliharaan / Maintenance mode'),
+                ResourceFields::image('share_image'), Toggle::make('search_indexing')->label(__('fields.allow_search_indexing')),
+                Toggle::make('maintenance')->label(__('fields.maintenance_mode')),
                 Textarea::make('maintenance_message_id')->label('Pesan pemeliharaan (Indonesia)')->maxLength(500), Textarea::make('maintenance_message_en')->label('Maintenance message (English)')->maxLength(500),
-                TextInput::make('trash_retention_days')->label('Retensi sampah (hari) / Trash retention days')->numeric()->minValue(0)->maxValue(3650)->helperText('0 = simpan sampai dihapus manual. Tidak ada penghapusan otomatis pada versi ini.'),
-                TextInput::make('audit_retention_days')->label('Retensi log (hari) / Audit retention days')->numeric()->minValue(0)->maxValue(3650)->helperText('0 = simpan tanpa batas. Penghapusan log hanya melalui proses operasional terkontrol.'),
+                TextInput::make('trash_retention_days')->label(__('fields.trash_retention_days'))->numeric()->minValue(0)->maxValue(3650)->helperText('0 = simpan sampai dihapus manual. Tidak ada penghapusan otomatis pada versi ini.'),
+                TextInput::make('audit_retention_days')->label(__('fields.audit_retention_days'))->numeric()->minValue(0)->maxValue(3650)->helperText('0 = simpan tanpa batas. Penghapusan log hanya melalui proses operasional terkontrol.'),
             ]),
             $tab('appearance', [
-                Select::make('theme_preset')->label('Preset tema / Theme preset')->options(['navy' => 'Gavreka Navy', 'teal' => 'Forest Teal', 'violet' => 'Creative Violet'])->live()->afterStateUpdated(function ($state, Set $set) {
+                Select::make('theme_preset')->label(__('fields.theme_preset'))->options(['navy' => 'Gavreka Navy', 'teal' => 'Forest Teal', 'violet' => 'Creative Violet'])->live()->afterStateUpdated(function ($state, Set $set) {
                     $palettes = ['navy' => ['#2d4282', '#2d4282', '#b8c0d4'], 'teal' => ['#0f766e', '#134e4a', '#99f6e4'], 'violet' => ['#6d28d9', '#2e1065', '#c4b5fd']];
                     if (isset($palettes[$state])) {
                         foreach (['primary_color', 'sidebar_color', 'accent_color'] as $i => $key) {
@@ -98,19 +100,19 @@ class SiteSettings extends Page implements HasForms
                     }
                 }),
 
-                ColorPicker::make('primary_color')->live()->label('Warna utama admin / Admin primary')->required()->regex('/^#[0-9a-fA-F]{6}$/'),
-                ColorPicker::make('sidebar_color')->live()->label('Warna sidebar / Sidebar color')->required()->regex('/^#[0-9a-fA-F]{6}$/'),
-                ColorPicker::make('accent_color')->label('Aksen sidebar / Sidebar accent')->required()->regex('/^#[0-9a-fA-F]{6}$/'),
-                ColorPicker::make('public_primary_color')->label('Warna website publik / Public primary')->regex('/^#[0-9a-fA-F]{6}$/'),
+                ColorPicker::make('primary_color')->live()->label(__('fields.admin_primary'))->required()->regex('/^#[0-9a-fA-F]{6}$/'),
+                ColorPicker::make('sidebar_color')->live()->label(__('fields.sidebar_color'))->required()->regex('/^#[0-9a-fA-F]{6}$/'),
+                ColorPicker::make('accent_color')->label(__('fields.sidebar_accent'))->required()->regex('/^#[0-9a-fA-F]{6}$/'),
+                ColorPicker::make('public_primary_color')->label(__('fields.public_primary'))->regex('/^#[0-9a-fA-F]{6}$/'),
                 ResourceFields::image('logo'), ResourceFields::image('favicon'),
-                Select::make('theme_mode')->label('Mode bawaan / Default mode')->options(['light' => 'Light', 'dark' => 'Dark', 'system' => 'System'])->default('light'),
+                Select::make('theme_mode')->label(__('fields.default_mode'))->options(['light' => 'Light', 'dark' => 'Dark', 'system' => 'System'])->default('light'),
             ]),
-            $tab('security', [Toggle::make('require_2fa')->label('Wajibkan autentikasi dua faktor / Require 2FA')->helperText('Pengguna akan diminta menyiapkan aplikasi autentikator saat masuk. Pendaftaran publik selalu ditutup.')]),
+            $tab('security', [Toggle::make('require_2fa')->label(__('fields.require_2fa'))->helperText('Pengguna akan diminta menyiapkan aplikasi autentikator saat masuk. Pendaftaran publik selalu ditutup.')]),
             $tab('email', [
                 $input('mail_from_name', 'Nama pengirim / Sender name'), $input('mail_from_address', 'Email pengirim / Sender email')->email(),
                 $input('smtp_host', 'SMTP host'), TextInput::make('smtp_port')->numeric()->minValue(1)->maxValue(65535),
                 $input('smtp_username', 'SMTP username'), $input('smtp_password', 'SMTP password')->password()->revealable()->helperText('Kosongkan untuk mempertahankan password tersimpan.'),
-                Toggle::make('notify_in_review')->label('Notifikasi pengajuan review / Review notifications')->default(true), Toggle::make('notify_needs_revision')->label('Notifikasi revisi / Revision notifications')->default(true), Toggle::make('notify_scheduled')->label('Notifikasi jadwal / Schedule notifications')->default(true), Toggle::make('notify_published')->label('Notifikasi terbit / Published notifications')->default(true),
+                Toggle::make('notify_in_review')->label(__('fields.review_notifications'))->default(true), Toggle::make('notify_needs_revision')->label(__('fields.revision_notifications'))->default(true), Toggle::make('notify_scheduled')->label(__('fields.schedule_notifications'))->default(true), Toggle::make('notify_published')->label(__('fields.published_notifications'))->default(true),
                 Select::make('smtp_scheme')->options(['smtp' => 'SMTP / STARTTLS', 'smtps' => 'SMTPS'])->default('smtp'),
             ]),
         ])->columnSpanFull()]);
@@ -145,7 +147,7 @@ class SiteSettings extends Page implements HasForms
                     app(Settings::class)->put($k, $v, 'appearance');
                 }$this->redirect(static::getUrl());
             }),
-            Action::make('test_email')->label('Tes email / Test email')->visible(fn () => auth()->user()->can('settings.email.update'))->requiresConfirmation()->action(function () {
+            Action::make('test_email')->label(__('fields.test_email'))->visible(fn () => auth()->user()->can('settings.email.update'))->requiresConfirmation()->action(function () {
                 try {
                     Mail::raw('Gavreka: konfigurasi email berhasil digunakan.', fn ($m) => $m->to(auth()->user()->email)->subject('Gavreka — email test'));
                     Notification::make()->title('Email dikirim / Email sent')->success()->send();

@@ -32,8 +32,48 @@
 @media(max-width:63.999rem){.fi-sidebar{--sidebar-width:min(280px,85vw)}.gv-sidebar-resize{display:none!important}}
 @media(prefers-reduced-motion:reduce){.fi-sidebar,.fi-main-ctn,.fi-topbar-ctn{transition:none!important}}
 
-.gv-user-name{color:var(--text-secondary);font-size:13px;max-width:180px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-@media(max-width:40rem){.gv-user-name{display:none}}
 .gv-card-heading{display:flex;align-items:center;gap:10px;font-size:14.5px;font-weight:600}
 .gv-card-heading svg{width:28px;height:28px;padding:6px;border-radius:6px;background:var(--primary-lt);color:var(--primary)}
 .fi-modal .fi-section{border:0;box-shadow:none}.fi-modal .fi-section-header{display:none}.fi-modal .fi-section-content{padding:0}
+
+/* Layout rhythm and account control. Keep the account label inside its trigger. */
+.fi-topbar-end{gap:12px}
+.fi-topbar .fi-user-menu-trigger{display:flex;align-items:center;gap:10px;min-height:44px;padding:6px 10px;border-radius:8px;color:var(--text-secondary);max-width:260px}
+.fi-topbar .fi-user-menu-trigger:hover{background:var(--bg-surface-secondary)}
+.gv-account-name{font-size:14px;max-width:160px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fi-topbar .fi-user-menu-trigger .fi-avatar{height:32px;width:32px;flex:none;object-fit:cover;border-radius:50%}
+.gv-account-chevron{height:14px;width:14px;flex:none;color:var(--text-muted)}
+.fi-topbar .gv-theme-toggle{flex:none}
+.fi-body{font-size:14px}
+.fi-main{min-width:0;padding-inline:24px}
+.fi-page-content{gap:24px}
+.fi-header-heading{font-size:22px;line-height:1.35}
+.fi-header-subheading{font-size:14px;line-height:1.5}
+.fi-section-content{padding:24px}
+.fi-section-header{padding:20px 24px}
+.fi-section-header-heading{font-size:16px;line-height:1.5}
+.fi-fo-field-label-content{font-size:14px}
+.fi-fo-field .fi-sc-text{font-size:13px;line-height:1.5}
+.fi-ta-text-item{font-size:14px;line-height:1.5}
+.fi-ta-header-cell-label{font-size:13px}
+.fi-ta-cell{padding-block:12px}
+.fi-ta-content{overflow-x:auto}
+.fi-ta-ctn,.fi-sc,.fi-main-ctn,.fi-page{min-width:0}
+.fi-ta-text-item-description{font-size:12px;color:var(--text-muted);line-height:1.5}
+.fi-btn{min-height:36px;padding-inline:14px;font-size:14px;line-height:1.4;font-weight:500;border-radius:6px}
+.fi-btn .fi-icon{width:18px;height:18px;flex:none}
+.fi-btn:disabled{cursor:not-allowed;opacity:.6}
+.fi-icon-btn{min-width:32px;min-height:32px}
+.fi-body :is(button,a,input,select,textarea,[tabindex]):focus-visible{outline:2px solid var(--primary);outline-offset:3px}
+.gs-footer{flex-shrink:0;gap:16px;align-items:center;padding:20px 24px;font-size:12px}
+.gv-settings-form{display:grid;gap:24px;min-width:0}
+.gv-form-actions{display:flex;justify-content:flex-end;gap:12px;padding:16px 0;border-top:1px solid var(--border-color)}
+.fi-modal-window{max-height:calc(100dvh - 32px)}
+.fi-modal-content{overflow-wrap:anywhere}
+.fi-modal-footer-actions{gap:12px}
+.fi-ta-empty-state-description{max-width:36ch;margin-inline:auto;line-height:1.6}
+.fi-sidebar-item-label{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+@media(max-width:63.999rem){.fi-main{padding-inline:16px}.fi-page-content{gap:16px}.fi-section-content{padding:20px}.fi-section-header{padding:16px 20px}}
+@media(max-width:40rem){.gv-account-name{display:none}.fi-topbar-end{gap:8px}.fi-topbar .fi-user-menu-trigger{padding:4px;gap:6px}.fi-main{padding-inline:12px}.fi-section-content{padding:16px}.fi-header-heading{font-size:20px}.gs-footer{padding:16px 12px}.fi-topbar .fi-global-search{max-width:100%}.fi-modal-window{max-height:calc(100dvh - 16px)}}
+@media(pointer:coarse){.fi-icon-btn,.gv-theme-toggle,.fi-ta-actions .fi-icon-btn{min-width:44px;min-height:44px}.fi-btn{min-height:44px}}
+@media(prefers-reduced-motion:reduce){.fi-body *{animation-duration:.01ms!important;transition-duration:.01ms!important;scroll-behavior:auto!important}}

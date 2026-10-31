@@ -32,7 +32,7 @@ class ActivityResource extends Resource
 
     public static function getNavigationGroup(): string|\UnitEnum|null
     {
-        return __('admin.management');
+        return __('ui.system');
     }
 
     public static function canViewAny(): bool

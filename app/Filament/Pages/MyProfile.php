@@ -11,6 +11,7 @@ use Filament\Forms\Concerns\InteractsWithForms;
 use Filament\Forms\Contracts\HasForms;
 use Filament\Notifications\Notification;
 use Filament\Pages\Page;
+use Filament\Schemas\Components\Section;
 use Filament\Schemas\Schema;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
@@ -22,6 +23,8 @@ class MyProfile extends Page implements HasForms
     use InteractsWithForms;
 
     protected static string|\BackedEnum|null $navigationIcon = 'heroicon-o-user-circle';
+
+    protected static bool $shouldRegisterNavigation = false;
 
     protected string $view = 'filament.pages.my-profile';
 
@@ -39,7 +42,7 @@ class MyProfile extends Page implements HasForms
 
     public static function getNavigationGroup(): string|\UnitEnum|null
     {
-        return __('admin.management');
+        return __('ui.system');
     }
 
     public function mount(): void
@@ -49,10 +52,19 @@ class MyProfile extends Page implements HasForms
 
     public function form(Schema $s): Schema
     {
-        return $s->statePath('data')->components([
-            TextInput::make('name')->label(__('admin.name'))->required()->maxLength(150), Select::make('locale')->label(__('admin.language'))->options(config('gavreka.locales'))->required(),
-            Textarea::make('bio')->maxLength(1000)->columnSpanFull(), ResourceFields::image('avatar'), TextInput::make('website')->url()->maxLength(255), TextInput::make('github')->url()->maxLength(255), TextInput::make('linkedin')->url()->maxLength(255),
-            TextInput::make('current_password')->password()->label('Password saat ini / Current password')->requiredWith('password'), TextInput::make('password')->password()->label('Password baru / New password')->minLength(12)->confirmed(), TextInput::make('password_confirmation')->password()->label('Konfirmasi password / Confirm password'),
+        return $s->statePath('data')->columns(['default' => 1, 'xl' => 3])->components([
+            Section::make(__('admin.profile'))->icon('heroicon-o-user-circle')->columns(2)->columnSpan(['default' => 1, 'xl' => 2])->schema([
+                TextInput::make('name')->label(__('admin.name'))->required()->maxLength(150),
+                Select::make('locale')->label(__('admin.language'))->options(config('gavreka.locales'))->required(),
+                Textarea::make('bio')->label(__('ui.bio'))->maxLength(1000)->rows(4)->columnSpanFull(),
+                TextInput::make('website')->url()->maxLength(255), TextInput::make('github')->url()->maxLength(255), TextInput::make('linkedin')->url()->maxLength(255),
+            ]),
+            Section::make(__('ui.profile_photo'))->icon('heroicon-o-photo')->schema([ResourceFields::image('avatar')])->columnSpan(1),
+            Section::make(__('ui.account_security'))->icon('heroicon-o-lock-closed')->columns(3)->columnSpanFull()->schema([
+                TextInput::make('current_password')->password()->revealable()->label(__('fields.current_password'))->requiredWith('password'),
+                TextInput::make('password')->password()->revealable()->label(__('fields.new_password'))->minLength(12)->confirmed(),
+                TextInput::make('password_confirmation')->password()->revealable()->label(__('fields.confirm_password')),
+            ]),
         ]);
     }
 
@@ -60,7 +72,7 @@ class MyProfile extends Page implements HasForms
     {
         $d = $this->form->getState();
         if (filled($d['password'] ?? null) && ! Hash::check($d['current_password'] ?? '', auth()->user()->password)) {
-            throw ValidationException::withMessages(['data.current_password' => 'Password salah / Incorrect password']);
+            throw ValidationException::withMessages(['data.current_password' => __('auth.password')]);
         }
         unset($d['current_password'],$d['password_confirmation']);
         if (blank($d['password'] ?? null)) {

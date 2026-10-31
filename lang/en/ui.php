@@ -1,6 +1,12 @@
 <?php
 
-return ['login_subheading' => 'Gavreka management panel',
+return [
+    'bio' => 'About me',
+    'profile_photo' => 'Profile photo',
+    'account_security' => 'Account security',
+    'taxonomy' => 'Taxonomy',
+    'publishing' => 'Publishing',
+    'system' => 'System', 'login_subheading' => 'Gavreka management panel',
     'login_heading' => 'Your content and project workspace',
     'login_description' => 'Manage stories, projects, and collaboration in one workspace.',
     'login_content' => 'Stories & multilingual publishing',

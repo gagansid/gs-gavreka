@@ -100,7 +100,17 @@ class RecordResource extends Resource
 
     public static function getNavigationGroup(): string|\UnitEnum|null
     {
-        return __(in_array(static::prefix(), ['posts', 'projects', 'media', 'pages']) ? 'admin.content' : (in_array(static::prefix(), ['taxonomy', 'statuses']) ? 'admin.master' : 'admin.management'));
+        return __(match (static::prefix()) {
+            'posts','projects','pages','media' => 'admin.content',
+            'taxonomy' => 'ui.taxonomy',
+            'statuses' => 'ui.publishing',
+            default => 'admin.management',
+        });
+    }
+
+    public static function getNavigationSort(): ?int
+    {
+        return array_search(class_basename(static::getModel()), ['Post', 'Project', 'Page', 'Media', 'Category', 'Tag', 'PublicationStatus', 'PublicationStatusTransition', 'ProjectStatus', 'ContactMessage', 'User', 'Role'], true) ?: 0;
     }
 
     public static function getModelLabel(): string

@@ -45,3 +45,11 @@ Untuk PHP lain: `Badge::render($label, $tone)`. Tone tersedia: gray, primary, su
 `composer check`: 34 tes, 157 assertion lulus. `npm run test:ui`: 3 tes lulus dengan DOM stub untuk perhitungan resize, penyimpanan, keyboard, dan breakpoint. Build Vite berhasil menggunakan Node 22. Tes PHP mencakup halaman login aktual, CRUD modal dengan audit, escaping badge, serta scope pencarian.
 
 Browser menolak izin akses ke app.pos.gagans.id. Tidak ada screenshot/browser QA baru untuk Gavreka maupun pembandingan pixel-by-pixel ke gs.POS; hasil visual/interaksi nyata desktop, mobile, collapse, theme switch dan drag masih perlu review browser. Tes DOM stub bukan pengganti review visual.
+
+## Perapian lanjutan
+
+Header sekarang memakai trigger akun tunggal (nama, avatar 32px, chevron) dengan gap 10px; kontrol kanan berjarak 12px. Nama panjang dipotong dan disembunyikan pada mobile. Override Blade hanya mengubah trigger; dropdown/authentication Filament tetap digunakan. Theme switcher ganda di dropdown dihilangkan; kontrol header tetap tersedia.
+
+Navigasi diurutkan: Konten (blog, proyek, halaman, media), Taksonomi, Penerbitan, Pengelolaan, Sistem. Profil Saya tersedia di menu akun; profil bawaan Filament diberi label Keamanan akun. Pengelompokan tetap tunduk pada permission.
+
+Spacing halaman/kartu, tipografi tabel, tombol, footer, focus ring dan ukuran target sentuh diselaraskan. Profil memiliki kartu identitas, foto, serta perubahan sandi. Label pengaturan dan password yang semula bilingual dipindahkan ke kamus terjemahan aktif. Browser QA masih belum tersedia akibat penolakan izin sebelumnya; pemeriksaan layout aktual, warna, overflow dan interaksi tetap perlu dilakukan di browser yang diizinkan.

@@ -4,16 +4,19 @@ namespace App\Providers\Filament;
 
 use App\Filament\Pages\Auth\Login;
 use App\Filament\Pages\Dashboard;
+use App\Filament\Pages\MyProfile;
 use App\Filament\Shared\Theme;
 use App\Http\Middleware\RequireConfiguredMfa;
 use App\Http\Middleware\WebsiteContext;
 use App\Services\SiteSettings;
+use Filament\Actions\Action;
 use Filament\Auth\MultiFactor\App\AppAuthentication;
 use Filament\Enums\ThemeMode;
 use Filament\Http\Middleware\Authenticate;
 use Filament\Http\Middleware\AuthenticateSession;
 use Filament\Http\Middleware\DisableBladeIconComponents;
 use Filament\Http\Middleware\DispatchServingFilamentEvent;
+use Filament\Navigation\NavigationGroup;
 use Filament\Panel;
 use Filament\PanelProvider;
 use Filament\Support\Enums\Width;
@@ -33,7 +36,7 @@ class AdminPanelProvider extends PanelProvider
             ->multiFactorAuthentication([AppAuthentication::make()->recoverable()->brandName('Gavreka')], isRequired: true)
             ->multiFactorAuthenticationRequiredMiddlewareName(RequireConfiguredMfa::class)
             ->brandName('Gavreka')->brandLogo(fn () => view('filament.brand-logo'))->brandLogoHeight('2rem')->favicon(asset('brand/favicon.svg'))
-            ->font('Plus Jakarta Sans')->colors(fn () => Theme::colors())->darkMode()->defaultThemeMode(ThemeMode::Light)->bootUsing(fn (Panel $panel) => $panel->requiresMultiFactorAuthentication((bool) app(SiteSettings::class)->get('require_2fa', false))->defaultThemeMode(match (app(SiteSettings::class)->get('theme_mode', 'light')) {
+            ->font('Plus Jakarta Sans')->colors(fn () => Theme::colors())->darkMode()->themeSwitcher(false)->defaultThemeMode(ThemeMode::Light)->bootUsing(fn (Panel $panel) => $panel->requiresMultiFactorAuthentication((bool) app(SiteSettings::class)->get('require_2fa', false))->defaultThemeMode(match (app(SiteSettings::class)->get('theme_mode', 'light')) {
                 'dark' => ThemeMode::Dark,'system' => ThemeMode::System,default => ThemeMode::Light
             }))
             ->sidebarWidth('min(252px, 25vw)')->collapsedSidebarWidth('4rem')->sidebarCollapsibleOnDesktop()->maxContentWidth(Width::Full)
@@ -42,6 +45,8 @@ class AdminPanelProvider extends PanelProvider
             ->discoverResources(in: app_path('Filament/Resources'), for: 'App\\Filament\\Resources')
             ->discoverPages(in: app_path('Filament/Pages'), for: 'App\\Filament\\Pages')
             ->pages([Dashboard::class])
+            ->navigationGroups(array_map(fn ($key) => NavigationGroup::make()->label(fn () => __($key)), ['admin.content', 'ui.taxonomy', 'ui.publishing', 'admin.management', 'ui.system']))
+            ->userMenuItems(['profile' => Action::make('profile')->label(__('ui.account_security'))->icon('heroicon-o-shield-check')->url(fn () => filament()->getProfileUrl()), Action::make('my-profile')->label(__('admin.profile'))->icon('heroicon-o-user-circle')->url(fn () => MyProfile::getUrl())])
             ->renderHook(PanelsRenderHook::HEAD_END, fn () => view('filament.theme-variables'))
             ->renderHook(PanelsRenderHook::SIDEBAR_START, fn () => view('filament.sidebar-resize'))
             ->renderHook(PanelsRenderHook::SIDEBAR_NAV_START, fn () => view('filament.workspace'))
