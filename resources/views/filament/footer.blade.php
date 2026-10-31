@@ -1,1 +1,1 @@
-<div class="gavreka-footer">Gavreka © {{ date('Y') }} <span>·</span> v1.0</div>
+<footer class="gs-footer"><span>Gavreka © {{ now()->year }}</span><span>v1.0.0</span></footer>

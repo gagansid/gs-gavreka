@@ -2,6 +2,7 @@
 
 namespace App\Filament\Pages;
 
+use App\Filament\Shared\Concerns\HasIconBreadcrumbs;
 use App\Filament\Shared\ResourceFields;
 use App\Services\SiteSettings as Settings;
 use Filament\Actions\Action;
@@ -23,7 +24,10 @@ use Illuminate\Support\Facades\Mail;
 
 class SiteSettings extends Page implements HasForms
 {
+    use HasIconBreadcrumbs;
     use InteractsWithForms;
+
+    protected static string|\BackedEnum|null $navigationIcon = 'heroicon-o-cog-6-tooth';
 
     protected string $view = 'filament.pages.site-settings';
 
@@ -86,7 +90,7 @@ class SiteSettings extends Page implements HasForms
             ]),
             $tab('appearance', [
                 Select::make('theme_preset')->label('Preset tema / Theme preset')->options(['navy' => 'Gavreka Navy', 'teal' => 'Forest Teal', 'violet' => 'Creative Violet'])->live()->afterStateUpdated(function ($state, Set $set) {
-                    $palettes = ['navy' => ['#2d4282', '#1b2a55', '#a5b4fc'], 'teal' => ['#0f766e', '#134e4a', '#99f6e4'], 'violet' => ['#6d28d9', '#2e1065', '#c4b5fd']];
+                    $palettes = ['navy' => ['#2d4282', '#2d4282', '#b8c0d4'], 'teal' => ['#0f766e', '#134e4a', '#99f6e4'], 'violet' => ['#6d28d9', '#2e1065', '#c4b5fd']];
                     if (isset($palettes[$state])) {
                         foreach (['primary_color', 'sidebar_color', 'accent_color'] as $i => $key) {
                             $set($key, $palettes[$state][$i]);
@@ -137,7 +141,7 @@ class SiteSettings extends Page implements HasForms
     {
         return [
             Action::make('reset')->label(__('admin.reset'))->visible(fn () => auth()->user()->can('settings.appearance.update'))->requiresConfirmation()->action(function () {
-                foreach (['primary_color' => '#2d4282', 'sidebar_color' => '#1b2a55', 'accent_color' => '#a5b4fc', 'public_primary_color' => '#2d4282'] as $k => $v) {
+                foreach (['primary_color' => '#2d4282', 'sidebar_color' => '#2d4282', 'accent_color' => '#b8c0d4', 'public_primary_color' => '#2d4282'] as $k => $v) {
                     app(Settings::class)->put($k, $v, 'appearance');
                 }$this->redirect(static::getUrl());
             }),

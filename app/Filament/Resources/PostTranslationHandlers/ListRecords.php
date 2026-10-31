@@ -3,14 +3,8 @@
 namespace App\Filament\Resources\PostTranslationHandlers;
 
 use App\Filament\Resources\PostTranslationResource;
-use Filament\Actions\CreateAction;
 
-class ListRecords extends \Filament\Resources\Pages\ListRecords
+class ListRecords extends \App\Filament\Shared\ListRecords
 {
     protected static string $resource = PostTranslationResource::class;
-
-    protected function getHeaderActions(): array
-    {
-        return [CreateAction::make()];
-    }
 }

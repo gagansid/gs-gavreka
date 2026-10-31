@@ -3,14 +3,8 @@
 namespace App\Filament\Resources\PublicationStatusHandlers;
 
 use App\Filament\Resources\PublicationStatusResource;
-use Filament\Actions\CreateAction;
 
-class ListRecords extends \Filament\Resources\Pages\ListRecords
+class ListRecords extends \App\Filament\Shared\ListRecords
 {
     protected static string $resource = PublicationStatusResource::class;
-
-    protected function getHeaderActions(): array
-    {
-        return [CreateAction::make()];
-    }
 }

@@ -2,6 +2,7 @@
 
 namespace App\Providers\Filament;
 
+use App\Filament\Pages\Auth\Login;
 use App\Filament\Pages\Dashboard;
 use App\Filament\Shared\Theme;
 use App\Http\Middleware\RequireConfiguredMfa;
@@ -28,20 +29,24 @@ class AdminPanelProvider extends PanelProvider
 {
     public function panel(Panel $panel): Panel
     {
-        return $panel->default()->id('admin')->path('admin')->login()->passwordReset()->profile()
+        return $panel->default()->id('admin')->path('admin')->login(Login::class)->passwordReset()->profile()
             ->multiFactorAuthentication([AppAuthentication::make()->recoverable()->brandName('Gavreka')], isRequired: true)
             ->multiFactorAuthenticationRequiredMiddlewareName(RequireConfiguredMfa::class)
             ->brandName('Gavreka')->brandLogo(fn () => view('filament.brand-logo'))->brandLogoHeight('2rem')->favicon(asset('brand/favicon.svg'))
             ->font('Plus Jakarta Sans')->colors(fn () => Theme::colors())->darkMode()->defaultThemeMode(ThemeMode::Light)->bootUsing(fn (Panel $panel) => $panel->requiresMultiFactorAuthentication((bool) app(SiteSettings::class)->get('require_2fa', false))->defaultThemeMode(match (app(SiteSettings::class)->get('theme_mode', 'light')) {
                 'dark' => ThemeMode::Dark,'system' => ThemeMode::System,default => ThemeMode::Light
             }))
-            ->sidebarWidth('15.75rem')->collapsedSidebarWidth('4rem')->sidebarCollapsibleOnDesktop()->maxContentWidth(Width::Full)
+            ->sidebarWidth('min(252px, 25vw)')->collapsedSidebarWidth('4rem')->sidebarCollapsibleOnDesktop()->maxContentWidth(Width::Full)
             ->viteTheme('resources/css/filament/admin/theme.css')->databaseTransactions()
             ->databaseNotifications()->databaseNotificationsPolling('60s')->globalSearchKeyBindings(['command+k', 'ctrl+k'])
             ->discoverResources(in: app_path('Filament/Resources'), for: 'App\\Filament\\Resources')
             ->discoverPages(in: app_path('Filament/Pages'), for: 'App\\Filament\\Pages')
             ->pages([Dashboard::class])
             ->renderHook(PanelsRenderHook::HEAD_END, fn () => view('filament.theme-variables'))
+            ->renderHook(PanelsRenderHook::SIDEBAR_START, fn () => view('filament.sidebar-resize'))
+            ->renderHook(PanelsRenderHook::SIDEBAR_NAV_START, fn () => view('filament.workspace'))
+            ->renderHook(PanelsRenderHook::USER_MENU_BEFORE, fn () => view('filament.topbar-tools'))
+            ->renderHook(PanelsRenderHook::BODY_END, fn () => view('filament.admin-assets'))
             ->renderHook(PanelsRenderHook::FOOTER, fn () => view('filament.footer'))
             ->middleware([EncryptCookies::class, AddQueuedCookiesToResponse::class, StartSession::class, AuthenticateSession::class, ShareErrorsFromSession::class, VerifyCsrfToken::class, SubstituteBindings::class, DisableBladeIconComponents::class, DispatchServingFilamentEvent::class, WebsiteContext::class])
             ->authMiddleware([Authenticate::class]);

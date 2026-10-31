@@ -2,12 +2,15 @@
 
 namespace App\Filament\Shared;
 
+use App\Filament\Shared\Concerns\HasIconBreadcrumbs;
 use App\Models\Post;
 use App\Models\Project;
 use App\Services\RelationAudit;
 
 class CreateRecord extends \Filament\Resources\Pages\CreateRecord
 {
+    use HasIconBreadcrumbs;
+
     protected function mutateFormDataBeforeCreate(array $data): array
     {
         $class = static::getResource()::getModel();

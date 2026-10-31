@@ -1,0 +1,47 @@
+# Tampilan admin Gavreka
+
+Implementasi 31 Oktober 2026 mengadaptasi token, CSS komponen generik, dan alias Heroicons outline dari gs-point-of-sale-platform. Referensi visual: lima screenshot pemilik. Domain bisnis, data, logo, dan autentikasi POS tidak dibawa.
+
+## Layout
+
+- Primary dan sidebar terang `#2d4282`, aksen `#b8c0d4`, body `#f5f7fb`; dark mode memakai keluarga navy. Preset Navy dan reset tema memakai palet tersebut. Pengaturan warna tetap tersedia.
+- Login dua kolom, latar navy berpola titik, identitas Gavreka, field berikon. Autentikasi, reset sandi, throttling, dan MFA tetap memakai Filament.
+- Sidebar full height, logo di kiri, link ruang kerja, grup uppercase, indikator menu aktif, hamburger collapse/expand bawaan Filament.
+- Desktop >=1024px: seret tepi kanan sidebar; minimum 200px, maksimum 25% viewport. Lebar tersimpan di localStorage browser. Separator mendukung panah kiri/kanan, Home/End; klik ganda mengembalikan 252px (tetap dibatasi maksimum). Mobile menggunakan drawer sampai 280px/85vw, bukan sidebar desktop 25% yang terlalu sempit.
+- Header pencarian resource mengikuti scope permission dan ownership, mengecualikan trash. Tombol tema dan identitas pengguna berada dekat avatar.
+- Tabel memakai header kartu, pencarian/filter bawaan, tombol tambah, ikon baris + tooltip, menu titik tiga untuk hapus/restore/permanen. Label aksesibilitas tetap ada.
+- Kategori/tag tambah dan edit dalam modal. Blog/proyek memakai halaman dengan kartu informasi dan media terpisah. Semua modal memakai overlay blur, garis pembatas header/footer dan tombol kanan.
+- Footer copyright kiri, versi kanan. Form memakai sticky actions Filament.
+
+## Library badge
+
+Blade:
+
+```blade
+<x-ui.badge label="Published" tone="success" icon="heroicon-o-check-circle" />
+```
+
+Filament:
+
+```php
+use App\Filament\Shared\BadgeColumn;
+BadgeColumn::make('publicationStatus.label')
+    ->label(__('admin.status'))
+    ->color(fn ($record) => $record->publicationStatus?->color ?? 'gray');
+```
+
+Untuk PHP lain: `Badge::render($label, $tone)`. Tone tersedia: gray, primary, success, warning, danger, info. Tone tidak dikenal kembali ke gray; teks di-escape oleh Blade. Badge status, bahasa, dan event audit memakai library yang sama. Badge internal Filament mengikuti token ukuran yang sama.
+
+## Lokasi
+
+- `resources/css/filament/shared/`: token, komponen, auth, adapter Gavreka.
+- `app/Filament/Shared/Icons.php`: alias ikon gs.POS.
+- `app/Filament/Shared/Badge.php`, `BadgeColumn.php`, `resources/views/components/ui/badge.blade.php`: badge.
+- `resources/js/admin.js`: resize sidebar (terpisah dari JS situs publik).
+- `app/Filament/Shared/ListRecords.php`: header tabel dan modal taxonomy.
+
+## Verifikasi dan batas
+
+`composer check`: 34 tes, 157 assertion lulus. `npm run test:ui`: 3 tes lulus dengan DOM stub untuk perhitungan resize, penyimpanan, keyboard, dan breakpoint. Build Vite berhasil menggunakan Node 22. Tes PHP mencakup halaman login aktual, CRUD modal dengan audit, escaping badge, serta scope pencarian.
+
+Browser menolak izin akses ke app.pos.gagans.id. Tidak ada screenshot/browser QA baru untuk Gavreka maupun pembandingan pixel-by-pixel ke gs.POS; hasil visual/interaksi nyata desktop, mobile, collapse, theme switch dan drag masih perlu review browser. Tes DOM stub bukan pengganti review visual.

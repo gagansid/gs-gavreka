@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Filament\Pages\Auth\Login;
 use App\Filament\Resources\ActivityHandlers\ListRecords;
 use App\Filament\Resources\PostHandlers\CreateRecord;
 use App\Filament\Resources\PostHandlers\EditRecord;
@@ -20,7 +21,6 @@ use App\Models\User;
 use App\Services\ContentRenderer;
 use App\Services\LineDiff;
 use App\Services\SiteSettings;
-use Filament\Auth\Pages\Login;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;

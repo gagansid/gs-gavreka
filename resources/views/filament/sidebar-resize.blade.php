@@ -1,0 +1,1 @@
+<div class="gv-sidebar-resize" role="separator" tabindex="0" aria-orientation="vertical" aria-label="{{ __('ui.resize_sidebar') }}" aria-valuemin="200" aria-valuemax="480" aria-valuenow="252" title="{{ __('ui.resize_sidebar') }}"></div>

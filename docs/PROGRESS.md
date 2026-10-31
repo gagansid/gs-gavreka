@@ -20,3 +20,7 @@ Hasil final disimpan di `docs/VERIFICATION.md` setelah pemeriksaan selesai.
 - Belum ada akses cPanel/SSH Rumahweb untuk deploy, cron, SMTP nyata, serta backup.
 - Pemilik perlu meninjau draft privasi dan melengkapi konten/proyek asli, memilih/menghubungkan domain, serta menentukan kebutuhan pengajuan PT/merek.
 - Upgrade Laravel 13 direncanakan setelah versi PHP hosting dipastikan.
+
+## Pembaruan admin 31 Oktober 2026
+
+Tema gs.POS diterapkan pada login, sidebar, header, form, tabel, modal dan footer. Sidebar dapat di-resize hingga 25% layar desktop. Library badge dan ikon bersama tersedia. Detail dan verifikasi: `docs/ADMIN-DESIGN.md`.

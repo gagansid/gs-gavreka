@@ -5,12 +5,15 @@ namespace App\Filament\Shared;
 use App\Policies\RecordPolicy;
 use App\Services\SiteSettings;
 use Filament\Actions\Action;
+use Filament\Actions\ActionGroup;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\EditAction;
 use Filament\Actions\ForceDeleteAction;
 use Filament\Actions\RestoreAction;
 use Filament\Resources\Resource;
+use Filament\Schemas\Components\Section;
 use Filament\Schemas\Schema;
+use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\TrashedFilter;
 use Filament\Tables\Table;
@@ -20,6 +23,46 @@ use Illuminate\Database\Eloquent\SoftDeletingScope;
 
 class RecordResource extends Resource
 {
+    public static function getNavigationIcon(): string|\BackedEnum|null
+    {
+        return match (class_basename(static::getModel())) {
+            'Post','PostTranslation' => Heroicon::OutlinedDocumentText,
+            'Project','ProjectTranslation' => Heroicon::OutlinedCube,
+            'Category' => Heroicon::OutlinedTag,
+            'Tag' => Heroicon::OutlinedHashtag,
+            'User' => Heroicon::OutlinedUsers,
+            'Role' => Heroicon::OutlinedShieldCheck,
+            'Media' => Heroicon::OutlinedPhoto,
+            'Page','PageTranslation' => Heroicon::OutlinedRectangleStack,
+            'ContactMessage' => Heroicon::OutlinedEnvelope,
+            'PublicationStatusTransition' => Heroicon::OutlinedArrowsRightLeft,
+            default => Heroicon::OutlinedCheckBadge,
+        };
+    }
+
+    public static function getGloballySearchableAttributes(): array
+    {
+        return match (class_basename(static::getModel())) {
+            'Post','Project' => ['translations.title'],
+            'PostTranslation','ProjectTranslation','PageTranslation' => ['title'],
+            'Category','Tag' => ['slug'],
+            'Page','PublicationStatus','ProjectStatus' => ['code'],
+            'User' => ['name', 'email'],
+            'Role' => ['name'],
+            default => [],
+        };
+    }
+
+    public static function getGlobalSearchEloquentQuery(): Builder
+    {
+        return static::getEloquentQuery()->withoutTrashed();
+    }
+
+    public static function getGlobalSearchResultTitle(Model $record): string
+    {
+        return (string) ($record->title ?? $record->label ?? (in_array(class_basename($record), ['Post', 'Project']) ? $record->translations->first()?->title : null) ?? $record->name ?? $record->code ?? $record->id);
+    }
+
     public static function prefix(): string
     {
         return RecordPolicy::prefix(static::getModel());
@@ -72,7 +115,18 @@ class RecordResource extends Resource
 
     public static function form(Schema $schema): Schema
     {
-        return $schema->components(ResourceFields::for(static::getModel()));
+        $fields = ResourceFields::for(static::getModel());
+        if (in_array(class_basename(static::getModel()), ['Post', 'Project'])) {
+            $media = array_filter($fields, fn ($field) => in_array($field->getName(), ['cover_image', 'gallery']));
+            $main = array_filter($fields, fn ($field) => ! in_array($field->getName(), ['cover_image', 'gallery']));
+
+            return $schema->columns(['default' => 1, 'xl' => 3])->components([
+                Section::make(__('ui.information'))->icon(static::getNavigationIcon())->schema(array_values($main))->columns(2)->columnSpan(['default' => 1, 'xl' => 2]),
+                Section::make(__('admin.image'))->icon('heroicon-o-photo')->schema(array_values($media))->columnSpan(1),
+            ]);
+        }
+
+        return $schema->components([Section::make(__('ui.information'))->icon(static::getNavigationIcon())->schema($fields)->columns(2)->columnSpanFull()]);
     }
 
     public static function getEloquentQuery(): Builder
@@ -105,13 +159,16 @@ class RecordResource extends Resource
         };
         $column = TextColumn::make($field)->label(__('admin.title'))->limit(65);
         // JSON label columns are displayed but searched using their stable codes/slugs.
+        if (in_array($name, ['Post', 'Project'])) {
+            $column->searchable();
+        }
         if (! str_contains($field, '.')) {
             $column->searchable()->sortable();
         }
         $columns = [$column];
         if (in_array($name, ['PostTranslation', 'ProjectTranslation'])) {
-            $columns[] = TextColumn::make('locale')->label(__('admin.language'))->badge();
-            $columns[] = TextColumn::make('publicationStatus.label')->label(__('admin.status'))->badge()->color(fn ($record) => $record->publicationStatus?->color ?? 'gray');
+            $columns[] = BadgeColumn::make('locale')->label(__('admin.language'))->color('primary');
+            $columns[] = BadgeColumn::make('publicationStatus.label')->label(__('admin.status'))->color(fn ($record) => $record->publicationStatus?->color ?? 'gray');
             $columns[] = TextColumn::make('scheduled_at')->label(__('admin.schedule'))->dateTime('d M Y H:i', app(SiteSettings::class)->get('timezone', 'Asia/Jakarta'));
         }
         if ($name === 'PublicationStatusTransition') {
@@ -122,11 +179,11 @@ class RecordResource extends Resource
         }
         $columns[] = TextColumn::make('updated_at')->label(__('admin.updated'))->since()->sortable();
 
-        return $table->columns($columns)->defaultSort('updated_at', 'desc')->filters([TrashedFilter::make()])
-            ->recordActions([Action::make('languages')->label(__('admin.translations'))->visible(in_array($name, ['Post', 'Project']))->url(function ($record) use ($name) {
+        return $table->heading(view('filament.table-heading', ['icon' => static::getNavigationIcon(), 'label' => static::getPluralModelLabel()]))->columns($columns)->defaultSort('updated_at', 'desc')->filters([TrashedFilter::make()])
+            ->recordActions([Action::make('languages')->label(__('admin.translations'))->icon(Heroicon::OutlinedLanguage)->iconButton()->tooltip(__('admin.translations'))->color('gray')->visible(in_array($name, ['Post', 'Project']))->url(function ($record) use ($name) {
                 $resource = 'App\\Filament\\Resources\\'.$name.'TranslationResource';
 
                 return in_array($name, ['Post', 'Project']) ? $resource::getUrl('index') : null;
-            }), EditAction::make(), DeleteAction::make(), RestoreAction::make(), ForceDeleteAction::make()->requiresConfirmation()])->paginated([10, 25, 50])->defaultPaginationPageOption(10);
+            }), EditAction::make()->iconButton()->color('gray')->tooltip(__('filament-actions::edit.single.label')), ActionGroup::make([DeleteAction::make(), RestoreAction::make(), ForceDeleteAction::make()->requiresConfirmation()])->icon(Heroicon::OutlinedEllipsisHorizontal)->iconButton()->tooltip(__('ui.more_actions'))])->paginated([10, 25, 50])->defaultPaginationPageOption(10);
     }
 }

@@ -1,0 +1,1 @@
+<span class="gv-card-heading"><x-filament::icon :icon="$icon" />{{ $label }}</span>

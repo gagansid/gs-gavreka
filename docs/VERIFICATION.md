@@ -26,3 +26,11 @@ Halaman publik bilingual, locale tidak valid, perlindungan draft/jadwal/konten t
 - Workflow GitHub Actions belum dijalankan di GitHub; file konfigurasinya sudah disiapkan.
 
 Tidak ada deployment atau perubahan DNS yang dilakukan. File `.env`, database lokal, dan kredensial tidak disertakan dalam Git/arsip source.
+
+## Pembaruan tampilan admin — 31 Oktober 2026
+
+- Composer validate, Pint, dan 34 tes PHP / 157 assertion: lulus.
+- 3 tes JS resize sidebar (DOM stub): lulus.
+- Build Vite dengan Node 22: lulus.
+- Login kustom, modal create/edit kategori, badge escaping dan global search scope: teruji.
+- Browser gs.POS ditolak gerbang izin; tidak ada verifikasi visual browser baru. Lihat `ADMIN-DESIGN.md`.

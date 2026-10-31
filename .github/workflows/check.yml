@@ -23,4 +23,5 @@ jobs:
       - run: php vendor/bin/pint --test
       - run: php artisan test
       - run: npm ci
+      - run: npm run test:ui
       - run: npm run build

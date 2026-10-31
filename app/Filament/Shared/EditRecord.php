@@ -2,6 +2,7 @@
 
 namespace App\Filament\Shared;
 
+use App\Filament\Shared\Concerns\HasIconBreadcrumbs;
 use App\Models\Role;
 use App\Models\User;
 use App\Services\RelationAudit;
@@ -10,6 +11,8 @@ use Spatie\Permission\PermissionRegistrar;
 
 class EditRecord extends \Filament\Resources\Pages\EditRecord
 {
+    use HasIconBreadcrumbs;
+
     protected function mutateFormDataBeforeSave(array $data): array
     {
         unset($data['post_id'],$data['project_id']);

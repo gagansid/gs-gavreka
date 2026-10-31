@@ -16,10 +16,10 @@ class Overview extends StatsOverviewWidget
     {
         $stats = [];
         if (auth()->user()->can('posts.view')) {
-            $stats[] = Stat::make(__('admin.models.Post'), PostResource::getEloquentQuery()->withoutTrashed()->count());
+            $stats[] = Stat::make(__('admin.models.Post'), PostResource::getEloquentQuery()->withoutTrashed()->count())->icon('heroicon-o-document-text');
         }
         if (auth()->user()->can('projects.view')) {
-            $stats[] = Stat::make(__('admin.models.Project'), ProjectResource::getEloquentQuery()->withoutTrashed()->count());
+            $stats[] = Stat::make(__('admin.models.Project'), ProjectResource::getEloquentQuery()->withoutTrashed()->count())->icon('heroicon-o-cube');
         }
         foreach (['draft', 'in_review', 'scheduled'] as $code) {
             $count = 0;
@@ -27,7 +27,9 @@ class Overview extends StatsOverviewWidget
                 if ($resource::canViewAny()) {
                     $count += $resource::getEloquentQuery()->withoutTrashed()->whereHas('publicationStatus', fn ($q) => $q->where('code', $code))->count();
                 }
-            }$stats[] = Stat::make(PublicationStatus::where('code', $code)->first()?->label ?? $code, $count);
+            }$stats[] = Stat::make(PublicationStatus::where('code', $code)->first()?->label ?? $code, $count)->icon(match ($code) {
+                'draft' => 'heroicon-o-pencil-square', 'in_review' => 'heroicon-o-eye', default => 'heroicon-o-clock'
+            });
         }
 
         return $stats;
