@@ -12,6 +12,7 @@ use App\Models\Tag;
 use App\Models\User;
 use App\Services\SiteSettings;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 
 class SiteController extends Controller
 {
@@ -79,13 +80,13 @@ class SiteController extends Controller
     {
         $data = $request->validate(['name' => 'required|string|max:150', 'email' => 'required|email|max:254', 'subject' => 'required|string|max:200', 'message' => 'required|string|max:10000', 'website' => 'nullable|max:0']);
         unset($data['website']);
-        ContactMessage::create($data);
+        DB::transaction(fn () => ContactMessage::create($data));
 
         return back()->with('success', __('site.sent'));
     }
 
     public function tag(string $locale, Tag $tag)
     {
-        return view('website.tag', ['tag' => $tag, 'posts' => $this->query('blog', $locale)->whereHas('content.tags', fn ($q) => $q->whereKey($tag->id))->get(), 'projects' => $this->query('projects',$locale)->whereHas('content.tags',fn ($q) => $q->whereKey($tag->id))->get()]);
+        return view('website.tag', ['tag' => $tag, 'posts' => $this->query('blog', $locale)->whereHas('content.tags', fn ($q) => $q->whereKey($tag->id))->get(), 'projects' => $this->query('projects', $locale)->whereHas('content.tags', fn ($q) => $q->whereKey($tag->id))->get()]);
     }
 }

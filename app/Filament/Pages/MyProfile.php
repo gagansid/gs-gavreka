@@ -11,6 +11,7 @@ use Filament\Forms\Contracts\HasForms;
 use Filament\Notifications\Notification;
 use Filament\Pages\Page;
 use Filament\Schemas\Schema;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\ValidationException;
 
@@ -61,7 +62,7 @@ class MyProfile extends Page implements HasForms
         if (blank($d['password'] ?? null)) {
             unset($d['password']);
         }
-        auth()->user()->update($d);
+        DB::transaction(fn () => auth()->user()->update($d));
         Notification::make()->title(__('admin.saved'))->success()->send();
         $this->redirect(static::getUrl());
     }
