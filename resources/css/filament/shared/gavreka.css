@@ -4,7 +4,7 @@
 .fi-sidebar .gavreka-brand{color:var(--sidebar-text-hover)}
 .fi-sidebar .gavreka-brand img{filter:brightness(0) invert(1)}
 .brand-dot{color:var(--sidebar-accent)}
-.gavreka-auth-logo{width:150px;height:auto}
+.gavreka-auth-logo{width:260px;max-width:100%;height:auto;display:block}
 .gv-sidebar-resize{position:absolute;inset-block:0;right:-3px;width:7px;cursor:col-resize;z-index:40;touch-action:none;display:none}
 .gv-sidebar-resize:hover,.gv-sidebar-resize:focus-visible{background:var(--sidebar-accent);opacity:.6;outline:none}
 @media(min-width:64rem){.fi-sidebar-open .gv-sidebar-resize{display:block}}
@@ -77,3 +77,14 @@
 @media(max-width:40rem){.gv-account-name{display:none}.fi-topbar-end{gap:8px}.fi-topbar .fi-user-menu-trigger{padding:4px;gap:6px}.fi-main{padding-inline:12px}.fi-section-content{padding:16px}.fi-header-heading{font-size:20px}.gs-footer{padding:16px 12px}.fi-topbar .fi-global-search{max-width:100%}.fi-modal-window{max-height:calc(100dvh - 16px)}}
 @media(pointer:coarse){.fi-icon-btn,.gv-theme-toggle,.fi-ta-actions .fi-icon-btn{min-width:44px;min-height:44px}.fi-btn{min-height:44px}}
 @media(prefers-reduced-motion:reduce){.fi-body *{animation-duration:.01ms!important;transition-duration:.01ms!important;scroll-behavior:auto!important}}
+
+/* The wrapper owns input focus; avoid a second rectangle around the text area. */
+.fi-body .fi-auth-shell .fi-input:focus-visible{outline:none;box-shadow:none}
+.fi-auth-shell .fi-input-wrp-prefix,.fi-auth-shell .fi-input-wrp-suffix{border:0;box-shadow:none}
+.gv-password-help{display:flex;justify-content:flex-end;align-items:center;min-height:24px}
+.gv-password-help .fi-link{font-size:13px;line-height:1.5}
+.fi-auth-shell .fi-simple-header .gavreka-brand{font-size:28px}
+.fi-auth-shell .fi-simple-header .gavreka-brand img{width:38px;height:38px}
+
+.fi-auth-shell .gv-login-options{align-items:center;column-gap:12px;row-gap:8px}
+.fi-auth-shell .gv-login-options .fi-fo-checkbox{min-height:24px}

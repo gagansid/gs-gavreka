@@ -16,6 +16,7 @@ use App\Services\SiteSettings;
 use Filament\Actions\Testing\TestAction;
 use Filament\Facades\Filament;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Cookie;
 use Livewire\Livewire;
 use Tests\TestCase;
 
@@ -82,5 +83,21 @@ class AdminDesignTest extends TestCase
         $this->assertCount(1, PostResource::getGlobalSearchResults('Searchable'));
         Post::where('author_id', $writer->id)->first()->delete();
         $this->assertCount(0, PostResource::getGlobalSearchResults('Searchable'));
+    }
+
+    public function test_remember_me_queues_persistent_cookie_only_when_selected(): void
+    {
+        $owner = User::factory()->create();
+        $owner->assignRole('Owner');
+        Livewire::test(Login::class)->fillForm(['email' => $owner->email, 'password' => 'password', 'remember' => false])->call('authenticate')->assertHasNoFormErrors();
+        $this->assertAuthenticatedAs($owner);
+        $cookieName = auth()->guard()->getRecallerName();
+        $this->assertFalse(Cookie::hasQueued($cookieName));
+        auth()->logout();
+        Cookie::unqueue($cookieName);
+        Livewire::test(Login::class)->fillForm(['email' => $owner->email, 'password' => 'password', 'remember' => true])->call('authenticate')->assertHasNoFormErrors();
+        $this->assertAuthenticatedAs($owner);
+        $this->assertTrue(Cookie::hasQueued($cookieName));
+        $this->assertNotEmpty($owner->fresh()->getRememberToken());
     }
 }
