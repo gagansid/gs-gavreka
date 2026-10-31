@@ -1,0 +1,61 @@
+# Arsitektur
+
+```text
+app/
+├── Console/Commands/        # create-owner, publish-scheduled, check
+├── Filament/
+│   ├── Pages/               # Dashboard, SiteSettings, MyProfile
+│   ├── Resources/           # Resource + halaman CRUD per modul
+│   ├── Shared/              # Layout form/tabel, permission scope, tema
+│   └── Widgets/             # Ringkasan sesuai permission
+├── Http/
+│   ├── Controllers/Website/ # Website publik dan discovery
+│   └── Middleware/          # Bahasa, setting situs, keamanan akun/header
+├── Models/
+│   └── Concerns/            # Audit hook; BusinessModel untuk domain
+├── Observers/               # Snapshot audit dan notifikasi workflow
+├── Policies/                # Permission + ownership
+├── Providers/Filament/      # Panel /admin
+└── Services/                # Publishing, settings, renderer, diff, audit relasi
+config/                      # Laravel, Gavreka, permission, activitylog
+lang/{id,en}/                # Tampilan bilingual
+resources/
+├── css/                     # Website dan tema admin
+├── js/                      # Navigasi responsif dan bootstrap JS
+└── views/{website,filament}/
+database/
+├── migrations/              # UUID, master status, domain, notifikasi
+├── factories/
+└── seeders/                 # Role awal, master, situs; tanpa akun default
+routes/                      # Website + scheduler
+public/brand/                # Identitas vector
+storage/app/public/          # Unggahan (tidak masuk Git)
+tests/Feature/               # Integrasi SQLite in-memory
+```
+
+## Relasi inti
+
+- `users` memiliki tulisan, proyek, serta media. Anggota proyek melalui `project_user`.
+- `posts` → `post_translations`; `projects` → `project_translations`.
+- `pages` → `page_translations`.
+- `categories.type` membedakan `post`/`project`; `tags` dipakai bersama melalui `taggables`.
+- Label kategori/tag/status menggunakan JSON `{id,en}`. Konten panjang menggunakan tabel terjemahan.
+- `publication_statuses` → `publication_status_transitions` → terjemahan konten.
+- `project_statuses` menjelaskan pengerjaan proyek, bukan visibilitas publik.
+- `roles`, `permissions`, dan pivot Spatie memakai UUID yang kompatibel dengan pengguna.
+- `settings.value` terenkripsi. Rahasia SMTP tidak disimpan dalam cache pengaturan atau audit.
+- `activity_log` bersifat append-only di aplikasi; hanya memiliki UUID dan timestamp teknis, bukan soft delete.
+
+## Batas tanggung jawab
+
+Controller publik melakukan validasi input dan query terbit. Filament menyediakan antarmuka, transaksi, dan gate tindakan. Policy mengatur akses record. `Publishing` memvalidasi alur dan waktu penerbitan pada event saving model sehingga perubahan dari form tetap tunduk pada aturan yang sama. Scheduler memakai lock transaksi dan memeriksa ulang status sebelum menerbitkan.
+
+Data bisnis mengikuti kolom `created_at/by`, `updated_at/by`, `deleted_at/by`. Actor bisa null untuk proses sistem. Tabel session/cache/jobs/password reset/notifikasi dan pivot sederhana memakai bentuk teknis yang diperlukan package; bukan tabel bisnis.
+
+## Keputusan ID
+
+UUID v7 dipakai untuk mengikuti pola project referensi POS dan dukungan `HasUuids` Laravel. ID tidak menggantikan otorisasi. URL artikel/proyek memakai slug yang unik per bahasa dan per jenis konten.
+
+## Deploy
+
+Monolit ini dapat dijalankan oleh PHP + database. Build Node dilakukan lokal/CI, bukan proses Node yang berjalan terus di hosting. Scheduler membutuhkan cron per menit; notifikasi inti ditulis langsung ke database.

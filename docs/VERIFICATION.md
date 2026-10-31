@@ -1,0 +1,28 @@
+# Verifikasi — 31 Oktober 2026
+
+## Lulus
+
+- `composer validate --strict`: valid.
+- `composer audit --no-dev`: tidak ada advisory kerentanan yang dilaporkan.
+- `npm audit --audit-level=high`: 0 vulnerabilities.
+- `php vendor/bin/pint --test`: passed.
+- `php artisan test --compact`: **30 tests, 131 assertions**, tanpa failed/risky test.
+- Suite dijalankan dengan route cache aktif; pengaturan wajib 2FA tetap berlaku.
+- `npm run build` melalui runtime Node 22: build Vite berhasil (website dan tema admin).
+- `php artisan optimize`: cache konfigurasi, route, view, ikon, dan komponen Filament berhasil.
+- `php artisan gavreka:check`: 7 pemeriksaan instalasi lokal berstatus OK.
+- Migrasi dan seed diuji dari database kosong melalui SQLite in-memory pada suite.
+- Logo diekspor SVG/PNG dan brand board diperiksa secara visual dari file hasil render.
+
+## Cakupan pengujian
+
+Halaman publik bilingual, locale tidak valid, perlindungan draft/jadwal/konten terhapus, penerbitan per bahasa, UUID dan relasi permission, ownership scope, larangan publish tanpa izin, cron due-only dan idempotent, audit before/after/soft delete/relasi, enkripsi dan redaksi rahasia, restore ke Draft, kategori dan status inti, kontak, sanitasi Markdown, render halaman dashboard, form tulisan dan proyek, pengaturan berdasarkan permission, 2FA, login, sitemap, serta modal perbandingan perubahan.
+
+## Belum diverifikasi pada lingkungan nyata
+
+- Pemeriksaan visual website/admin dalam browser desktop/mobile: gerbang izin browser menolak akses localhost; tidak dilakukan bypass.
+- Migrasi/integrasi pada MySQL/MariaDB Rumahweb dan resource limit paket Medium.
+- SMTP eksternal, cron cPanel, backup hosting, HTTPS/domain publik, dan deployment.
+- Workflow GitHub Actions belum dijalankan di GitHub; file konfigurasinya sudah disiapkan.
+
+Tidak ada deployment atau perubahan DNS yang dilakukan. File `.env`, database lokal, dan kredensial tidak disertakan dalam Git/arsip source.

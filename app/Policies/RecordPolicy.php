@@ -1,0 +1,109 @@
+<?php
+
+namespace App\Policies;
+
+use App\Models\Activity;
+use App\Models\Media;
+use App\Models\Post;
+use App\Models\PostTranslation;
+use App\Models\Project;
+use App\Models\ProjectTranslation;
+use App\Models\Role;
+use App\Models\Setting;
+use App\Models\User;
+use Illuminate\Database\Eloquent\Model;
+
+class RecordPolicy
+{
+    public static function prefix(string $class): string
+    {
+        return match (class_basename($class)) {
+            'Post','PostTranslation' => 'posts', 'Project','ProjectTranslation' => 'projects',
+            'Category','Tag' => 'taxonomy','PublicationStatus','ProjectStatus','PublicationStatusTransition' => 'statuses',
+            'Page','PageTranslation' => 'pages','ContactMessage' => 'messages','Activity' => 'audit',
+            'Role','Permission' => 'access','Setting' => 'settings','Media' => 'media','User' => 'users', default => 'restricted',
+        };
+    }
+
+    public function viewAny(User $user): bool
+    {
+        return $user->is_active && $user->can('dashboard.access');
+    }
+
+    public function view(User $u, Model $m): bool
+    {
+        return $u->can(self::prefix($m::class).'.view') && $this->owns($u, $m);
+    }
+
+    public function create(User $u): bool
+    {
+        return false;
+    }
+
+    public function update(User $u, Model $m): bool
+    {
+        $prefix = self::prefix($m::class);
+        if (! $u->can($prefix.'.update') || ! $this->owns($u, $m)) {
+            return false;
+        }
+        if (($m instanceof Post || $m instanceof Project) && ! $u->can('publication.publish') && $m->translations()->whereHas('publicationStatus', fn ($q) => $q->whereIn('code', ['published', 'scheduled']))->exists()) {
+            return false;
+        }
+        if (method_exists($m, 'publicationStatus') && in_array($m->publicationStatus?->code, ['published', 'scheduled'], true) && ! $u->can('publication.publish')) {
+            return false;
+        }
+
+        return ! $m instanceof Activity && ! $m instanceof Setting;
+    }
+
+    public function delete(User $u, Model $m): bool
+    {
+        if ($m instanceof Activity || $m instanceof Setting) {
+            return false;
+        }
+        if ($m instanceof User && $m->id === $u->id) {
+            return false;
+        }
+        if (($m->is_system ?? false)) {
+            return false;
+        }
+
+        return $u->can(self::prefix($m::class).'.delete') && $this->owns($u, $m);
+    }
+
+    public function restore(User $u, Model $m): bool
+    {
+        return $u->can(self::prefix($m::class).'.restore') && $this->owns($u, $m);
+    }
+
+    public function forceDelete(User $u, Model $m): bool
+    {
+        if ($m instanceof Activity || $m instanceof Setting || ($m->is_system ?? false) || ($m instanceof Role && $m->name === 'Owner') || ($m instanceof User && $m->id === $u->id)) {
+            return false;
+        }
+
+        return $m->trashed() && $u->can(self::prefix($m::class).'.force_delete') && $this->owns($u, $m);
+    }
+
+    public function owns(User $u, Model $m): bool
+    {
+        $prefix = self::prefix($m::class);
+        if ($u->can($prefix.'.view_all')) {
+            return true;
+        }
+        if ($m instanceof PostTranslation || $m instanceof ProjectTranslation) {
+            return $m->content && $this->owns($u, $m->content);
+        }
+        if ($m instanceof Project) {
+            return $m->author_id === $u->id || $m->members()->whereKey($u->id)->exists();
+        }
+        if ($m instanceof Post) {
+            return $m->author_id === $u->id;
+        }
+        if ($m instanceof Media) {
+            return $m->owner_id === $u->id;
+        }
+
+        return ! in_array($prefix, ['posts', 'projects', 'media']);
+    }
+}

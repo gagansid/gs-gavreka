@@ -1,0 +1,71 @@
+<?php
+
+namespace App\Models;
+
+use App\Models\Concerns\HasAudit;
+use Filament\Auth\MultiFactor\App\Contracts\HasAppAuthentication;
+use Filament\Auth\MultiFactor\App\Contracts\HasAppAuthenticationRecovery;
+use Filament\Models\Contracts\FilamentUser;
+use Filament\Panel;
+use Illuminate\Database\Eloquent\Concerns\HasUuids;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\SoftDeletes;
+use Illuminate\Foundation\Auth\User as Authenticatable;
+use Illuminate\Notifications\Notifiable;
+use Illuminate\Validation\ValidationException;
+use Spatie\Permission\Traits\HasRoles;
+
+class User extends Authenticatable implements FilamentUser, HasAppAuthentication, HasAppAuthenticationRecovery
+{
+    use HasAudit, HasFactory, HasRoles, HasUuids, Notifiable, SoftDeletes;
+
+    protected $attributes = ['is_active' => true, 'locale' => 'id'];
+
+    protected $fillable = ['name', 'email', 'password', 'locale', 'is_active', 'bio', 'avatar', 'website', 'github', 'linkedin'];
+
+    protected $hidden = ['password', 'remember_token', 'app_authentication_secret', 'app_authentication_recovery_codes'];
+
+    protected function casts(): array
+    {
+        return ['email_verified_at' => 'datetime', 'password' => 'hashed', 'is_active' => 'boolean', 'app_authentication_secret' => 'encrypted', 'app_authentication_recovery_codes' => 'encrypted:array'];
+    }
+
+    protected static function booted(): void
+    {
+        static::deleting(function ($user) {
+            if ($user->isForceDeleting() && (Post::withTrashed()->where('author_id', $user->id)->exists() || Project::withTrashed()->where('author_id', $user->id)->exists() || Media::withTrashed()->where('owner_id', $user->id)->exists())) {
+                throw ValidationException::withMessages(['user' => __('workflow.user_owns_content')]);
+            }
+        });
+    }
+
+    public function getAppAuthenticationSecret(): ?string
+    {
+        return $this->app_authentication_secret;
+    }
+
+    public function saveAppAuthenticationSecret(?string $secret): void
+    {
+        $this->forceFill(['app_authentication_secret' => $secret])->save();
+    }
+
+    public function getAppAuthenticationHolderName(): string
+    {
+        return $this->email;
+    }
+
+    public function getAppAuthenticationRecoveryCodes(): ?array
+    {
+        return $this->app_authentication_recovery_codes;
+    }
+
+    public function saveAppAuthenticationRecoveryCodes(?array $codes): void
+    {
+        $this->forceFill(['app_authentication_recovery_codes' => $codes])->save();
+    }
+
+    public function canAccessPanel(Panel $panel): bool
+    {
+        return $this->is_active && ! $this->trashed() && $this->can('dashboard.access');
+    }
+}

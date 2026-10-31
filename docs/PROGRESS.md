@@ -1,0 +1,22 @@
+# Status Implementasi
+
+## Sudah dibuat
+
+- Laravel 12 / Filament 5 dengan dependency lock.
+- Schema, model, seed master, UUID v7 dan audit/soft delete.
+- Bilingual, website publik, CRUD dashboard, role/permission dan ownership.
+- Workflow review/revisi, publication per bahasa, cron publish.
+- Tema runtime, pengaturan, media/galeri, profil, MFA, notifikasi database.
+- Audit snapshot before/after dan relasi, sorotan per baris, penyamaran rahasia.
+- Identitas SVG dan panduan menjalankan/deploy.
+
+## Verifikasi
+
+Hasil final disimpan di `docs/VERIFICATION.md` setelah pemeriksaan selesai.
+
+## Menunggu lingkungan/pemilik
+
+- Akses browser lokal ditolak oleh gerbang izin browser; belum ada verifikasi visual langsung desktop/mobile.
+- Belum ada akses cPanel/SSH Rumahweb untuk deploy, cron, SMTP nyata, serta backup.
+- Pemilik perlu meninjau draft privasi dan melengkapi konten/proyek asli, memilih/menghubungkan domain, serta menentukan kebutuhan pengajuan PT/merek.
+- Upgrade Laravel 13 direncanakan setelah versi PHP hosting dipastikan.
