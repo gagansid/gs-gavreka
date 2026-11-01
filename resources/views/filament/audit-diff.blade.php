@@ -1,6 +1,68 @@
 @php
-$old=$record->properties['old']??[];$new=$record->properties['attributes']??[];
-$keys=array_unique(array_merge(array_keys($old),array_keys($new)));
-$format=fn($v)=>is_array($v)?json_encode($v,JSON_PRETTY_PRINT|JSON_UNESCAPED_UNICODE):($v===null?'∅':(is_bool($v)?($v?'true':'false'):(string)$v));
+    $audit = \App\Services\AuditPresentation::present($record);
+    $meta = $audit['meta'];
+    $hasUnchanged = count($audit['rows']) > $audit['changed'];
+    $placeholder = fn (array $value) => match ($value['kind']) {
+        'null' => __('admin.null_value'),
+        'empty' => __('admin.empty_value'),
+        'redacted' => __('admin.redacted'),
+        default => null,
+    };
 @endphp
-<div x-data="{all:false}" class="audit-diff"><p class="text-sm">{{ $record->description }} · {{ $record->properties['actor_name'] ?? $record->causer?->name ?? __('admin.system') }}</p><label class="text-sm"><input class="fi-checkbox-input" type="checkbox" x-model="all"> {{ __('admin.show_all') }}</label><div class="overflow-x-auto"><table class="w-full text-sm"><thead><tr><th>{{ __('admin.field') }}</th><th>{{ __('admin.before') }}</th><th>{{ __('admin.after') }}</th></tr></thead><tbody>@foreach($keys as $key)@php($changed=in_array($key,$record->properties['changed_fields']??[],true) || ($old[$key]??null)!==($new[$key]??null))<tr @if(!$changed) x-show="all" @endif><th>{{ \Illuminate\Support\Facades\Lang::has('admin.'.$key) ? __('admin.'.$key) : \Illuminate\Support\Str::headline($key) }}</th>@php($diff=\App\Services\LineDiff::compare($format($old[$key]??null),$format($new[$key]??null)))<td><pre>@foreach($diff['before'] as $line)<span @class(['diff-removed'=>$changed && $line['changed']])>{{ $line['text'] }}</span>@endforeach</pre>@foreach(\App\Services\AuditPresentation::images($key,$old[$key]??null,$old) as $path)<img class="audit-image" src="{{ asset('storage/'.$path) }}" alt="{{ __('admin.before') }}" loading="lazy">@endforeach</td><td><pre>@foreach($diff['after'] as $line)<span @class(['diff-added'=>$changed && $line['changed']])>{{ $line['text'] }}</span>@endforeach</pre>@foreach(\App\Services\AuditPresentation::images($key,$new[$key]??null,$new) as $path)<img class="audit-image" src="{{ asset('storage/'.$path) }}" alt="{{ __('admin.after') }}" loading="lazy">@endforeach</td></tr>@endforeach</tbody></table></div></div>
+
+<div class="gv-audit" x-data="{ all: false }">
+    <dl class="gv-audit-meta">
+        <div><dt>{{ __('admin.actor') }}</dt><dd>{{ $meta['actor'] }}</dd></div>
+        <div><dt>{{ __('admin.time') }}</dt><dd>{{ $meta['time'] }}</dd></div>
+        <div><dt>{{ __('admin.module') }}</dt><dd>{{ $meta['module'] }}@if($meta['subject'])<span class="gv-audit-id" title="{{ $meta['subject'] }}">#{{ \Illuminate\Support\Str::substr($meta['subject'], -8) }}</span>@endif</dd></div>
+        <div><dt>{{ __('admin.event') }}</dt><dd><x-ui.badge :label="__('admin.events.'.$meta['event'])" :tone="\App\Filament\Resources\ActivityResource::eventTone($meta['event'])" />@if($meta['locale'])<x-ui.badge :label="strtoupper($meta['locale'])" tone="primary" />@endif</dd></div>
+    </dl>
+
+    @if ($hasUnchanged)
+        <label class="gv-audit-toggle fi-fo-checkbox">
+            <input type="checkbox" class="fi-checkbox-input" x-model="all">
+            <span>{{ __('admin.show_all') }}</span>
+        </label>
+    @endif
+
+    <div class="gv-audit-table-ctn">
+        <table class="gv-audit-table">
+            <colgroup><col class="gv-audit-col-field"><col><col></colgroup>
+            <thead>
+                <tr><th scope="col">{{ __('admin.field') }}</th><th scope="col">{{ __('admin.before') }}</th><th scope="col">{{ __('admin.after') }}</th></tr>
+            </thead>
+            <tbody>
+                @if ($audit['changed'] === 0)
+                    <tr x-show="! all"><td colspan="3" class="gv-audit-empty">{{ __('admin.no_changes') }}</td></tr>
+                @endif
+                @foreach ($audit['rows'] as $row)
+                    <tr @class(['gv-audit-changed' => $row['changed']]) @unless($row['changed']) x-show="all" x-cloak @endunless>
+                        <th scope="row">
+                            {{ $row['label'] }}
+                            @if ($row['changed'])<span class="fi-sr-only">({{ __('admin.events.updated') }})</span>@endif
+                        </th>
+                        @foreach (['before' => 'removed', 'after' => 'added'] as $side => $tone)
+                            @php($value = $row[$side])
+                            <td>
+                                @if ($text = $placeholder($value))
+                                    <span @class(['gv-audit-token', 'gv-audit-token-'.$value['kind']])>
+                                        @if ($value['kind'] === 'redacted')<x-filament::icon icon="heroicon-o-lock-closed" />@endif{{ $text }}
+                                    </span>
+                                @else
+                                    <div @class(['gv-audit-value', 'gv-audit-value-'.$value['kind']])>@foreach ($value['lines'] as $line)<span @class(['gv-diff-line', 'gv-diff-'.$tone => $row['changed'] && $line['changed']])>{{ $line['text'] === '' ? ' ' : $line['text'] }}</span>@endforeach</div>
+                                @endif
+                                @if ($value['images'])
+                                    <div class="gv-audit-images">
+                                        @foreach ($value['images'] as $path)
+                                            <img src="{{ asset('storage/'.$path) }}" alt="{{ $row['label'] }} — {{ __('admin.'.$side) }}" loading="lazy">
+                                        @endforeach
+                                    </div>
+                                @endif
+                            </td>
+                        @endforeach
+                    </tr>
+                @endforeach
+            </tbody>
+        </table>
+    </div>
+</div>

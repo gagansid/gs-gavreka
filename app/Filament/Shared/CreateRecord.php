@@ -17,9 +17,21 @@ class CreateRecord extends \Filament\Resources\Pages\CreateRecord
         return parent::getFormContentComponent()->extraAttributes(['class' => 'gv-record-form', 'novalidate' => true]);
     }
 
+    protected static bool $canCreateAnother = false;
+
+    public function getTitle(): string
+    {
+        return __('admin.create_title', ['label' => AdminDefaults::singular(static::getResource()::getModel())]);
+    }
+
+    public function getBreadcrumb(): string
+    {
+        return __('ui.add');
+    }
+
     protected function getFormActions(): array
     {
-        return [$this->getCancelFormAction(), $this->getCreateFormAction()->label(__('admin.save'))];
+        return [$this->getCancelFormAction()->label(__('admin.cancel')), $this->getCreateFormAction()->label(__('admin.save'))];
     }
 
     protected function mutateFormDataBeforeCreate(array $data): array

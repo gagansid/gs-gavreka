@@ -3,8 +3,7 @@
 namespace App\Filament\Pages;
 
 use App\Filament\Shared\Concerns\HasIconBreadcrumbs;
-use App\Filament\Widgets\Overview;
-use App\Filament\Widgets\PublishingWorkspace;
+use App\Filament\Widgets\HomeDashboard;
 
 class Dashboard extends \Filament\Pages\Dashboard
 {
@@ -20,8 +19,13 @@ class Dashboard extends \Filament\Pages\Dashboard
         return __('admin.dashboard');
     }
 
+    public function getColumns(): int|array
+    {
+        return 1;
+    }
+
     public function getWidgets(): array
     {
-        return [Overview::class, PublishingWorkspace::class];
+        return [HomeDashboard::class];
     }
 }

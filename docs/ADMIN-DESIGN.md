@@ -11,7 +11,7 @@ Implementasi 31 Oktober 2026 mengadaptasi token, CSS komponen generik, dan alias
 - Header pencarian resource mengikuti scope permission dan ownership, mengecualikan trash. Tombol tema dan identitas pengguna berada dekat avatar.
 - Tabel memakai header kartu, pencarian/filter bawaan, tombol tambah, ikon baris + tooltip, menu titik tiga untuk hapus/restore/permanen. Label aksesibilitas tetap ada.
 - Kategori/tag tambah dan edit dalam modal. Blog/proyek memakai halaman dengan kartu informasi dan media terpisah. Semua modal memakai overlay blur, garis pembatas header/footer dan tombol kanan.
-- Footer copyright kiri, versi kanan. Form memakai sticky actions Filament.
+- Footer copyright kiri, versi kanan. Footer form menyatu dengan card (tidak sticky); lihat `ADMIN-UI-STANDARD.md`.
 
 ## Library badge
 
@@ -38,7 +38,8 @@ Untuk PHP lain: `Badge::render($label, $tone)`. Tone tersedia: gray, primary, su
 - `app/Filament/Shared/Icons.php`: alias ikon gs.POS.
 - `app/Filament/Shared/Badge.php`, `BadgeColumn.php`, `resources/views/components/ui/badge.blade.php`: badge.
 - `resources/js/admin.js`: resize sidebar (terpisah dari JS situs publik).
-- `app/Filament/Shared/ListRecords.php`: header tabel dan modal taxonomy.
+- `app/Filament/Shared/ListRecords.php`: header tabel, modal taxonomy, state tabel tanpa URL.
+- `app/Filament/Shared/AdminDefaults.php`, `ResourceTable.php`, `ResourceFields.php`: standar komponen bersama (detail di `ADMIN-UI-STANDARD.md`).
 
 ## Verifikasi dan batas
 

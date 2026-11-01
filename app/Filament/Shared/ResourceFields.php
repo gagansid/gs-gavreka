@@ -19,34 +19,107 @@ use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
 use Filament\Schemas\Components\Utilities\Get;
+use Filament\Support\Icons\Heroicon;
+use Illuminate\Support\HtmlString;
+use Illuminate\Support\Number;
+
+use function Filament\Support\generate_icon_html;
 
 class ResourceFields
 {
-    public static function image(string $key = 'cover_image')
+    /** Upload variants share one visual language; only the panel proportion changes. */
+    public const UPLOAD_VARIANTS = [
+        'avatar' => ['ratio' => '1:1', 'layout' => 'compact circle'],
+        'logo' => ['ratio' => '3:1', 'layout' => 'compact'],
+        'favicon' => ['ratio' => '1:1', 'layout' => 'compact'],
+        'cover' => ['ratio' => '16:9', 'layout' => 'compact'],
+        'gallery' => ['ratio' => null, 'layout' => 'grid'],
+    ];
+
+    private const UPLOAD_LABELS = ['gallery' => 'fields.gallery', 'logo' => 'fields.logo', 'favicon' => 'fields.favicon', 'avatar' => 'ui.profile_photo', 'share_image' => 'fields.share_image', 'path' => 'admin.file', 'cover_image' => 'fields.cover_image'];
+
+    public static function image(string $key = 'cover_image', ?string $variant = null): FileUpload
     {
-        return FileUpload::make($key)->label(match ($key) {
-            'gallery' => 'Galeri / Gallery','logo' => 'Logo','favicon' => 'Favicon','avatar' => 'Avatar','share_image' => 'Gambar berbagi / Social image',default => __('admin.image')
-        })->image()->disk('public')->directory('images')->visibility('public')->acceptedFileTypes(app(SiteSettings::class)->get('media_types', ['image/jpeg', 'image/png', 'image/webp']))->imageResizeMode('contain')->imageResizeTargetWidth((string) app(SiteSettings::class)->get('image_max_dimension', 1920))->imageResizeTargetHeight((string) app(SiteSettings::class)->get('image_max_dimension', 1920))->imageResizeUpscale(false)->maxSize((int) app(SiteSettings::class)->get('upload_max_kb', 5120));
+        $settings = app(SiteSettings::class);
+        $types = $settings->get('media_types', ['image/jpeg', 'image/png', 'image/webp']);
+        $maxKb = (int) $settings->get('upload_max_kb', 5120);
+        $variant ??= match ($key) {
+            'avatar' => 'avatar', 'logo' => 'logo', 'favicon' => 'favicon', 'gallery' => 'gallery', default => 'cover',
+        };
+        $config = self::UPLOAD_VARIANTS[$variant];
+
+        return FileUpload::make($key)
+            ->label(__(self::UPLOAD_LABELS[$key] ?? 'admin.image'))
+            ->image()->disk('public')->directory('images')->visibility('public')
+            ->acceptedFileTypes($types)->maxSize($maxKb)
+            ->imageResizeMode('contain')
+            ->imageResizeTargetWidth((string) $settings->get('image_max_dimension', 1920))
+            ->imageResizeTargetHeight((string) $settings->get('image_max_dimension', 1920))
+            ->imageResizeUpscale(false)
+            ->panelLayout($config['layout'])->panelAspectRatio($config['ratio'])
+            ->placeholder(self::uploadPlaceholder($types, $maxKb))
+            ->extraAttributes(['class' => 'gv-upload gv-upload-'.$variant]);
+    }
+
+    /** FilePond renders this as its idle label; the action span is FilePond's own "browse" trigger. */
+    public static function uploadPlaceholder(array $types, int $maxKb): string
+    {
+        $names = collect($types)->map(fn ($type) => strtoupper(str_replace(['image/', 'jpeg'], ['', 'jpg'], $type)))->join(', ');
+        $hint = __('admin.upload_hint', ['types' => $names, 'size' => Number::fileSize($maxKb * 1024)]);
+        $icon = generate_icon_html(Heroicon::OutlinedArrowUpTray)?->toHtml();
+
+        return (new HtmlString('<span class="gs-upload-idle">'.$icon.'<span>'.e(__('admin.upload_idle')).' <span class="filepond--label-action">'.e(__('admin.upload_action')).'</span></span><small>'.e($hint).'</small></span>'))->toHtml();
     }
 
     public static function labelFields(): array
     {
-        return [TextInput::make('name.id')->label('Nama (Indonesia)')->required()->maxLength(150), TextInput::make('name.en')->label('Name (English)')->required()->maxLength(150)];
+        return [
+            TextInput::make('name.id')->label(__('fields.name_id'))->required()->maxLength(150),
+            TextInput::make('name.en')->label(__('fields.name_en'))->required()->maxLength(150),
+        ];
+    }
+
+    private static function slug(?callable $uniqueScope = null): TextInput
+    {
+        $field = TextInput::make('slug')->label(__('admin.fields.slug'))->required()->maxLength(180)
+            ->regex('/^[a-z0-9]+(?:-[a-z0-9]+)*$/')->helperText(__('fields.slug_help'));
+
+        return $uniqueScope ? $field->unique(ignoreRecord: true, modifyRuleUsing: $uniqueScope) : $field->unique(ignoreRecord: true);
     }
 
     public static function for(string $class): array
     {
         $name = class_basename($class);
-        $title = fn ($key = 'title') => TextInput::make($key)->label(__('admin.title'))->required()->maxLength(255);
-        $slug = fn () => TextInput::make('slug')->required()->maxLength(180)->regex('/^[a-z0-9]+(?:-[a-z0-9]+)*$/')->unique(ignoreRecord: true, modifyRuleUsing: fn ($rule, Get $get) => $rule->where(in_array($name, ['PostTranslation', 'ProjectTranslation']) ? 'locale' : 'type', $get(in_array($name, ['PostTranslation', 'ProjectTranslation']) ? 'locale' : 'type')));
+        $zone = app(SiteSettings::class)->get('timezone', 'Asia/Jakarta');
+        $title = fn () => TextInput::make('title')->label(__('admin.fields.title'))->required()->maxLength(255);
         $locale = fn () => Select::make('locale')->label(__('admin.language'))->options(config('gavreka.locales'))->default('id')->required()->live();
-        $body = fn () => MarkdownEditor::make('body')->label(__('admin.body'))->columnSpanFull()->fileAttachmentsDisk('public')->fileAttachmentsDirectory('attachments')->fileAttachmentsAcceptedFileTypes(['image/jpeg', 'image/png', 'image/webp'])->fileAttachmentsMaxSize((int) app(SiteSettings::class)->get('upload_max_kb', 5120));
-        $owner = fn () => Select::make('author_id')->label(__('admin.author'))->options(fn () => User::where('is_active', true)->pluck('name', 'id'))->default(fn () => auth()->id())->required()->searchable()->disabled(fn () => ! auth()->user()->can('users.update'))->dehydrated();
-        $category = fn ($type) => Select::make('category_id')->label(__('admin.category'))->options(fn () => Category::where('type', $type)->get()->pluck('label', 'id'))->searchable();
-        if (in_array($name, ['Post', 'Project'])) {
-            $fields = [$owner(), $category(strtolower($name)), self::image(), Select::make('tags')->label(__('admin.tags'))->relationship('tags', 'slug')->getOptionLabelFromRecordUsing(fn ($record) => $record->label)->multiple()->preload()->searchable()];
+        $body = fn () => MarkdownEditor::make('body')->label(__('admin.body'))->columnSpanFull()
+            ->fileAttachmentsDisk('public')->fileAttachmentsDirectory('attachments')
+            ->fileAttachmentsAcceptedFileTypes(['image/jpeg', 'image/png', 'image/webp'])
+            ->fileAttachmentsMaxSize((int) app(SiteSettings::class)->get('upload_max_kb', 5120));
+        $statusLabel = fn () => PublicationStatus::orderBy('sort_order')->get()->pluck('label', 'id');
+
+        if (in_array($name, ['Post', 'Project'], true)) {
+            $fields = [
+                Select::make('author_id')->label(__('admin.author'))->options(fn () => User::where('is_active', true)->orderBy('name')->pluck('name', 'id'))
+                    ->default(fn () => auth()->id())->required()->searchable()
+                    ->disabled(fn () => ! auth()->user()->can('users.update'))->dehydrated(),
+                Select::make('category_id')->label(__('admin.category'))->options(fn () => Category::where('type', strtolower($name))->get()->pluck('label', 'id')),
+                self::image(),
+                Select::make('tags')->label(__('admin.tags'))->relationship('tags', 'slug')
+                    ->getOptionLabelFromRecordUsing(fn ($record) => $record->label)->multiple()->preload()->searchable(),
+            ];
             if ($name === 'Project') {
-                $fields = array_merge($fields, [Select::make('project_status_id')->label(__('admin.project_status'))->options(fn () => ProjectStatus::where('is_active', true)->get()->pluck('label', 'id'))->default(fn () => ProjectStatus::where('code', 'in_development')->value('id'))->required(), TextInput::make('demo_url')->url()->rules(['url:http,https'])->maxLength(255), TextInput::make('repository_url')->url()->rules(['url:http,https'])->maxLength(255), self::image('gallery')->multiple()->maxFiles(8), TagsInput::make('technologies')->label(__('admin.technologies')), Select::make('members')->label(__('admin.members'))->relationship('members', 'name')->multiple()->preload()->searchable()]);
+                $fields = array_merge($fields, [
+                    Select::make('project_status_id')->label(__('admin.project_status'))
+                        ->options(fn () => ProjectStatus::where('is_active', true)->orderBy('sort_order')->get()->pluck('label', 'id'))
+                        ->default(fn () => ProjectStatus::where('code', 'in_development')->value('id'))->required(),
+                    TextInput::make('demo_url')->label(__('admin.demo_url'))->url()->rules(['url:http,https'])->maxLength(255)->prefixIcon(Heroicon::OutlinedGlobeAlt),
+                    TextInput::make('repository_url')->label(__('admin.repository_url'))->url()->rules(['url:http,https'])->maxLength(255)->prefixIcon(Heroicon::OutlinedCodeBracket),
+                    self::image('gallery')->multiple()->maxFiles(8)->reorderable(),
+                    TagsInput::make('technologies')->label(__('admin.technologies')),
+                    Select::make('members')->label(__('admin.members'))->relationship('members', 'name')->multiple()->preload()->searchable(),
+                ]);
             }
             $translation = self::for($class.'Translation');
             array_shift($translation);
@@ -55,42 +128,115 @@ class ResourceFields
                     $field->distinct()->disableOptionsWhenSelectedInSiblingRepeaterItems();
                 }
             }
-            $fields[] = Repeater::make('translations')->label(__('admin.translations'))->relationship()->schema($translation)->columns(2)->defaultItems(1)->minItems(1)->maxItems(2)->addActionLabel(__('admin.add_translation'))->columnSpanFull();
+            $fields[] = Repeater::make('translations')->label(__('admin.translations'))->relationship()->schema($translation)
+                ->columns(2)->defaultItems(1)->minItems(1)->maxItems(2)->addActionLabel(__('admin.add_translation'))
+                ->itemLabel(fn (array $state) => config('gavreka.locales')[$state['locale'] ?? ''] ?? null)->columnSpanFull();
 
             return $fields;
         }
-        if (in_array($name, ['PostTranslation', 'ProjectTranslation'])) {
+        if (in_array($name, ['PostTranslation', 'ProjectTranslation'], true)) {
             $type = $name === 'PostTranslation' ? 'Post' : 'Project';
             $resource = 'App\\Filament\\Resources\\'.$type.'Resource';
+            $scheduled = fn (Get $get) => $get('publication_status_id') === PublicationStatus::where('code', 'scheduled')->value('id');
 
-            return [Select::make(strtolower($type).'_id')->label(__('admin.parent'))->options(fn () => $resource::getEloquentQuery()->withoutTrashed()->get()->mapWithKeys(fn ($r) => [$r->id => ($r->translations->first()?->title ?? $r->id)]))->required()->searchable()->disabledOn('edit')->dehydrated(fn ($operation) => $operation === 'create'), $locale(), $title(), $slug(), Textarea::make('excerpt')->label(__('admin.excerpt'))->maxLength(1000)->columnSpanFull(), $body(), Select::make('publication_status_id')->label(__('admin.status'))->options(fn () => PublicationStatus::where('is_active', true)->orderBy('sort_order')->get()->pluck('label', 'id'))->default(fn () => PublicationStatus::where('code', 'draft')->value('id'))->required()->live(), DateTimePicker::make('scheduled_at')->label(__('admin.schedule'))->timezone(app(SiteSettings::class)->get('timezone', 'Asia/Jakarta'))->seconds(false)->helperText(app(SiteSettings::class)->get('timezone', 'Asia/Jakarta'))->visible(fn (Get $get) => $get('publication_status_id') === PublicationStatus::where('code', 'scheduled')->value('id'))->required(fn (Get $get) => $get('publication_status_id') === PublicationStatus::where('code', 'scheduled')->value('id')), Textarea::make('review_notes')->label(__('admin.review_notes'))->disabled(fn () => ! auth()->user()->can('publication.review'))->dehydrated(fn () => auth()->user()->can('publication.review'))->columnSpanFull(), TextInput::make('seo_title')->maxLength(255), Textarea::make('seo_description')->maxLength(500)];
+            return [
+                Select::make(strtolower($type).'_id')->label(__('admin.parent'))
+                    ->options(fn () => $resource::getEloquentQuery()->withoutTrashed()->with('translations')->get()->mapWithKeys(fn ($r) => [$r->id => ResourceTable::contentTitle($r)]))
+                    ->required()->searchable()->disabledOn('edit')->dehydrated(fn ($operation) => $operation === 'create'),
+                $locale(), $title(),
+                self::slug(fn ($rule, Get $get) => $rule->where('locale', $get('locale'))),
+                Textarea::make('excerpt')->label(__('admin.excerpt'))->maxLength(1000)->rows(3)->columnSpanFull(),
+                $body(),
+                Select::make('publication_status_id')->label(__('admin.status'))
+                    ->options(fn () => PublicationStatus::where('is_active', true)->orderBy('sort_order')->get()->pluck('label', 'id'))
+                    ->default(fn () => PublicationStatus::where('code', 'draft')->value('id'))->required()->live(),
+                DateTimePicker::make('scheduled_at')->label(__('admin.schedule'))->timezone($zone)->seconds(false)
+                    ->displayFormat(ResourceTable::dateTimeFormat())->helperText(__('fields.timezone_hint', ['zone' => $zone]))
+                    ->visible($scheduled)->required($scheduled),
+                Textarea::make('review_notes')->label(__('admin.review_notes'))->rows(3)
+                    ->disabled(fn () => ! auth()->user()->can('publication.review'))->dehydrated(fn () => auth()->user()->can('publication.review'))->columnSpanFull(),
+                TextInput::make('seo_title')->label(__('admin.seo_title'))->maxLength(255),
+                Textarea::make('seo_description')->label(__('admin.seo_description'))->rows(2)->maxLength(500),
+            ];
         }
-        if (in_array($name, ['Category', 'Tag'])) {
-            return array_merge(self::labelFields(), $name === 'Category' ? [Select::make('type')->options(['post' => 'Blog', 'project' => 'Project'])->required()->live()] : [], [in_array($name, ['Category']) ? $slug() : TextInput::make('slug')->required()->maxLength(180)->regex('/^[a-z0-9]+(?:-[a-z0-9]+)*$/')->unique(ignoreRecord: true)]);
+        if ($name === 'Category') {
+            return array_merge(self::labelFields(), [
+                Select::make('type')->label(__('admin.category_type'))->options(['post' => __('admin.type_post'), 'project' => __('admin.type_project')])->required()->live(),
+                self::slug(fn ($rule, Get $get) => $rule->where('type', $get('type'))),
+            ]);
         }
-        if (in_array($name, ['PublicationStatus', 'ProjectStatus'])) {
-            return array_merge(self::labelFields(), [TextInput::make('code')->required()->maxLength(80)->regex('/^[a-z][a-z0-9_]*$/')->unique(ignoreRecord: true)->disabled(fn ($record) => $record?->is_system), Textarea::make('description')->maxLength(1000), Select::make('color')->options(['gray' => 'Gray', 'primary' => 'Primary', 'success' => 'Success', 'warning' => 'Warning', 'danger' => 'Danger', 'info' => 'Info'])->default('gray')->required(), TextInput::make('sort_order')->numeric()->minValue(0)->default(0)->required(), Toggle::make('is_active')->label(__('admin.active'))->default(true)->disabled(fn ($record) => $record?->is_system)]);
+        if ($name === 'Tag') {
+            return array_merge(self::labelFields(), [self::slug()->columnSpanFull()]);
+        }
+        if (in_array($name, ['PublicationStatus', 'ProjectStatus'], true)) {
+            return array_merge(self::labelFields(), [
+                TextInput::make('code')->label(__('admin.code'))->required()->maxLength(80)->regex('/^[a-z][a-z0-9_]*$/')->unique(ignoreRecord: true)
+                    ->disabled(fn ($record) => $record?->is_system)->helperText(__('fields.code_help')),
+                Select::make('color')->label(__('admin.color'))->options(collect(['gray', 'primary', 'success', 'warning', 'danger', 'info'])->mapWithKeys(fn ($tone) => [$tone => __('fields.tones.'.$tone)]))->default('gray')->required(),
+                Textarea::make('description')->label(__('admin.description'))->maxLength(1000)->rows(3)->columnSpanFull(),
+                TextInput::make('sort_order')->label(__('admin.sort_order'))->numeric()->minValue(0)->default(0)->required(),
+                Toggle::make('is_active')->label(__('admin.active'))->default(true)->disabled(fn ($record) => $record?->is_system),
+            ]);
         }
         if ($name === 'PublicationStatusTransition') {
-            return [Select::make('from_status_id')->label(__('admin.from_status'))->options(fn () => PublicationStatus::get()->pluck('label', 'id'))->required(), Select::make('to_status_id')->label(__('admin.to_status'))->options(fn () => PublicationStatus::get()->pluck('label', 'id'))->required()->different('from_status_id'), Select::make('permission')->options(fn () => Permission::where('name', 'like', 'publication.%')->pluck('name', 'name'))->required()];
+            return [
+                Select::make('from_status_id')->label(__('admin.from_status'))->options($statusLabel)->required(),
+                Select::make('to_status_id')->label(__('admin.to_status'))->options($statusLabel)->required()->different('from_status_id'),
+                Select::make('permission')->label(__('admin.permission'))
+                    ->options(fn () => Permission::where('name', 'like', 'publication.%')->pluck('name', 'name')->map(fn ($p) => __('permissions.'.substr($p, 12)).' ('.$p.')'))->required(),
+            ];
         }
         if ($name === 'Page') {
-            return [TextInput::make('code')->required()->maxLength(80)->unique(ignoreRecord: true)->regex('/^[a-z][a-z0-9_]*$/'), Repeater::make('translations')->label(__('admin.translations'))->relationship()->schema([$locale(), $title(), $body()])->defaultItems(1)->minItems(1)->maxItems(2)->columnSpanFull()];
+            return [
+                TextInput::make('code')->label(__('admin.code'))->required()->maxLength(80)->unique(ignoreRecord: true)->regex('/^[a-z][a-z0-9_]*$/')->helperText(__('fields.code_help')),
+                Repeater::make('translations')->label(__('admin.translations'))->relationship()->schema([$locale(), $title(), $body()])->columns(2)
+                    ->defaultItems(1)->minItems(1)->maxItems(2)->addActionLabel(__('admin.add_translation'))
+                    ->itemLabel(fn (array $state) => config('gavreka.locales')[$state['locale'] ?? ''] ?? null)->columnSpanFull(),
+            ];
         }
         if ($name === 'PageTranslation') {
-            return [Select::make('page_id')->relationship('page', 'code')->required(), $locale(), $title(), $body()];
+            return [Select::make('page_id')->label(__('admin.models.Page'))->relationship('page', 'code')->required(), $locale(), $title()->columnSpanFull(), $body()];
         }
         if ($name === 'User') {
-            return [TextInput::make('name')->label(__('admin.name'))->required()->maxLength(150), TextInput::make('email')->email()->required()->unique(ignoreRecord: true)->maxLength(254), TextInput::make('password')->password()->minLength(12)->required(fn ($operation) => $operation === 'create')->dehydrated(fn ($state) => filled($state)), $locale(), Toggle::make('is_active')->label(__('admin.active'))->default(true)->disabled(fn ($record) => $record?->id === auth()->id()), Select::make('roles')->label(__('admin.roles'))->relationship('roles', 'name')->multiple()->preload()->required()->disabled(fn () => ! auth()->user()->can('access.update'))->dehydrated(fn () => auth()->user()->can('access.update'))];
+            return [
+                TextInput::make('name')->label(__('admin.name'))->required()->maxLength(150),
+                TextInput::make('email')->label(__('admin.email_address'))->email()->required()->unique(ignoreRecord: true)->maxLength(254)->prefixIcon(Heroicon::OutlinedEnvelope),
+                TextInput::make('password')->label(__('admin.password'))->password()->revealable()->minLength(12)
+                    ->required(fn ($operation) => $operation === 'create')->dehydrated(fn ($state) => filled($state))
+                    ->helperText(fn ($operation) => $operation === 'edit' ? __('fields.password_keep') : __('fields.password_rule')),
+                $locale(),
+                Select::make('roles')->label(__('admin.roles'))->relationship('roles', 'name')->multiple()->preload()->required()
+                    ->disabled(fn () => ! auth()->user()->can('access.update'))->dehydrated(fn () => auth()->user()->can('access.update')),
+                Toggle::make('is_active')->label(__('admin.active'))->default(true)->disabled(fn ($record) => $record?->id === auth()->id()),
+            ];
         }
         if ($name === 'Role') {
-            return [TextInput::make('name')->label(__('admin.name'))->required()->maxLength(100)->unique(ignoreRecord: true)->disabled(fn ($record) => $record?->name === 'Owner'), CheckboxList::make('permissions')->relationship('permissions', 'name')->view('filament.permission-picker')->columns(3)->columnSpanFull()->searchable()->disabled(fn ($record) => $record?->name === 'Owner')];
+            return [
+                TextInput::make('name')->label(__('admin.name'))->required()->maxLength(100)->unique(ignoreRecord: true)->disabled(fn ($record) => $record?->name === 'Owner'),
+                CheckboxList::make('permissions')->label(__('admin.permissions'))->relationship('permissions', 'name')
+                    ->view('filament.permission-picker')->columnSpanFull()
+                    ->disabled(fn ($record) => $record?->name === 'Owner')
+                    ->disableOptionWhen(fn (string $value, string $label) => ! PermissionGrants::canGrant($label))
+                    // Locked grants may already be on the role; PermissionGrants::sync() keeps them unchanged.
+                    ->in(fn (CheckboxList $component) => array_keys($component->getOptions()))
+                    ->saveRelationshipsUsing(fn ($record, ?array $state) => PermissionGrants::sync($record, $state ?? [])),
+            ];
         }
         if ($name === 'Media') {
-            return [TextInput::make('name')->label(__('admin.name'))->required()->maxLength(150), self::image('path')->required(), TextInput::make('alt')->maxLength(255)];
+            return [
+                TextInput::make('name')->label(__('admin.name'))->required()->maxLength(150),
+                TextInput::make('alt')->label(__('admin.alt'))->maxLength(255)->helperText(__('fields.alt_help')),
+                self::image('path')->required()->columnSpanFull(),
+            ];
         }
         if ($name === 'ContactMessage') {
-            return [TextInput::make('name')->disabled(), TextInput::make('email')->disabled(), TextInput::make('subject')->disabled(), Textarea::make('message')->disabled()->columnSpanFull(), DateTimePicker::make('read_at')->label(__('admin.read_at'))->timezone(app(SiteSettings::class)->get('timezone', 'Asia/Jakarta'))];
+            return [
+                TextInput::make('name')->label(__('admin.sender'))->disabled(),
+                TextInput::make('email')->label(__('admin.email_address'))->disabled(),
+                TextInput::make('subject')->label(__('admin.subject'))->disabled()->columnSpanFull(),
+                Textarea::make('message')->label(__('admin.message'))->disabled()->rows(6)->columnSpanFull(),
+                DateTimePicker::make('read_at')->label(__('admin.read_at'))->timezone($zone)->seconds(false)->displayFormat(ResourceTable::dateTimeFormat()),
+            ];
         }
 
         return [];

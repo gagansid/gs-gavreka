@@ -33,6 +33,6 @@ class DiscoveryController extends Controller
             });
         }
 
-        return response()->view('website.sitemap', compact('urls'), 200)->header('Content-Type','application/xml');
+        return response()->view('website.sitemap', compact('urls'), 200)->header('Content-Type', 'application/xml');
     }
 }

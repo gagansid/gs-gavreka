@@ -6,8 +6,8 @@ app/
 ├── Filament/
 │   ├── Pages/               # Dashboard, SiteSettings, MyProfile
 │   ├── Resources/           # Resource + halaman CRUD per modul
-│   ├── Shared/              # Layout form/tabel, permission scope, tema
-│   └── Widgets/             # Ringkasan sesuai permission
+│   ├── Shared/              # AdminDefaults, ResourceTable/Fields, permission scope, tema
+│   └── Widgets/             # HomeDashboard (Beranda) sesuai permission
 ├── Http/
 │   ├── Controllers/Website/ # Website publik dan discovery
 │   └── Middleware/          # Bahasa, setting situs, keamanan akun/header
@@ -16,7 +16,7 @@ app/
 ├── Observers/               # Snapshot audit dan notifikasi workflow
 ├── Policies/                # Permission + ownership
 ├── Providers/Filament/      # Panel /admin
-└── Services/                # Publishing, settings, renderer, diff, audit relasi
+└── Services/                # Publishing, settings, renderer, diff, audit, metrik Beranda
 config/                      # Laravel, Gavreka, permission, activitylog
 lang/{id,en}/                # Tampilan bilingual
 resources/

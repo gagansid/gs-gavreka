@@ -7,16 +7,44 @@ use Filament\Actions\Action;
 use Filament\Actions\CreateAction;
 use Filament\Actions\EditAction;
 use Filament\Tables\Table;
+use Illuminate\Contracts\Pagination\CursorPaginator;
+use Illuminate\Contracts\Pagination\Paginator;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Pagination\LengthAwarePaginator;
 
+/**
+ * Shared list page. Table state (search, filters, sort, tab, grouping, page) lives in Livewire only:
+ * the properties are redeclared without Filament's #[Url] attributes, so nothing reaches the address bar.
+ */
 class ListRecords extends \Filament\Resources\Pages\ListRecords
 {
     use HasIconBreadcrumbs;
 
     public ?array $tableFilters = null;
 
+    public ?string $tableGrouping = null;
+
+    public $tableSearch = '';
+
+    public ?string $tableSort = null;
+
+    public ?string $activeTab = null;
+
+    /** Livewire would otherwise mirror ?page= into the URL. */
+    public function queryStringHandlesPagination(): array
+    {
+        return [];
+    }
+
     public function table(Table $table): Table
     {
-        return parent::table($table)->headerActions(static::getResource()::canCreate() ? [CreateAction::make()->label(__('ui.add'))->authorize(fn () => static::getResource()::canCreate())->createAnother(false)->modalSubmitActionLabel(__('filament-panels::resources/pages/edit-record.form.actions.save.label'))->icon('heroicon-o-plus')->modalWidth('3xl')] : []);
+        $resource = static::getResource();
+
+        return parent::table($table)->headerActions($resource::canCreate() ? [
+            CreateAction::make()
+                ->authorize(fn () => $resource::canCreate())
+                ->modalWidth(in_array(class_basename($resource::getModel()), ['Category', 'Tag'], true) ? '2xl' : '3xl'),
+        ] : []);
     }
 
     protected function getHeaderActions(): array
@@ -31,5 +59,19 @@ class ListRecords extends \Filament\Resources\Pages\ListRecords
         }
 
         return parent::getDefaultActionUrl($action);
+    }
+
+    /** After deleting the last row of the final page, fall back to the last page that still has rows. */
+    protected function paginateTableQuery(Builder $query): Paginator|CursorPaginator
+    {
+        $records = parent::paginateTableQuery($query);
+
+        if ($records instanceof LengthAwarePaginator && $records->total() > 0 && $records->currentPage() > $records->lastPage()) {
+            $this->setPage($records->lastPage(), $this->getTablePaginationPageName());
+
+            return parent::paginateTableQuery($query);
+        }
+
+        return $records;
     }
 }

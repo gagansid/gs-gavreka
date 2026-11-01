@@ -57,12 +57,14 @@ class MyProfile extends Page implements HasForms
                 TextInput::make('name')->label(__('admin.name'))->required()->maxLength(150),
                 Select::make('locale')->label(__('admin.language'))->options(config('gavreka.locales'))->required(),
                 Textarea::make('bio')->label(__('ui.bio'))->maxLength(1000)->rows(4)->columnSpanFull(),
-                TextInput::make('website')->url()->maxLength(255), TextInput::make('github')->url()->maxLength(255), TextInput::make('linkedin')->url()->maxLength(255),
+                TextInput::make('website')->label(__('admin.fields.website'))->url()->maxLength(255)->prefixIcon('heroicon-o-globe-alt'),
+                TextInput::make('github')->label('GitHub')->url()->maxLength(255)->prefixIcon('heroicon-o-link'),
+                TextInput::make('linkedin')->label('LinkedIn')->url()->maxLength(255)->prefixIcon('heroicon-o-link'),
             ]),
             Section::make(__('ui.profile_photo'))->icon('heroicon-o-photo')->schema([ResourceFields::image('avatar')])->columnSpan(1),
             Section::make(__('ui.account_security'))->icon('heroicon-o-lock-closed')->columns(3)->columnSpanFull()->schema([
                 TextInput::make('current_password')->password()->revealable()->label(__('fields.current_password'))->requiredWith('password'),
-                TextInput::make('password')->password()->revealable()->label(__('fields.new_password'))->minLength(12)->confirmed(),
+                TextInput::make('password')->password()->revealable()->label(__('fields.new_password'))->minLength(12)->confirmed()->helperText(__('fields.password_rule')),
                 TextInput::make('password_confirmation')->password()->revealable()->label(__('fields.confirm_password')),
             ]),
         ]);

@@ -34,3 +34,8 @@ Tidak ada deployment atau perubahan DNS yang dilakukan. File `.env`, database lo
 - Build Vite dengan Node 22: lulus.
 - Login kustom, modal create/edit kategori, badge escaping dan global search scope: teruji.
 - Browser gs.POS ditolak gerbang izin; tidak ada verifikasi visual browser baru. Lihat `ADMIN-DESIGN.md`.
+
+## Standarisasi UI admin — 1 November 2026
+
+- Composer validate, Pint: lulus. 51 tes PHP / 318 assertion dan 3 tes JS: lulus. Build Vite: lulus dengan Node 20.18 (peringatan versi; Node 22 tidak tersedia).
+- Verifikasi visual browser dilakukan di server QA terpisah (port 8010, database `storage/qa`): desktop 1366×900, mobile 375×812, light/dark. Matriks per modul dan bagian yang belum terverifikasi ada di `ADMIN-STANDARDIZATION.md`.

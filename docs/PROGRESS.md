@@ -24,3 +24,7 @@ Hasil final disimpan di `docs/VERIFICATION.md` setelah pemeriksaan selesai.
 ## Pembaruan admin 31 Oktober 2026
 
 Tema gs.POS diterapkan pada login, sidebar, header, form, tabel, modal dan footer. Sidebar dapat di-resize hingga 25% layar desktop. Library badge dan ikon bersama tersedia. Detail dan verifikasi: `docs/ADMIN-DESIGN.md`.
+
+## Standarisasi UI admin — 1 November 2026
+
+Komponen bersama (card, field/fokus, tombol, select/tanggal, upload, tabel, pencarian, panel filter, pagination, modal, audit, permission) dikonsolidasikan dan diterapkan ke semua modul. Beranda dibangun ulang dengan metrik nyata dan pembanding periode. Standar: `docs/ADMIN-UI-STANDARD.md`; catatan dan matriks verifikasi: `docs/ADMIN-STANDARDIZATION.md`.

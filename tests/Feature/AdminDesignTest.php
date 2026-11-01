@@ -8,7 +8,6 @@ use App\Filament\Resources\PostResource;
 use App\Filament\Resources\RoleHandlers\CreateRecord;
 use App\Filament\Shared\Badge;
 use App\Filament\Shared\Theme;
-use App\Filament\Widgets\PublishingWorkspace;
 use App\Models\Category;
 use App\Models\Permission;
 use App\Models\Post;
@@ -140,20 +139,5 @@ class AdminDesignTest extends TestCase
         Livewire::test(CreateRecord::class)->fillForm(['name' => 'Limited writer', 'permissions' => $ids])->call('create')->assertHasNoFormErrors();
         $role = Role::where('name', 'Limited writer')->firstOrFail();
         $this->assertEqualsCanonicalizing($ids, $role->permissions->modelKeys());
-    }
-
-    public function test_workspace_statistics_respect_ownership_and_zero_baseline(): void
-    {
-        $writer = User::factory()->create();
-        $writer->assignRole('Content Writer');
-        $other = User::factory()->create();
-        Post::create(['author_id' => $writer->id]);
-        Post::create(['author_id' => $other->id]);
-        $this->actingAs($writer);
-        $data = app(PublishingWorkspace::class)->data();
-        $this->assertCount(1, $data['metrics']);
-        $this->assertSame(1, $data['metrics'][0]['total']);
-        $this->assertNull($data['metrics'][0]['percent']);
-        $this->assertSame(1, array_sum($data['trend']));
     }
 }

@@ -1,0 +1,336 @@
+<?php
+
+namespace App\Filament\Shared;
+
+use App\Models\Category;
+use App\Models\ContactMessage;
+use App\Models\ProjectStatus;
+use App\Models\PublicationStatus;
+use App\Models\User;
+use App\Services\SiteSettings;
+use Filament\Actions\Action;
+use Filament\Actions\ActionGroup;
+use Filament\Actions\DeleteAction;
+use Filament\Actions\EditAction;
+use Filament\Actions\ForceDeleteAction;
+use Filament\Actions\RestoreAction;
+use Filament\Actions\ViewAction;
+use Filament\Forms\Components\DatePicker;
+use Filament\Infolists\Components\TextEntry;
+use Filament\Schemas\Components\Grid;
+use Filament\Support\Enums\FontWeight;
+use Filament\Support\Icons\Heroicon;
+use Filament\Tables\Columns\ImageColumn;
+use Filament\Tables\Columns\TextColumn;
+use Filament\Tables\Filters\BaseFilter;
+use Filament\Tables\Filters\Filter;
+use Filament\Tables\Filters\Indicator;
+use Filament\Tables\Filters\SelectFilter;
+use Filament\Tables\Filters\TernaryFilter;
+use Filament\Tables\Filters\TrashedFilter;
+use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Carbon;
+
+/**
+ * Table definition per module: columns, search, filters, and row actions. Shared behaviour
+ * (pagination, filter panel, labels) comes from AdminDefaults; see docs/ADMIN-UI-STANDARD.md.
+ */
+class ResourceTable
+{
+    /** @param class-string<RecordResource> $resource */
+    public static function configure(Table $table, string $resource): Table
+    {
+        $name = class_basename($resource::getModel());
+
+        return $table
+            ->heading(view('filament.table-heading', ['icon' => $resource::getNavigationIcon(), 'label' => $resource::getPluralModelLabel()]))
+            ->modifyQueryUsing(fn (Builder $query) => $query->with(self::eagerLoads($name)))
+            ->columns(self::columns($name, $resource))
+            ->filters(self::filters($name, $resource))
+            ->recordActions(self::actions($name, $resource))
+            ->defaultSort('updated_at', 'desc')
+            ->emptyStateIcon($resource::getNavigationIcon());
+    }
+
+    public static function zone(): string
+    {
+        return app(SiteSettings::class)->get('timezone', 'Asia/Jakarta');
+    }
+
+    public static function dateTimeFormat(): string
+    {
+        $settings = app(SiteSettings::class);
+
+        return $settings->get('date_format', 'd M Y').' '.$settings->get('time_format', 'H:i');
+    }
+
+    private static function eagerLoads(string $name): array
+    {
+        return match ($name) {
+            'Post' => ['translations.publicationStatus', 'category', 'author'],
+            'Project' => ['translations.publicationStatus', 'category', 'author', 'status'],
+            'PostTranslation', 'ProjectTranslation' => ['publicationStatus', 'content.author'],
+            'Page' => ['translations'],
+            'PageTranslation' => ['page'],
+            'PublicationStatusTransition' => ['fromStatus', 'toStatus'],
+            'User' => ['roles'],
+            'Media' => ['owner'],
+            'Role' => [],
+            default => [],
+        };
+    }
+
+    /** Title shown for parent content: UI language first, then any available version. */
+    public static function contentTitle(Model $record): string
+    {
+        $translations = $record->translations;
+
+        return (string) ($translations->firstWhere('locale', app()->getLocale())?->title ?? $translations->first()?->title ?? '—');
+    }
+
+    /** One search box per table; each module searches the columns people actually look for. */
+    private static function search(string $name): \Closure
+    {
+        return function (Builder $query, string $search) use ($name): Builder {
+            $like = '%'.$search.'%';
+            $label = fn (Builder $q) => $q->where('name->id', 'like', $like)->orWhere('name->en', 'like', $like);
+
+            return $query->where(fn (Builder $q) => match ($name) {
+                'Post', 'Project' => $q->whereHas('translations', fn (Builder $t) => $t->where('title', 'like', $like)->orWhere('slug', 'like', $like)),
+                'PostTranslation', 'ProjectTranslation' => $q->where('title', 'like', $like)->orWhere('slug', 'like', $like)->orWhere('excerpt', 'like', $like),
+                'Page' => $q->where('code', 'like', $like)->orWhereHas('translations', fn (Builder $t) => $t->where('title', 'like', $like)),
+                'PageTranslation' => $q->where('title', 'like', $like)->orWhereHas('page', fn (Builder $p) => $p->where('code', 'like', $like)),
+                'Category', 'Tag' => $label($q)->orWhere('slug', 'like', $like),
+                'PublicationStatus', 'ProjectStatus' => $label($q)->orWhere('code', 'like', $like)->orWhere('description', 'like', $like),
+                'PublicationStatusTransition' => $q->where('permission', 'like', $like)
+                    ->orWhereHas('fromStatus', fn (Builder $s) => $label($s)->orWhere('code', 'like', $like))
+                    ->orWhereHas('toStatus', fn (Builder $s) => $label($s)->orWhere('code', 'like', $like)),
+                'User' => $q->where('name', 'like', $like)->orWhere('email', 'like', $like),
+                'Role' => $q->where('name', 'like', $like),
+                'Media' => $q->where('name', 'like', $like)->orWhere('alt', 'like', $like),
+                'ContactMessage' => $q->where('name', 'like', $like)->orWhere('email', 'like', $like)->orWhere('subject', 'like', $like),
+                default => $q->whereRaw('1 = 0'),
+            });
+        };
+    }
+
+    private static function columns(string $name, string $resource): array
+    {
+        $zone = self::zone();
+        $format = self::dateTimeFormat();
+        $primary = fn (string $field) => TextColumn::make($field)->label(__('admin.title'))->weight(FontWeight::Medium)->wrap()->searchable(query: self::search($name));
+        // JSON {id,en} labels: show the UI-language label; search covers both languages.
+        $label = fn () => $primary('label')->state(fn (Model $record) => $record->label);
+        $status = fn (string $relation, string $heading) => BadgeColumn::make($relation.'.label')->label($heading)->color(fn (Model $record) => $record->{$relation}?->color ?? 'gray');
+        $muted = fn (string $field, string $heading) => TextColumn::make($field)->label($heading)->color('gray')->placeholder('—');
+        $locale = fn (string $field = 'locale') => BadgeColumn::make($field)->label(__('admin.language'))->color('primary')->badgeLabel(fn ($state) => strtoupper((string) $state));
+
+        $columns = match ($name) {
+            'Post', 'Project' => array_filter([
+                $primary('title')->state(fn (Model $record) => self::contentTitle($record)),
+                $muted('category_label', __('admin.category'))->state(fn (Model $record) => $record->category?->label),
+                BadgeColumn::make('locales')->label(__('admin.language'))->color('primary')
+                    ->state(fn (Model $record) => $record->translations->pluck('locale')->map(fn ($l) => strtoupper($l))->all()),
+                BadgeColumn::make('publication')->label(__('admin.status'))
+                    ->state(fn (Model $record) => $record->translations->map(fn ($t) => $t->publicationStatus?->label)->filter()->unique()->values()->all())
+                    ->color(fn (Model $record, $state) => $record->translations->first(fn ($t) => $t->publicationStatus?->label === $state)?->publicationStatus?->color ?? 'gray'),
+                $name === 'Project' ? $status('status', __('admin.project_status')) : null,
+                $muted('author.name', __('admin.author')),
+            ]),
+            'PostTranslation', 'ProjectTranslation' => [
+                $primary('title'),
+                $muted('slug', __('admin.fields.slug'))->fontFamily('mono'),
+                $locale(),
+                $status('publicationStatus', __('admin.status')),
+                TextColumn::make('scheduled_at')->label(__('admin.schedule'))->dateTime($format, $zone)->placeholder('—')->sortable(),
+            ],
+            'Page' => [
+                $primary('code')->fontFamily('mono'),
+                $muted('titles', __('admin.title'))->state(fn (Model $record) => $record->translations->pluck('title')->join(' · ')),
+                BadgeColumn::make('locales')->label(__('admin.language'))->color('primary')
+                    ->state(fn (Model $record) => $record->translations->pluck('locale')->map(fn ($l) => strtoupper($l))->all()),
+            ],
+            'PageTranslation' => [
+                $primary('title'),
+                $muted('page.code', __('admin.models.Page'))->fontFamily('mono'),
+                $locale(),
+            ],
+            'Category' => [
+                $label(),
+                $muted('slug', __('admin.fields.slug'))->fontFamily('mono'),
+                BadgeColumn::make('type')->label(__('admin.category_type'))->color('gray')->badgeLabel(fn ($state) => __('admin.type_'.$state)),
+            ],
+            'Tag' => [$label(), $muted('slug', __('admin.fields.slug'))->fontFamily('mono')],
+            'PublicationStatus', 'ProjectStatus' => [
+                $label(),
+                TextColumn::make('code')->label(__('admin.code'))->fontFamily('mono')->color('gray')->sortable(),
+                BadgeColumn::make('color')->label(__('admin.color'))->color(fn ($state) => $state)->badgeLabel(fn ($state, Model $record) => $record->label),
+                BadgeColumn::make('is_active')->label(__('admin.active'))->color(fn ($state) => $state ? 'success' : 'gray')->badgeLabel(fn ($state) => $state ? __('admin.yes') : __('admin.no')),
+                TextColumn::make('sort_order')->label(__('admin.sort_order'))->numeric()->alignEnd()->sortable(),
+            ],
+            'PublicationStatusTransition' => [
+                $primary('from')->label(__('admin.from_status'))->state(fn (Model $record) => $record->fromStatus?->label),
+                TextColumn::make('to')->label(__('admin.to_status'))->state(fn (Model $record) => $record->toStatus?->label),
+                TextColumn::make('permission')->label(__('admin.permission'))->fontFamily('mono')->color('gray'),
+            ],
+            'User' => [
+                $primary('name'),
+                $muted('email', __('admin.email_address')),
+                BadgeColumn::make('roles.name')->label(__('admin.roles'))->color('primary'),
+                $locale(),
+                BadgeColumn::make('is_active')->label(__('admin.active'))->color(fn ($state) => $state ? 'success' : 'gray')->badgeLabel(fn ($state) => $state ? __('admin.yes') : __('admin.no')),
+            ],
+            'Role' => [
+                $primary('name'),
+                TextColumn::make('permissions_count')->label(__('admin.permissions'))->counts('permissions')->numeric()->alignEnd(),
+                TextColumn::make('users_count')->label(__('admin.models.User'))->counts('users')->numeric()->alignEnd(),
+            ],
+            'Media' => [
+                ImageColumn::make('path')->label('')->disk('public')->imageSize(32)->square()->extraImgAttributes(['alt' => '', 'loading' => 'lazy']),
+                $primary('name'),
+                $muted('alt', __('admin.alt'))->limit(60),
+                TextColumn::make('owner.name')->label(__('fields.owner'))->color('gray'),
+            ],
+            'ContactMessage' => [
+                $primary('subject'),
+                $muted('name', __('admin.sender'))->state(fn (Model $record) => $record->name.' · '.$record->email),
+                BadgeColumn::make('read_state')->label(__('admin.read_state'))->state(fn (Model $record) => $record->read_at ? 'read' : 'unread')
+                    ->color(fn ($state) => $state === 'read' ? 'gray' : 'info')->badgeLabel(fn ($state) => __('admin.'.$state)),
+                TextColumn::make('created_at')->label(__('admin.received'))->dateTime($format, $zone)->sortable(),
+            ],
+            default => [$primary('id')],
+        };
+
+        $columns[] = TextColumn::make('updated_at')->label(__('admin.updated'))->since($zone)
+            ->dateTimeTooltip($format, $zone)->sortable()->color('gray');
+
+        return array_values($columns);
+    }
+
+    private static function filters(string $name, string $resource): array
+    {
+        $prefix = $resource::prefix();
+        $canViewAll = fn () => (bool) auth()->user()?->can($prefix.'.view_all');
+        $select = fn (string $field, string $label) => SelectFilter::make($field)->label($label)->native(false);
+        $statuses = fn () => PublicationStatus::orderBy('sort_order')->get()->pluck('label', 'id');
+        $locales = config('gavreka.locales');
+        $filters = [];
+
+        if (in_array($name, ['Post', 'Project'], true)) {
+            $filters[] = $select('publication_status', __('admin.status'))->options($statuses)
+                ->query(fn (Builder $query, array $data) => $query->when($data['value'] ?? null, fn ($q, $id) => $q->whereHas('translations', fn ($t) => $t->where('publication_status_id', $id))));
+            $filters[] = $select('locale', __('admin.language'))->options($locales)
+                ->query(fn (Builder $query, array $data) => $query->when($data['value'] ?? null, fn ($q, $locale) => $q->whereHas('translations', fn ($t) => $t->where('locale', $locale))));
+            $filters[] = $select('category_id', __('admin.category'))
+                ->options(fn () => Category::where('type', strtolower($name))->get()->pluck('label', 'id'));
+            if ($name === 'Project') {
+                $filters[] = $select('project_status_id', __('admin.project_status'))->options(fn () => ProjectStatus::orderBy('sort_order')->get()->pluck('label', 'id'));
+            }
+            // Author/member filters only narrow data the user may already see in full.
+            $filters[] = $select('author_id', __('admin.author'))->options(fn () => User::orderBy('name')->pluck('name', 'id'))->searchable()->visible($canViewAll);
+            if ($name === 'Project') {
+                $filters[] = $select('members', __('admin.members'))->relationship('members', 'name')->searchable()->visible($canViewAll);
+            }
+        }
+        if (in_array($name, ['PostTranslation', 'ProjectTranslation'], true)) {
+            $filters[] = $select('publication_status_id', __('admin.status'))->options($statuses);
+            $filters[] = $select('locale', __('admin.language'))->options($locales);
+            $filters[] = $select('author', __('admin.author'))->options(fn () => User::orderBy('name')->pluck('name', 'id'))->searchable()->visible($canViewAll)
+                ->query(fn (Builder $query, array $data) => $query->when($data['value'] ?? null, fn ($q, $id) => $q->whereHas('content', fn ($c) => $c->where('author_id', $id))));
+        }
+        if ($name === 'PageTranslation') {
+            $filters[] = $select('locale', __('admin.language'))->options($locales);
+        }
+        if ($name === 'Category') {
+            $filters[] = $select('type', __('admin.category_type'))->options(['post' => __('admin.type_post'), 'project' => __('admin.type_project')]);
+        }
+        if (in_array($name, ['PublicationStatus', 'ProjectStatus', 'User'], true)) {
+            $filters[] = TernaryFilter::make('is_active')->label(__('admin.active'))->placeholder(__('admin.all'))->trueLabel(__('admin.yes'))->falseLabel(__('admin.no'))->native(false);
+        }
+        if ($name === 'PublicationStatusTransition') {
+            $filters[] = $select('from_status_id', __('admin.from_status'))->options($statuses);
+            $filters[] = $select('to_status_id', __('admin.to_status'))->options($statuses);
+        }
+        if ($name === 'User') {
+            $filters[] = $select('roles', __('admin.roles'))->relationship('roles', 'name')->preload();
+            $filters[] = $select('locale', __('admin.language'))->options($locales);
+        }
+        if ($name === 'Media') {
+            $filters[] = $select('owner_id', __('fields.owner'))->options(fn () => User::orderBy('name')->pluck('name', 'id'))->searchable()->visible($canViewAll);
+        }
+        if ($name === 'ContactMessage') {
+            $filters[] = TernaryFilter::make('read_at')->label(__('admin.read_state'))->nullable()->placeholder(__('admin.all'))
+                ->trueLabel(__('admin.read'))->falseLabel(__('admin.unread'))->native(false);
+        }
+
+        $filters[] = self::dateRange('date', __('admin.date_range'), $name === 'ContactMessage' ? 'created_at' : 'updated_at');
+        $filters[] = TrashedFilter::make();
+
+        return $filters;
+    }
+
+    /** Date range filter with removable chips; dates are entered in the site timezone and compared in UTC. */
+    public static function dateRange(string $name, string $label, string $column): BaseFilter
+    {
+        $zone = self::zone();
+        $display = app(SiteSettings::class)->get('date_format', 'd M Y');
+
+        return Filter::make($name)->columnSpan(['default' => 1, 'md' => 2])->columns(['default' => 1, 'sm' => 2])
+            ->schema([
+                DatePicker::make('from')->label($label.' — '.mb_strtolower(__('admin.from')))->displayFormat($display),
+                DatePicker::make('until')->label($label.' — '.mb_strtolower(__('admin.until')))->displayFormat($display)->afterOrEqual('from'),
+            ])
+            ->query(fn (Builder $query, array $data) => $query
+                ->when($data['from'] ?? null, fn ($q, $date) => $q->where($column, '>=', Carbon::parse($date, $zone)->startOfDay()->utc()))
+                ->when($data['until'] ?? null, fn ($q, $date) => $q->where($column, '<=', Carbon::parse($date, $zone)->endOfDay()->utc())))
+            ->indicateUsing(function (array $data) use ($label, $display): array {
+                $chips = [];
+                foreach (['from', 'until'] as $key) {
+                    if ($data[$key] ?? null) {
+                        $chips[] = Indicator::make($label.' '.mb_strtolower(__('admin.'.$key)).' '.Carbon::parse($data[$key])->translatedFormat($display))->removeField($key);
+                    }
+                }
+
+                return $chips;
+            });
+    }
+
+    private static function actions(string $name, string $resource): array
+    {
+        $icon = fn (Action $action) => $action->iconButton()->tooltip($action->getLabel());
+
+        if ($name === 'ContactMessage') {
+            $actions = [
+                $icon(ViewAction::make()->color('gray'))
+                    ->modalHeading(fn (ContactMessage $record) => $record->subject)
+                    ->schema([Grid::make(2)->schema([
+                        TextEntry::make('name')->label(__('admin.sender'))->state(fn (ContactMessage $record) => $record->name.' <'.$record->email.'>'),
+                        TextEntry::make('created_at')->label(__('admin.received'))->dateTime(self::dateTimeFormat(), self::zone()),
+                        TextEntry::make('message')->label(__('admin.message'))->columnSpanFull(),
+                    ])])
+                    // Detail modal: "Tutup" on the end edge. Filament's end alignment reverses DOM order,
+                    // so the list is written end-first: [Tutup, Tandai dibaca] renders as "Tandai dibaca · Tutup".
+                    ->modalFooterActions(fn (ViewAction $action, ContactMessage $record) => array_values(array_filter([
+                        $action->getModalCancelAction(),
+                        $record->read_at === null && $resource::canEdit($record)
+                            ? Action::make('markRead')->label(__('admin.mark_read'))->icon(Heroicon::OutlinedCheck)->color('gray')
+                                ->action(fn () => $record->update(['read_at' => now()]))->cancelParentActions()
+                            : null,
+                    ]))),
+            ];
+        } else {
+            // Trashed rows offer Pulihkan / Hapus permanen only; editing happens after restore.
+            $actions = [$icon(EditAction::make()->color('gray'))->hidden(fn (Model $record) => method_exists($record, 'trashed') && $record->trashed())];
+        }
+
+        return array_merge($actions, [
+            $icon(DeleteAction::make()->color('gray')),
+            $icon(RestoreAction::make()->color('gray')),
+            ActionGroup::make([ForceDeleteAction::make()])
+                ->icon(Heroicon::OutlinedEllipsisHorizontal)->iconButton()->color('gray')
+                ->label(__('ui.more_actions'))->tooltip(__('ui.more_actions')),
+        ]);
+    }
+}

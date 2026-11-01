@@ -15,7 +15,7 @@ class RelationAudit
             }
         }
 
-return $out;
+        return $out;
     }
 
     public static function record(Model $m, array $before): void

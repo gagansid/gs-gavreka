@@ -23,7 +23,7 @@ class SiteSettings
             return Setting::where('key', $key)->first()?->value ?? $default;
         }
 
-return $this->all()[$key] ?? $default;
+        return $this->all()[$key] ?? $default;
     }
 
     public function put(string $key, mixed $value, string $group = 'general', bool $secret = false): void

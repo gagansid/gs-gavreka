@@ -1,48 +1,62 @@
-# Standarisasi admin — 31 Oktober 2026
+# Standarisasi admin — catatan pengerjaan
 
-## Implementasi
+Standar yang berlaku: [`ADMIN-UI-STANDARD.md`](ADMIN-UI-STANDARD.md). Dokumen ini mencatat temuan audit, perubahan, dan bukti verifikasi putaran 31 Oktober–1 November 2026.
 
-- Form bersama: validasi server dengan `novalidate`, focus wrapper, non-sticky card footer, Batal/Simpan, tanpa create-another.
-- Select/date: select custom dan kalender non-native; suffix ikon kalender.
-- Tabel bersama: panel filter collapsible/deferred, pagination 5/10/25/50/100, extreme links, pencarian, padding baris lebih padat.
-- ListRecords: properti filter tidak membawa atribut URL; tidak menyimpan filter dalam session bersama.
-- Taxonomy modal: schema langsung di body, tanpa frame section bersarang.
-- Permission: satu relationship CheckboxList dengan view grouped. Global select-all mencakup semua opsi, pencarian tidak membuang state; Owner disabled. Label modul dan tindakan diterjemahkan. State checkbox partial menggunakan indeterminate.
-- Audit: checkbox aplikasi, line diff tanpa blank line tambahan, tabel rapat dan wrapping. Secret redaction tetap di model.
-- Pengaturan: preview di footer dihapus karena berada di luar konteks pemilihan tema.
-- Upload: dropzone dan label hover distandarkan lewat CSS bersama.
-- Beranda: nama menu diganti, statistik konten induk dan versi bahasa dipisahkan. Grafik bar pembuatan harian 7/30/90 hari, distribusi status, review queue, schedule, pesan belum dibaca dan aktivitas terakhir sesuai izin. Perbandingan periode menghitung record baru, bukan menyatakan persentase perubahan stok total. Baseline nol memakai tanda —. Tidak ada analytics pengunjung fiktif.
+## Temuan audit (penyebab, bukan gejala)
 
-## Matriks penerapan
+1. **Beranda error 500** saat ada data: Blade widget lama memuat loop sebaris di dalam slot `x-filament::section`, sehingga compiled wire-keys Livewire 4 gagal. Tes lama tidak menangkapnya karena hanya merender kondisi kosong. Widget ditulis ulang dan diberi tes render berisi data.
+2. **CSS mati dari gs.POS**: `components.css` membawa ±27 selector `gs-*` yang markup-nya (override pagination, panel filter, header akun, card-tab, row-actions, konfirmasi) tidak pernah ada di Gavreka. Akibatnya pagination dan filter tidak bergaya, lalu ditambal di `gavreka.css` dengan 15 `!important`. Selector mati dipangkas (39 aturan); override pagination dan filter Gavreka dibuat agar primitif yang tersisa benar-benar berlaku. `gavreka.css` ditulis ulang per seksi tanpa `!important`.
+3. **Sticky action bar lama** di `components.css` masih aktif walaupun `stickyFormActions(false)` sudah diset. Aturan dihapus di sumbernya; footer kini menjadi bagian card.
+4. **Footer rata kiri / urutan terbalik**: Filament merealisasikan rata kanan dengan `flex-row-reverse`, dan aturan lokal yang menambah `justify-content:flex-end` mendorong tombol ke kiri.
+5. **Padding sel ganda** (baris 73px), **label JSON tampil dobel** ("QA Tag 14, QA Tag 14"), dan **koma di antara badge**.
+6. **Closure Filament dengan nama parameter salah** (`$q`, `$submit`) disuntik objek yang keliru: filter query memakai Builder kosong (error 500 saat menerapkan filter), dan tombol konfirmasi hapus menjadi ikon.
+7. **Preferensi dark mode tidak tersimpan**: tombol tema mengubah `$store.theme` langsung, bukan event `theme-changed` milik Filament.
+8. Pesan masuk bisa "ditambah" dari admin, status baca tampil sebagai placeholder, dan UUID tampil di baris log.
 
-| Modul | Form/card | Table/search/pagination | Filter |
-|---|---|---|---|
-| Tulisan/proyek | Shared create/edit, informasi/media | Shared scoped query | Kategori, penulis jika view_all, tanggal, sampah; proyek: status pengerjaan |
-| Terjemahan | Shared create/edit | Shared | Bahasa, status penerbitan, tanggal, sampah |
-| Halaman/media | Shared create/edit/upload | Shared | Tanggal, sampah |
-| Kategori/tag | Modal tanpa frame tambahan | Label id/en + slug | Jenis kategori, tanggal, sampah |
-| Status | Shared create/edit | Label id/en + code | Aktif, tanggal, sampah |
-| Transisi status | Shared create/edit | Shared | Tanggal, sampah |
-| Pengguna | Shared create/edit | Shared | Aktif, role, tanggal, sampah |
-| Role | Grouped permissions | Shared | Tanggal, sampah |
-| Pesan | Shared | Shared | Tanggal, sampah |
-| Aktivitas | Modal audit | Shared table defaults | Event, modul, tanggal |
-| Profil/pengaturan | Form actions bersama | Tidak relevan | Tidak relevan |
+## Matriks modul × komponen (diperiksa di browser)
 
-## Verifikasi
+Legenda: ✅ diperiksa visual + interaksi · ◐ diperiksa render/HTTP 200 (tanpa interaksi detail) · — tidak relevan.
 
-39 tes PHP / 201 assertion dan 3 tes JS lulus sebelum finalisasi build. Tes tambahan memeriksa scope Beranda, baseline nol, relationship permission, pencarian master, pilihan per halaman, layout/deferred filter, dan tidak adanya atribut URL pada filter list. Build Vite menggunakan Node 22.
+| Modul | Tabel/cari | Filter | Pagination | Form/footer | Modal | Mobile | Dark |
+|---|---|---|---|---|---|---|---|
+| Beranda | ✅ (antrean) | — | — | — | — | ✅ | ✅ |
+| Tulisan | ✅ | ✅ (status, tanggal, sampah, chip, URL bersih) | ✅ | ✅ (tambah, validasi) | ✅ hapus | ✅ | ✅ |
+| Versi bahasa tulisan/proyek | ◐ | ◐ | ◐ | ◐ | ◐ | — | — |
+| Proyek | ◐ | ◐ | ◐ | ◐ | ◐ | — | — |
+| Halaman / isi halaman | ◐ | ◐ | ◐ | ◐ | — | — | — |
+| Media | ◐ | ◐ | ◐ | ◐ (upload kosong) | — | — | — |
+| Kategori | ✅ | ◐ | ✅ | — | ✅ tambah + dropdown | — | ✅ |
+| Tag | ✅ | ◐ | ✅ | — | ✅ edit, hapus | — | — |
+| Status penerbitan | ✅ | ◐ | ✅ | ◐ | — | — | — |
+| Transisi status | ✅ | ◐ | ✅ | ◐ | — | — | — |
+| Status proyek | ◐ | ◐ | ◐ | ◐ | — | — | — |
+| Pesan masuk | ✅ | ◐ | ✅ | — | ✅ detail | — | — |
+| Pengguna | ◐ | ◐ | ◐ | ✅ edit (Hapus kiri), dropdown dekat footer + sidebar lebar | — | — | — |
+| Role & Permission | ◐ | ◐ | ◐ | ✅ cari, pilih semua global/modul, indeterminate | — | — | — |
+| Log aktivitas | ✅ | ◐ | ✅ (ellipsis) | — | ✅ Detail perubahan + tampilkan semua | — | — |
+| Pengaturan | — | — | — | ✅ tab, section, pratinjau live | — | — | — |
+| Profil | — | — | — | ✅ | — | — | — |
+| Login | — | — | — | ✅ (fokus tunggal, Ingat saya) | — | — | — |
 
-## Batas verifikasi dan tindak lanjut visual
+## Hasil pemeriksaan
 
-Akses browser sebelumnya ditolak; tidak dicoba lewat jalur lain. Tidak ada screenshot baru desktop/mobile. Tes backend tidak membuktikan stacking dropdown, urutan visual tombol modal, hover upload, kalender atau focus trap di browser. Select-all/indeterminate permission memakai Alpine; persistence relationship teruji, interaksi checkbox perlu pemeriksaan browser. Nomor halaman dan positioning footer juga harus ditinjau secara visual. Label audit memakai kamus admin jika tersedia dan humanized field name sebagai fallback.
+- `composer validate --strict`: valid.
+- `vendor/bin/pint`: lulus. Pint juga merapikan spasi di 5 berkas lama (WebsiteContext, DiscoveryController, SiteSettings service, RelationAudit, CheckInstallation); perubahannya whitespace saja.
+- `php artisan test`: **51 tes / 318 assertion lulus** (SQLite in-memory; dijalankan dengan `APP_CONFIG_CACHE` diarahkan ke file kosong karena `bootstrap/cache/config.php` ada).
+- `npm run test:ui`: 3 tes lulus.
+- `npm run build`: lulus dengan **Node 20.18** (Vite memberi peringatan karena meminta ≥20.19/22.12). Node 22 tidak terpasang di mesin ini, dan unduhan lewat `npx node@22` ditolak izin; tidak dicari jalan lain.
 
-Implementasi adalah dasar bersama yang dapat ditinjau. Jangan mengklaim seluruh acceptance visual telah lulus sampai diuji di browser yang diizinkan.
+Tes baru (`tests/Feature/AdminUiStandardTest.php`): state tabel tanpa URL, pencarian master dua bahasa/slug/kode, pencarian dan filter yang tetap ber-scope, reset halaman saat cari/filter/jumlah baris berubah, pagination valid setelah record terakhir dihapus, pilih semua permission tanpa mengubah permission terkunci (termasuk pengosongan), perlindungan Owner, metrik Beranda (induk vs versi, periode pembanding, baseline nol), scope Beranda, render Beranda berisi data dan ganti periode, validasi aplikasi, label standar, serta presentasi audit dan penyamaran.
 
-## Koreksi dari screenshot filter
+## Cara verifikasi visual dilakukan
 
-Header tabel memakai flex dengan wrapper display:contents. Panel `.fi-ta-filters` kini memiliki order 10 dan flex-basis 100%, sehingga toolbar tetap pada baris pertama dan panel mendapat baris penuh. Date filter dibuat full-span dengan dua kolom; grid filter responsif 1/2/3 kolom. Reset dipindahkan ke footer. TrashedFilter eksplisit non-native agar sama dengan select status. Focus outline global dipersempit ke button/link; input kalender memakai focus wrapper. Cursor kalender, hover action, padding td, serta hover/focus FilePond diperbaiki. Tes 39/201 assertion dan build lulus; visual browser masih belum terverifikasi.
+Browser pane aplikasi Claude memakai server terpisah di port 8010 dengan database QA `storage/qa/qa.sqlite` (git-ignored, data berlabel "QA …", akun uji `qa-owner@gavreka.test`). Server dev pemilik di port 8000 dan database lokal tidak dipakai. Viewport 1366×900 dan 375×812; light dan dark.
 
-## Single frame untuk card form
+## Belum terverifikasi
 
-Frame dimiliki form luar. Semua section di dalam shared create/edit, profil, dan pengaturan tidak lagi memiliki border luar, radius, shadow, atau background card tambahan. Padding schema luar dihapus supaya header dan body menyatu dengan footer. Header tetap memiliki separator horizontal. Frame tab pengaturan juga dilepas dalam card form. Pengujian 39 tes / 201 assertion lulus; build berhasil; tampilan langsung browser belum terverifikasi.
+- Unggah berkas sungguhan: state uploading, berhasil, gagal, dan pratinjau gambar (hanya state kosong yang diperiksa). Hover dropzone hanya diperiksa lewat CSS.
+- Kalender `DateTimePicker` jadwal terbit di form versi bahasa, dan dropdown di modal yang panjang (belum ada modal panjang yang memuat select).
+- Focus trap/Escape/pengembalian fokus dengan keyboard penuh, dan pembaca layar.
+- Modul bertanda ◐ pada matriks: rendernya lolos (HTTP 200 + tes), tetapi tidak semua interaksi diklik.
+- Dark mode dan mobile untuk modul selain yang dicentang.
+- Halaman keamanan akun bawaan Filament (MFA): hanya status HTTP 200.

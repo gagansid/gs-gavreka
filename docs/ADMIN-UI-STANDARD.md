@@ -1,0 +1,161 @@
+# Standar UI Admin Gavreka
+
+Acuan tunggal untuk tampilan dan perilaku panel `/admin`. Modul baru yang memakai kelas bersama di bawah otomatis mengikuti standar ini; kode modul hanya menambah kolom, filter, dan field. Website publik tidak terpengaruh.
+
+## Peta berkas
+
+| Lapisan | Berkas | Isi |
+|---|---|---|
+| Default global | `app/Filament/Shared/AdminDefaults.php` | Tabel, filter, pagination, label/ikon action, modal, validasi aplikasi, select/date non-native |
+| Halaman | `app/Filament/Shared/{ListRecords,CreateRecord,EditRecord}.php` | State tabel tanpa URL, judul kontekstual, footer form |
+| Tabel per modul | `app/Filament/Shared/ResourceTable.php` | Kolom, pencarian, filter, action baris |
+| Form per modul | `app/Filament/Shared/ResourceFields.php` | Field, upload standar |
+| Badge | `app/Filament/Shared/{Badge,BadgeColumn}.php`, `resources/views/components/ui/badge.blade.php` | Library badge bersama |
+| Permission | `app/Filament/Shared/PermissionGrants.php`, `resources/views/filament/permission-picker.blade.php` | Pemilih terkelompok + kunci anti-eskalasi |
+| Audit | `app/Services/AuditPresentation.php`, `resources/views/filament/audit-diff.blade.php` | Modal Detail perubahan |
+| Beranda | `app/Services/DashboardMetrics.php`, `app/Filament/Widgets/HomeDashboard.php` | Metrik dan widget |
+| Override view | `resources/views/vendor/filament/components/pagination`, `resources/views/vendor/filament-tables/components/filters.blade.php` | Pagination dan panel filter |
+| CSS | `resources/css/filament/shared/tokens.css` → `components.css` → `gavreka.css` | Token, primitif gs.POS, adapter Gavreka (berseksi 1–15) |
+
+Aturan CSS: `components.css` adalah primitif bersama; `gavreka.css` hanya menambah, tidak menimpa ulang aturan yang sama. Jangan memakai z-index besar atau `!important`. Jika perlu mengalahkan Filament, samakan spesifisitas dan beri komentar alasannya. Perbaiki aturan di sumbernya, bukan dengan menambah aturan baru di bawahnya.
+
+## Card
+
+- Header: ikon opsional (kotak 28px), judul 14.5px/600, deskripsi 12.5px opsional.
+- Body: field, tabel, atau konten. Footer hanya ada jika card punya action.
+- Form create/edit dan Pengaturan/Profil = **satu card**. Section di dalamnya hanya grup header/body bergaris pemisah, tanpa frame atau bayangan sendiri.
+- Footer form menyatu dengan card dan tidak pernah sticky atau melayang. Satu transaksi berarti satu area simpan.
+- Card Blade buatan sendiri memakai `.gv-card`, `.gv-card-header`, dan `.gv-card-body`.
+
+## Tombol dan action
+
+| Konteks | Urutan (kiri → kanan) |
+|---|---|
+| Form tambah | Batal · **Simpan** |
+| Form edit | Hapus (outline merah, kiri) … Batal · **Simpan** |
+| Modal tambah/edit | Batal · **Simpan** |
+| Modal hapus | Batal · **Hapus** (merah) |
+| Modal detail | [action tambahan] · Tutup |
+| Panel filter | Atur ulang · **Terapkan filter** |
+
+- Tombol pembuka penambahan: ikon plus + "Tambah". Judulnya kontekstual: "Tambah tulisan", "Edit tag".
+- "Buat & buat lainnya" dimatikan secara global.
+- Footer form Gavreka memakai urutan DOM = urutan visual. Footer modal Filament membalik urutan DOM (`flex-row-reverse`), jadi daftar `modalFooterActions` ditulis mulai dari ujung kanan.
+- Action baris berupa ikon dengan tooltip dan label aksesibel: mata (lihat), pensil (edit), tempat sampah (hapus), panah kembali (pulihkan), ⋯ (tambahan, termasuk hapus permanen). Action yang tidak diizinkan atau tidak didukung disembunyikan; baris di Sampah tidak menampilkan Edit.
+- Konfirmasi hapus, pulihkan, dan hapus permanen selalu lewat modal.
+
+## Field, fokus, dan validasi
+
+- Wrapper field (`.fi-input-wrp`) menggambar satu border dan satu halo. Elemen di dalamnya tidak punya outline atau ring sendiri, dan ikon prefix/suffix tidak punya garis pemisah.
+- Border berupa `box-shadow`, jadi ukuran field tidak berubah saat hover/fokus/invalid/disabled.
+- Tombol, tautan, checkbox, dan radio tetap memakai outline fokus keyboard 2px.
+- Semua form memakai `novalidate`. Pesan validasi aplikasi tampil di bawah field. Validasi server dan aturan bisnis tetap berlaku.
+
+## Select dan tanggal
+
+- `Select` selalu non-native. Pencarian hanya muncul bila `->searchable()`. Tinggi daftar maksimal `min(16rem, 50vh)` dengan scroll internal.
+- `DatePicker`/`DateTimePicker` memakai kalender Filament, ikon kalender, dan bahasa aktif. Zona waktu tampilan diambil dari Pengaturan; penyimpanan tetap UTC.
+- Posisi dropdown dan kalender memakai Floating UI bawaan Filament (flip ke atas bila ruang bawah kurang, shift di dalam viewport). Card dan form tidak memotong overflow. Di modal, dropdown tetap berada dalam konteks modal (`fi-absolute-positioning-context`) dan membuka ke atas bila perlu.
+
+## Upload
+
+`ResourceFields::image($key, $variant)` adalah satu-satunya pembuat upload gambar.
+
+- Dropzone bergaris putus-putus dengan latar lembut: ikon, "Seret berkas ke sini atau **Pilih berkas**", serta tipe dan batas ukuran dari Pengaturan.
+- Hover, drag-over, dan fokus memakai satu sorotan. State unggah, berhasil, gagal, dan disabled tetap di dalam frame yang sama.
+- Varian hanya mengubah proporsi: `avatar` (1:1 lingkaran), `logo` (3:1), `favicon` (1:1), `cover` (16:9), `gallery` (grid).
+- Validasi tipe dan ukuran serta resize gambar tetap di server/FilePond.
+
+## Tabel
+
+- Header 40px. Baris satu-baris ±41px. Isi panjang membungkus dan baris bertambah tinggi secara wajar.
+- Metadata sekunder (kategori, slug, email) ditaruh di kolom redup sendiri, bukan deskripsi dua baris. UUID tidak dijadikan informasi utama (log aktivitas: tooltip).
+- Badge memakai `BadgeColumn`. Beberapa nilai tampil sebaris tanpa koma; ubah teks dengan `badgeLabel()`.
+- Tabel lebar di-scroll di dalam card; halaman tidak pernah overflow horizontal.
+
+## Pencarian
+
+Satu kolom "Cari…" per tabel dengan debounce 400ms, tanpa tombol Cari. Kolom yang dicari per modul ada di `ResourceTable::search()`:
+
+| Modul | Kolom |
+|---|---|
+| Tulisan/Proyek | Judul & slug semua versi bahasa |
+| Versi bahasa | Judul, slug, ringkasan |
+| Halaman | Kode, judul |
+| Kategori/Tag | Label Indonesia & Inggris, slug |
+| Status | Label Indonesia & Inggris, kode, keterangan |
+| Transisi | Permission, label/kode status asal & tujuan |
+| Pengguna | Nama, email |
+| Role | Nama |
+| Media | Nama, teks alternatif |
+| Pesan | Nama, email, subjek |
+| Log aktivitas | Pelaku, keterangan, ID record |
+
+Pencarian berjalan di atas query resource, jadi scope izin dan kepemilikan tetap berlaku.
+
+## Filter
+
+- Tombol Filter membuka panel collapsible di bawah toolbar dan di atas tabel. Panel tertutup saat halaman dibuka. Field tersusun dalam grid 1/2/3 kolom.
+- Filter ditunda (deferred) dan baru berlaku setelah "Terapkan filter". Badge jumlah hanya tampil bila ada filter aktif. Chip filter aktif bisa dihapus satu per satu. Menutup panel tidak menghapus filter.
+- State filter, pencarian, urutan, tab, dan halaman tinggal di Livewire. Properti `#[Url]` Filament dideklarasikan ulang tanpa atribut, dan `queryStringHandlesPagination()` mengembalikan `[]`. Tidak ada manipulasi history.
+- Filter per modul:
+
+| Modul | Filter |
+|---|---|
+| Tulisan | Status, bahasa, kategori, penulis (khusus `view_all`), tanggal, sampah |
+| Proyek | + status pengerjaan, anggota (khusus `view_all`) |
+| Versi bahasa | Status, bahasa, penulis (khusus `view_all`), tanggal, sampah |
+| Halaman / isi halaman | (Bahasa), tanggal, sampah |
+| Kategori | Jenis, tanggal, sampah |
+| Tag / Media | (Pemilik media khusus `view_all`), tanggal, sampah |
+| Status | Aktif, tanggal, sampah |
+| Transisi | Status asal, status tujuan, tanggal, sampah |
+| Pengguna | Aktif, role, bahasa, tanggal, sampah |
+| Pesan | Status baca, tanggal diterima, sampah |
+| Log aktivitas | Aktivitas, modul, pelaku, bahasa, rentang waktu |
+
+Filter penulis/pemilik/anggota disembunyikan bagi pengguna tanpa `*.view_all`, dan semua filter hanya mempersempit query yang sudah ber-scope.
+
+## Pagination
+
+- Kiri: "1–10 dari 17" dan pilihan baris 5/10/25/50/100 (default 10, tanpa "Semua").
+- Kanan: « ‹ 5 [6] 7 › » dengan ellipsis, ikon outline, jarak 6px. Di mobile, nomor jauh dan label "Baris" disembunyikan; target sentuh 40px.
+- Perubahan pencarian, filter, atau jumlah baris mengembalikan ke halaman 1. Jika record terakhir di halaman terakhir dihapus, tabel pindah ke halaman terakhir yang masih berisi (`ListRecords::paginateTableQuery`).
+
+## Modal
+
+- Header berisi judul seragam dan tombol tutup; body memuat field atau detail; footer mengikuti tabel tombol di atas.
+- Modal sederhana (Tag/Kategori) menampilkan field langsung, tanpa card "Informasi" bersarang.
+- Body modal panjang bisa di-scroll dengan header dan footer tetap terlihat. Focus trap dan Escape memakai bawaan Filament.
+
+## Audit (Detail perubahan)
+
+- Metadata ringkas: pelaku, waktu (zona situs), modul + ID pendek, aktivitas, bahasa.
+- Kolom Field | Sebelum | Sesudah. Label field berasal dari `admin.fields.*`. Default hanya field yang berubah; checkbox "Tampilkan semua field" menampilkan sisanya.
+- Nilai *null* tampil "tidak ada", string kosong tampil "kosong", boolean tampil Ya/Tidak, JSON/array diformat terbaca, dan ID relasi (pengguna, status, kategori) dinamai.
+- Baris yang dihapus/ditambah diberi tanda − / + selain warna. Teks panjang dibungkus dengan tinggi maksimal dan scroll. Gambar sebelum/sesudah tampil proporsional.
+- Rahasia yang sudah disamarkan saat pencatatan tampil "Disamarkan". Data audit tidak pernah diubah.
+
+## Role & Permission
+
+- Dikelompokkan per modul sesuai urutan menu. Tindakan berurutan: Akses, Lihat, Lihat semua data, Tambah, Edit, Hapus, Pulihkan, Hapus permanen, lalu tindakan workflow.
+- Pencarian modul/permission hanya menyaring tampilan; pilihan yang tersembunyi tetap utuh.
+- "Pilih semua" global mencakup semua permission yang boleh diedit. "Pilih semua" per modul hanya untuk modul itu. Keduanya bisa berstatus indeterminate dan menampilkan hitungan "x/y".
+- Permission yang tidak dimiliki editor terkunci (ikon gembok). `PermissionGrants::sync()` di server menjaga state tersimpannya, sehingga form yang dimanipulasi pun tidak bisa menambah atau mencabutnya. Role Owner tetap tidak dapat diubah; audit relasi tetap tercatat.
+
+## Beranda
+
+Aturan metrik (`DashboardMetrics`):
+
+- **Tulisan/Proyek** menghitung konten induk aktif: satu konten dihitung sekali, berapa pun versi bahasanya.
+- **Draft, Dalam Review, Terjadwal, Terbit** menghitung versi bahasa saat ini, karena status dimiliki tiap terjemahan. Versi dari induk yang terhapus tidak dihitung.
+- Nilai periode (dibuat, terbit, pesan diterima) dibandingkan dengan periode sebelumnya yang durasinya sama (7/30/90 hari, zona situs). Pembanding nol tampil "Baru" atau "—", tanpa persentase palsu.
+- Warna naik/turun mengikuti arti metrik; pesan masuk netral.
+- Tidak ada statistik pengunjung atau analytics fiktif. Semua query lewat query resource, dan widget pesan, aktivitas, serta pintasan mengikuti permission.
+- Grafik tren memakai dua seri categorical (biru/aqua, tervalidasi CVD untuk light/dark), legenda, label langsung, tooltip hover, dan tampilan tabel.
+
+## Pengaturan
+
+- Tab → section berjudul dengan deskripsi singkat. Label mengikuti bahasa UI; field konten memberi tanda bahasa dalam kurung, misalnya "Tagline (Inggris)".
+- Pratinjau tema hanya ada di tab Tampilan, dekat pengaturan warna. Pratinjau membaca warna yang belum disimpan dan tidak berisi tombol operasional.
+- Satu footer Simpan. Reset tema dan email uji ada di header halaman.

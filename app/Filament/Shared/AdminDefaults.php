@@ -1,0 +1,127 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Filament\Shared;
+
+use Filament\Actions\Action;
+use Filament\Actions\CreateAction;
+use Filament\Actions\DeleteAction;
+use Filament\Actions\EditAction;
+use Filament\Actions\ForceDeleteAction;
+use Filament\Actions\RestoreAction;
+use Filament\Actions\ViewAction;
+use Filament\Forms\Components\DateTimePicker;
+use Filament\Forms\Components\Select;
+use Filament\Pages\BasePage;
+use Filament\Schemas\Components\Form;
+use Filament\Support\Enums\Alignment;
+use Filament\Support\Icons\Heroicon;
+use Filament\Tables\Enums\FiltersLayout;
+use Filament\Tables\Enums\FiltersResetActionPosition;
+use Filament\Tables\Filters\TrashedFilter;
+use Filament\Tables\Table;
+
+/**
+ * Admin-wide component defaults (docs/ADMIN-UI-STANDARD.md). New resources inherit these
+ * automatically; per-module code only adds columns, filters and fields.
+ */
+final class AdminDefaults
+{
+    public const PAGE_OPTIONS = [5, 10, 25, 50, 100];
+
+    public static function apply(): void
+    {
+        // One footer per form: actions live inside the card, never in a floating sticky bar.
+        BasePage::stickyFormActions(false);
+        BasePage::alignFormActionsEnd();
+
+        // Application validation only; browser popups never replace messages under the field.
+        Form::configureUsing(fn (Form $form) => $form->extraAttributes(['novalidate' => true], merge: true));
+        Select::configureUsing(fn (Select $field) => $field->native(false));
+        DateTimePicker::configureUsing(fn (DateTimePicker $field) => $field->native(false)->suffixIcon(Heroicon::OutlinedCalendarDays));
+
+        Table::configureUsing(fn (Table $table) => $table
+            ->filtersLayout(FiltersLayout::AboveContentCollapsible)
+            ->deferFilters()
+            ->filtersFormColumns(['default' => 1, 'md' => 2, 'xl' => 3])
+            ->filtersResetActionPosition(FiltersResetActionPosition::Footer)
+            ->filtersApplyAction(fn (Action $action) => $action->label(__('admin.apply_filters'))->color('primary'))
+            ->filtersResetAction(fn (Action $action) => $action->label(__('admin.reset_filters'))->color('gray'))
+            // Filament always renders the counter, including "0"; mark the trigger so CSS hides it.
+            ->filtersTriggerAction(fn (Action $action) => $action->extraAttributes(
+                fn (): array => $action->getTable()?->getActiveFiltersCount() ? [] : ['class' => 'gs-filters-inactive'],
+                merge: true,
+            ))
+            ->paginated(self::PAGE_OPTIONS)
+            ->defaultPaginationPageOption(10)
+            ->extremePaginationLinks()
+            ->searchPlaceholder(__('ui.search'))
+            ->searchDebounce('400ms'));
+
+        TrashedFilter::configureUsing(fn (TrashedFilter $filter) => $filter
+            ->label(__('admin.trash'))
+            ->placeholder(__('admin.trash_without'))
+            ->trueLabel(__('admin.trash_with'))
+            ->falseLabel(__('admin.trash_only'))
+            ->native(false));
+
+        Action::configureUsing(fn (Action $action) => $action
+            ->modalAlignment(Alignment::Start)
+            ->modalFooterActionsAlignment(Alignment::End));
+
+        CreateAction::configureUsing(fn (CreateAction $action) => $action
+            ->label(__('ui.add'))
+            ->icon(Heroicon::OutlinedPlus)
+            ->createAnother(false)
+            ->modalHeading(fn (CreateAction $action) => __('admin.create_title', ['label' => self::singular($action->getModel())]))
+            ->modalSubmitActionLabel(__('admin.save')));
+
+        EditAction::configureUsing(fn (EditAction $action) => $action
+            ->label(__('admin.edit'))
+            ->icon(Heroicon::OutlinedPencilSquare)
+            ->modalHeading(fn (EditAction $action) => __('admin.edit_title', ['label' => self::singular($action->getModel())]))
+            ->modalSubmitActionLabel(__('admin.save')));
+
+        ViewAction::configureUsing(fn (ViewAction $action) => $action
+            ->label(__('admin.view'))
+            ->icon(Heroicon::OutlinedEye)
+            ->modalCancelActionLabel(__('admin.close')));
+
+        DeleteAction::configureUsing(fn (DeleteAction $action) => $action
+            ->label(__('admin.delete'))
+            ->icon(Heroicon::OutlinedTrash)
+            ->modalIcon(Heroicon::OutlinedTrash)
+            ->modalHeading(fn (DeleteAction $action) => __('admin.delete_title', ['label' => self::singular($action->getModel())]))
+            ->modalDescription(fn (DeleteAction $action) => __('admin.delete_question', ['label' => self::singular($action->getModel())]))
+            ->modalIconColor('danger')
+            // The row icon is gray; the confirming button is always destructive.
+            ->modalSubmitAction(fn (Action $action) => $action->color('danger'))
+            ->modalSubmitActionLabel(__('admin.delete')));
+
+        RestoreAction::configureUsing(fn (RestoreAction $action) => $action
+            ->label(__('admin.restore'))
+            ->icon(Heroicon::OutlinedArrowUturnLeft)
+            ->modalIcon(Heroicon::OutlinedArrowUturnLeft)
+            ->modalDescription(fn (RestoreAction $action) => __('admin.restore_question', ['label' => self::singular($action->getModel())]))
+            ->modalSubmitAction(fn (Action $action) => $action->color('primary'))
+            ->modalSubmitActionLabel(__('admin.restore')));
+
+        ForceDeleteAction::configureUsing(fn (ForceDeleteAction $action) => $action
+            ->label(__('admin.force_delete'))
+            ->icon(Heroicon::OutlinedTrash)
+            ->modalIcon(Heroicon::OutlinedExclamationTriangle)
+            ->modalDescription(fn (ForceDeleteAction $action) => __('admin.force_delete_question', ['label' => self::singular($action->getModel())]))
+            ->modalIconColor('danger')
+            ->modalSubmitAction(fn (Action $action) => $action->color('danger'))
+            ->modalSubmitActionLabel(__('admin.force_delete')));
+    }
+
+    /** Lower-case singular label for contextual titles: "Tambah tulisan", "Edit tag". */
+    public static function singular(?string $model): string
+    {
+        $key = 'admin.singular.'.class_basename((string) $model);
+
+        return __($key) === $key ? mb_strtolower(__('admin.record')) : __($key);
+    }
+}

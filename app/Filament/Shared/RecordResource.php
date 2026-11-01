@@ -2,29 +2,12 @@
 
 namespace App\Filament\Shared;
 
-use App\Models\Category;
-use App\Models\ProjectStatus;
-use App\Models\PublicationStatus;
-use App\Models\User;
 use App\Policies\RecordPolicy;
-use App\Services\SiteSettings;
-use Filament\Actions\Action;
-use Filament\Actions\ActionGroup;
-use Filament\Actions\DeleteAction;
-use Filament\Actions\EditAction;
-use Filament\Actions\ForceDeleteAction;
-use Filament\Actions\RestoreAction;
-use Filament\Forms\Components\DatePicker;
 use Filament\Resources\Pages\ListRecords;
 use Filament\Resources\Resource;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
-use Filament\Tables\Columns\TextColumn;
-use Filament\Tables\Filters\Filter;
-use Filament\Tables\Filters\SelectFilter;
-use Filament\Tables\Filters\TernaryFilter;
-use Filament\Tables\Filters\TrashedFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
@@ -84,6 +67,11 @@ class RecordResource extends Resource
 
     public static function canCreate(): bool
     {
+        // Messages arrive through the public contact form only.
+        if (class_basename(static::getModel()) === 'ContactMessage') {
+            return false;
+        }
+
         return auth()->user()?->can(static::prefix().'.create') ?? false;
     }
 
@@ -175,78 +163,13 @@ class RecordResource extends Resource
 
     public static function table(Table $table): Table
     {
-        $name = class_basename(static::getModel());
-        $field = match ($name) {
-            'Post','Project' => 'translations.title','PostTranslation','ProjectTranslation','PageTranslation' => 'title','PublicationStatus','ProjectStatus' => 'name.'.app()->getLocale(),'Category','Tag' => 'name.'.app()->getLocale(),'Page' => 'code','PublicationStatusTransition' => 'fromStatus.code','ContactMessage' => 'subject',default => 'name'
+        $table = ResourceTable::configure($table, static::class);
+
+        // Messages are read in a detail modal; taxonomy is edited in a modal. Row clicks follow the same action.
+        return match (class_basename(static::getModel())) {
+            'ContactMessage' => $table->recordUrl(null)->recordAction('view'),
+            'Category', 'Tag' => $table->recordUrl(null)->recordAction('edit'),
+            default => $table,
         };
-        $column = TextColumn::make($field)->label(__('admin.title'))->limit(65);
-        // JSON label columns are displayed but searched using their stable codes/slugs.
-        if (in_array($name, ['Post', 'Project'])) {
-            $column->searchable();
-        }
-        if (! str_contains($field, '.')) {
-            $column->searchable()->sortable();
-        }
-        if (in_array($name, ['Category', 'Tag', 'PublicationStatus', 'ProjectStatus'])) {
-            $column->searchable(query: fn ($query, $search) => $query->where(fn ($q) => $q->where('name->id', 'like', "%{$search}%")->orWhere('name->en', 'like', "%{$search}%")->orWhere(in_array($name, ['Category', 'Tag']) ? 'slug' : 'code', 'like', "%{$search}%")));
-        }
-        $columns = [$column];
-        if (in_array($name, ['PostTranslation', 'ProjectTranslation'])) {
-            $columns[] = BadgeColumn::make('locale')->label(__('admin.language'))->color('primary');
-            $columns[] = BadgeColumn::make('publicationStatus.label')->label(__('admin.status'))->color(fn ($record) => $record->publicationStatus?->color ?? 'gray');
-            $columns[] = TextColumn::make('scheduled_at')->label(__('admin.schedule'))->dateTime('d M Y H:i', app(SiteSettings::class)->get('timezone', 'Asia/Jakarta'));
-        }
-        if ($name === 'PublicationStatusTransition') {
-            $columns[] = TextColumn::make('toStatus.code')->label(__('admin.to_status'));
-        }
-        if (in_array($name, ['Post', 'Project'])) {
-            $columns[] = TextColumn::make('author.name')->label(__('admin.author'));
-        }
-        $columns[] = TextColumn::make('updated_at')->label(__('admin.updated'))->since()->sortable();
-
-        $filters = [TrashedFilter::make()->native(false)];
-        $select = fn ($field, $label) => SelectFilter::make($field)->label($label)->native(false);
-        if ($name === 'Category') {
-            $filters[] = $select('type', __('admin.category'))->options(['post' => __('admin.models.Post'), 'project' => __('admin.models.Project')]);
-        }
-        if (in_array($name, ['User', 'PublicationStatus', 'ProjectStatus'])) {
-            $filters[] = TernaryFilter::make('is_active')->label(__('admin.active'))->native(false);
-        }
-        if ($name === 'User') {
-            $filters[] = $select('roles', __('admin.roles'))->relationship('roles', 'name');
-        }
-        if (in_array($name, ['PostTranslation', 'ProjectTranslation'])) {
-            $filters[] = $select('locale', __('admin.language'))->options(config('gavreka.locales'));
-            $filters[] = $select('publication_status_id', __('admin.status'))->options(fn () => PublicationStatus::get()->pluck('label', 'id'));
-        }
-        if (in_array($name, ['Post', 'Project'])) {
-            $filters[] = $select('category_id', __('admin.category'))->options(fn () => Category::where('type', strtolower($name))->get()->pluck('label', 'id'));
-            if (auth()->user()?->can(static::prefix().'.view_all')) {
-                $filters[] = $select('author_id', __('admin.author'))->options(fn () => User::where('is_active', true)->pluck('name', 'id'))->searchable();
-            }
-            if ($name === 'Project') {
-                $filters[] = $select('project_status_id', __('admin.project_status'))->options(fn () => ProjectStatus::get()->pluck('label', 'id'));
-            }
-        }
-        if ($name === 'User') {
-            $filters[] = $select('locale', __('admin.language'))->options(config('gavreka.locales'));
-        }
-        if ($name === 'ContactMessage') {
-            $filters[] = TernaryFilter::make('read_at')->label(__('admin.read_at'))->nullable()->native(false);
-        }
-        if ($name === 'Project') {
-            $filters[] = $select('members', __('admin.members'))->relationship('members', 'name')->searchable();
-        }
-        $filters[] = Filter::make('date')->columnSpanFull()->columns(2)->schema([
-            DatePicker::make('from')->label(__('admin.from')),
-            DatePicker::make('until')->label(__('admin.until'))->afterOrEqual('from'),
-        ])->query(fn ($query, $data) => $query->when($data['from'] ?? null, fn ($q, $date) => $q->whereDate('updated_at', '>=', $date))->when($data['until'] ?? null, fn ($q, $date) => $q->whereDate('updated_at', '<=', $date)));
-
-        return $table->heading(view('filament.table-heading', ['icon' => static::getNavigationIcon(), 'label' => static::getPluralModelLabel()]))->columns($columns)->defaultSort('updated_at', 'desc')->filters($filters)
-            ->recordActions([Action::make('languages')->label(__('admin.translations'))->icon(Heroicon::OutlinedLanguage)->iconButton()->tooltip(__('admin.translations'))->color('gray')->visible(in_array($name, ['Post', 'Project']))->url(function ($record) use ($name) {
-                $resource = 'App\\Filament\\Resources\\'.$name.'TranslationResource';
-
-                return in_array($name, ['Post', 'Project']) ? $resource::getUrl('index') : null;
-            }), EditAction::make()->iconButton()->color('gray')->tooltip(__('filament-actions::edit.single.label')), ActionGroup::make([DeleteAction::make(), RestoreAction::make(), ForceDeleteAction::make()->requiresConfirmation()])->icon(Heroicon::OutlinedEllipsisHorizontal)->iconButton()->tooltip(__('ui.more_actions'))])->paginated([5, 10, 25, 50, 100])->defaultPaginationPageOption(10);
     }
 }

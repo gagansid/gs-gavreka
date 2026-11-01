@@ -3,22 +3,27 @@
 namespace App\Filament\Resources;
 
 use App\Filament\Shared\BadgeColumn;
+use App\Filament\Shared\ResourceTable;
 use App\Models\Activity;
-use App\Services\SiteSettings;
+use App\Models\User;
 use Filament\Actions\Action;
-use Filament\Forms\Components\DatePicker;
 use Filament\Resources\Resource;
+use Filament\Support\Enums\FontWeight;
+use Filament\Support\Enums\Width;
+use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\TextColumn;
-use Filament\Tables\Filters\Filter;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Str;
 
 class ActivityResource extends Resource
 {
     protected static ?string $model = Activity::class;
 
     protected static string|\BackedEnum|null $navigationIcon = 'heroicon-o-clock';
+
+    public const EVENTS = ['created', 'updated', 'deleted', 'restored', 'force_deleted', 'relations_updated'];
 
     public static function getModelLabel(): string
     {
@@ -45,20 +50,63 @@ class ActivityResource extends Resource
         return false;
     }
 
+    public static function moduleLabel(?string $type): string
+    {
+        $key = 'admin.models.'.class_basename((string) $type);
+
+        return __($key) === $key ? Str::headline(class_basename((string) $type)) : __($key);
+    }
+
+    public static function eventTone(?string $event): string
+    {
+        return match ($event) {
+            'created', 'restored' => 'success', 'deleted', 'force_deleted' => 'danger', 'relations_updated' => 'primary', default => 'info'
+        };
+    }
+
     public static function table(Table $table): Table
     {
-        return $table->columns([
-            TextColumn::make('created_at')->label(__('admin.time'))->dateTime('d M Y H:i:s', app(SiteSettings::class)->get('timezone', 'Asia/Jakarta'))->sortable(),
-            TextColumn::make('properties.actor_name')->label(__('admin.actor'))->placeholder(__('admin.system'))->searchable(),
-            BadgeColumn::make('event')->label(__('admin.event'))->color(fn ($state) => match ($state) {
-                'created','restored' => 'success', 'deleted','force_deleted' => 'danger', default => 'info'
-            }), TextColumn::make('description')->label(__('admin.description'))->searchable(),
-            TextColumn::make('subject_id')->label('ID')->searchable()->limit(12), TextColumn::make('properties.locale')->label(__('admin.language')),
-        ])->defaultSort('created_at', 'desc')->filters([
-            SelectFilter::make('event')->native(false)->options(['created' => 'Created', 'updated' => 'Updated', 'deleted' => 'Deleted', 'restored' => 'Restored', 'force_deleted' => 'Permanently deleted', 'relations_updated' => 'Relations updated']),
-            SelectFilter::make('subject_type')->native(false)->label(__('admin.module'))->options(fn () => Activity::distinct()->pluck('subject_type', 'subject_type')->filter()->all()),
-            Filter::make('date')->schema([DatePicker::make('from')->label(__('admin.from')), DatePicker::make('until')->label(__('admin.until'))])->query(fn (Builder $query, array $data) => $query->when($data['from'] ?? null, fn ($q, $d) => $q->whereDate('created_at', '>=', $d))->when($data['until'] ?? null, fn ($q, $d) => $q->whereDate('created_at', '<=', $d))),
-        ])->recordActions([Action::make('changes')->label(__('admin.changes'))->icon('heroicon-o-eye')->iconButton()->color('gray')->tooltip(__('admin.changes'))->modalHeading(__('admin.changes'))->modalContent(fn (Activity $record) => view('filament.audit-diff', ['record' => $record]))->modalSubmitAction(false)->modalCancelActionLabel(__('admin.close'))]);
+        $zone = ResourceTable::zone();
+        $format = ResourceTable::dateTimeFormat();
+
+        return $table
+            ->heading(view('filament.table-heading', ['icon' => static::getNavigationIcon(), 'label' => static::getPluralModelLabel()]))
+            ->columns([
+                TextColumn::make('created_at')->label(__('admin.time'))->dateTime($format.':s', $zone)->sortable()->color('gray'),
+                TextColumn::make('properties.actor_name')->label(__('admin.actor'))->placeholder(__('admin.system'))->weight(FontWeight::Medium)
+                    ->searchable(query: function (Builder $query, string $search) {
+                        $like = '%'.$search.'%';
+
+                        return $query->where(fn ($q) => $q->where('properties->actor_name', 'like', $like)
+                            ->orWhere('description', 'like', $like)->orWhere('subject_id', 'like', $like));
+                    }),
+                BadgeColumn::make('event')->label(__('admin.event'))->color(fn ($state) => static::eventTone($state))
+                    ->badgeLabel(fn ($state) => __('admin.events.'.$state)),
+                TextColumn::make('subject_type')->label(__('admin.module'))->formatStateUsing(fn ($state) => static::moduleLabel($state))
+                    ->tooltip(fn (Activity $record) => $record->subject_id ? 'ID '.$record->subject_id : null),
+                BadgeColumn::make('properties.locale')->label(__('admin.language'))->color('primary')->placeholder('—')
+                    ->badgeLabel(fn ($state) => strtoupper((string) $state)),
+            ])
+            ->defaultSort('created_at', 'desc')
+            ->filters([
+                SelectFilter::make('event')->label(__('admin.event'))->native(false)
+                    ->options(collect(self::EVENTS)->mapWithKeys(fn ($event) => [$event => __('admin.events.'.$event)])),
+                SelectFilter::make('subject_type')->label(__('admin.module'))->native(false)
+                    ->options(fn () => Activity::query()->whereNotNull('subject_type')->distinct()->pluck('subject_type')
+                        ->mapWithKeys(fn ($type) => [$type => static::moduleLabel($type)])->sort()->all()),
+                SelectFilter::make('causer_id')->label(__('admin.actor'))->native(false)->searchable()
+                    ->options(fn () => User::withTrashed()->whereIn('id', Activity::query()->whereNotNull('causer_id')->distinct()->select('causer_id'))->orderBy('name')->pluck('name', 'id')),
+                SelectFilter::make('locale')->label(__('admin.language'))->native(false)->options(config('gavreka.locales'))
+                    ->query(fn (Builder $query, array $data) => $query->when($data['value'] ?? null, fn ($q, $locale) => $q->where('properties->locale', $locale))),
+                ResourceTable::dateRange('date', __('admin.activity_range'), 'created_at'),
+            ])
+            ->recordActions([
+                Action::make('changes')->label(__('admin.changes'))->icon(Heroicon::OutlinedEye)->iconButton()->color('gray')->tooltip(__('admin.changes'))
+                    ->modalHeading(__('admin.changes'))->modalWidth(Width::FourExtraLarge)
+                    ->modalContent(fn (Activity $record) => view('filament.audit-diff', ['record' => $record]))
+                    ->modalSubmitAction(false)->modalCancelActionLabel(__('admin.close')),
+            ])
+            ->recordAction('changes');
     }
 
     public static function getPages(): array

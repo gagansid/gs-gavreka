@@ -27,6 +27,6 @@ class CheckInstallation extends Command
             $this->line(($ok ? '[OK] ' : '[MISSING] ').$name);
         }
 
-return in_array(false, $checks, true) ? self::FAILURE : self::SUCCESS;
+        return in_array(false, $checks, true) ? self::FAILURE : self::SUCCESS;
     }
 }

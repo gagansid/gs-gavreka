@@ -2,14 +2,31 @@
 
 namespace App\Services;
 
+use App\Filament\Resources\ActivityResource;
+use App\Models\Activity;
+use App\Models\Category;
+use App\Models\ProjectStatus;
+use App\Models\PublicationStatus;
+use App\Models\User;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 
+/**
+ * Read-only presentation of an audit entry. Values are formatted for people; stored audit data is never altered.
+ */
 class AuditPresentation
 {
+    private const IMAGE_FIELDS = ['cover_image', 'gallery', 'path', 'avatar', 'logo', 'favicon', 'share_image'];
+
+    private const USER_FIELDS = ['author_id', 'owner_id', 'created_by', 'updated_by', 'deleted_by'];
+
+    private const STATUS_FIELDS = ['publication_status_id', 'from_status_id', 'to_status_id'];
+
     public static function images(string $key, mixed $value, array $snapshot): array
     {
         $field = $key === 'value' ? ($snapshot['key'] ?? '') : $key;
-        if (! in_array($field, ['cover_image', 'gallery', 'path', 'avatar', 'logo', 'favicon', 'share_image'], true)) {
+        if (! in_array($field, self::IMAGE_FIELDS, true)) {
             return [];
         }
         if (is_string($value) && str_starts_with($value, '[')) {
@@ -18,5 +35,143 @@ class AuditPresentation
         $paths = is_array($value) ? $value : [$value];
 
         return array_values(array_filter($paths, fn ($path) => is_string($path) && ! str_contains($path, '..') && preg_match('#^(images|attachments)/[a-zA-Z0-9/_-]+\.(png|jpe?g|webp)$#i', $path) && Storage::disk('public')->exists($path)));
+    }
+
+    public static function label(string $key): string
+    {
+        $translation = 'admin.fields.'.$key;
+
+        return __($translation) === $translation ? Str::headline($key) : __($translation);
+    }
+
+    /**
+     * @return array{meta: array<string, mixed>, rows: array<int, array<string, mixed>>, changed: int}
+     */
+    public static function present(Activity $record): array
+    {
+        $properties = $record->properties;
+        $old = (array) ($properties['old'] ?? []);
+        $new = (array) ($properties['attributes'] ?? []);
+        $changedFields = (array) ($properties['changed_fields'] ?? []);
+        $keys = array_values(array_unique(array_merge(array_keys($old), array_keys($new))));
+        $names = self::lookups(array_merge($old, $new));
+        $rows = [];
+
+        foreach ($keys as $key) {
+            $before = $old[$key] ?? null;
+            $after = $new[$key] ?? null;
+            $changed = in_array($key, $changedFields, true) || $before !== $after;
+            $beforeValue = self::value($key, $before, $names);
+            $afterValue = self::value($key, $after, $names);
+            $diff = LineDiff::compare($beforeValue['text'], $afterValue['text']);
+            $rows[] = [
+                'key' => $key,
+                'label' => self::label($key),
+                'changed' => $changed,
+                'before' => $beforeValue + ['lines' => $diff['before'], 'images' => self::images($key, $before, $old)],
+                'after' => $afterValue + ['lines' => $diff['after'], 'images' => self::images($key, $after, $new)],
+            ];
+        }
+        // Changed fields first, keeping the recorded order inside each group.
+        usort($rows, fn ($a, $b) => $b['changed'] <=> $a['changed']);
+
+        return [
+            'meta' => [
+                'actor' => $properties['actor_name'] ?? $record->causer?->name ?? __('admin.system'),
+                'time' => $record->created_at?->timezone(self::zone())->translatedFormat(self::format().':s'),
+                'module' => ActivityResource::moduleLabel($record->subject_type),
+                'event' => $record->event,
+                'subject' => $record->subject_id,
+                'locale' => $properties['locale'] ?? null,
+            ],
+            'rows' => $rows,
+            'changed' => count(array_filter($rows, fn ($row) => $row['changed'])),
+        ];
+    }
+
+    /**
+     * @return array{kind: string, text: string}
+     */
+    public static function value(string $key, mixed $value, array $names = []): array
+    {
+        if ($value === '[REDACTED]' || $value === '[UNAVAILABLE]') {
+            return ['kind' => 'redacted', 'text' => ''];
+        }
+        if ($value === null) {
+            return ['kind' => 'null', 'text' => ''];
+        }
+        if ($value === '' || $value === []) {
+            return ['kind' => 'empty', 'text' => ''];
+        }
+        if (is_bool($value) || (str_starts_with($key, 'is_') && in_array($value, [0, 1, '0', '1'], true))) {
+            return ['kind' => 'boolean', 'text' => (bool) $value ? __('admin.yes') : __('admin.no')];
+        }
+        if (is_string($value) && preg_match('/^[\[{]/', ltrim($value)) && is_array($decoded = json_decode($value, true))) {
+            $value = $decoded;
+        }
+        if (is_array($value)) {
+            $value = self::readableList($value);
+
+            return ['kind' => 'json', 'text' => is_string($value) ? $value : json_encode($value, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)];
+        }
+        if (is_string($value) && isset($names[$value]) && (in_array($key, array_merge(self::USER_FIELDS, self::STATUS_FIELDS, ['project_status_id', 'category_id']), true))) {
+            return ['kind' => 'reference', 'text' => $names[$value]];
+        }
+        if (is_string($value) && str_ends_with($key, '_at') && preg_match('/^\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}/', $value)) {
+            try {
+                return ['kind' => 'date', 'text' => Carbon::parse($value, 'UTC')->timezone(self::zone())->translatedFormat(self::format())];
+            } catch (\Throwable) {
+                // Fall through to the raw stored text.
+            }
+        }
+
+        return ['kind' => 'text', 'text' => (string) (is_scalar($value) ? $value : json_encode($value))];
+    }
+
+    /** Relation snapshots ([{id, name}, …]) read best as one name per line. */
+    private static function readableList(array $value): array|string
+    {
+        if (array_is_list($value) && $value !== [] && collect($value)->every(fn ($item) => is_array($item) && array_key_exists('name', $item))) {
+            return collect($value)->pluck('name')->join("\n");
+        }
+        if (array_is_list($value) && collect($value)->every(fn ($item) => is_scalar($item))) {
+            return collect($value)->join("\n");
+        }
+        if (array_keys($value) === ['id', 'en'] || array_keys($value) === ['en', 'id']) {
+            return 'ID: '.($value['id'] ?? '')."\nEN: ".($value['en'] ?? '');
+        }
+
+        return $value;
+    }
+
+    /** One query per reference type, only for ids present in this entry. */
+    private static function lookups(array $values): array
+    {
+        $ids = fn (array $fields) => collect($fields)->map(fn ($field) => $values[$field] ?? null)->filter(fn ($id) => is_string($id))->unique()->values()->all();
+        $names = [];
+        if ($users = $ids(self::USER_FIELDS)) {
+            $names += User::withTrashed()->whereIn('id', $users)->pluck('name', 'id')->all();
+        }
+        if ($statuses = $ids(self::STATUS_FIELDS)) {
+            $names += PublicationStatus::withTrashed()->whereIn('id', $statuses)->get()->mapWithKeys(fn ($s) => [$s->id => $s->label])->all();
+        }
+        if ($projectStatuses = $ids(['project_status_id'])) {
+            $names += ProjectStatus::withTrashed()->whereIn('id', $projectStatuses)->get()->mapWithKeys(fn ($s) => [$s->id => $s->label])->all();
+        }
+        if ($categories = $ids(['category_id'])) {
+            $names += Category::withTrashed()->whereIn('id', $categories)->get()->mapWithKeys(fn ($c) => [$c->id => $c->label])->all();
+        }
+
+        return $names;
+    }
+
+    private static function zone(): string
+    {
+        return app(SiteSettings::class)->get('timezone', 'Asia/Jakarta');
+    }
+
+    private static function format(): string
+    {
+        return app(SiteSettings::class)->get('date_format', 'd M Y').' '.app(SiteSettings::class)->get('time_format', 'H:i');
     }
 }

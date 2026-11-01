@@ -6,6 +6,7 @@ use App\Filament\Shared\Concerns\HasIconBreadcrumbs;
 use App\Models\Role;
 use App\Models\User;
 use App\Services\RelationAudit;
+use Filament\Actions\DeleteAction;
 use Filament\Schemas\Components\Component;
 use Illuminate\Validation\ValidationException;
 use Spatie\Permission\PermissionRegistrar;
@@ -19,9 +20,31 @@ class EditRecord extends \Filament\Resources\Pages\EditRecord
         return parent::getFormContentComponent()->extraAttributes(['class' => 'gv-record-form', 'novalidate' => true]);
     }
 
+    public function getTitle(): string
+    {
+        return __('admin.edit_title', ['label' => AdminDefaults::singular(static::getResource()::getModel())]);
+    }
+
+    public function getBreadcrumb(): string
+    {
+        return __('admin.edit');
+    }
+
+    /** Footer: destructive action on the start edge, Batal · Simpan on the end edge. */
     protected function getFormActions(): array
     {
-        return [$this->getCancelFormAction(), $this->getSaveFormAction()->label(__('admin.save'))];
+        $resource = static::getResource();
+
+        return [
+            DeleteAction::make()->color('danger')->outlined()
+                ->visible(fn () => ! $this->getRecord()->trashed() && $resource::canDelete($this->getRecord()))
+                ->authorize(fn () => $resource::canDelete($this->getRecord()))
+                ->record(fn () => $this->getRecord())
+                ->successRedirectUrl($resource::getUrl('index'))
+                ->extraAttributes(['class' => 'gv-action-start']),
+            $this->getCancelFormAction()->label(__('admin.cancel')),
+            $this->getSaveFormAction()->label(__('admin.save')),
+        ];
     }
 
     protected function mutateFormDataBeforeSave(array $data): array

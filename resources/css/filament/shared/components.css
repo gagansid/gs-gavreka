@@ -298,65 +298,6 @@
     inset-inline-end: auto;
 }
 
-/* Menu akun: nama + avatar 28px + caret dalam pill */
-.gs-account-trigger {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    padding: 4px 6px 4px 10px;
-    border-radius: 20px;
-    color: var(--text-secondary);
-    transition: background-color 120ms, color 120ms;
-}
-
-.gs-account-trigger:hover,
-.fi-dropdown.fi-open .gs-account-trigger {
-    background-color: var(--bg-surface-secondary);
-    color: var(--text);
-}
-
-.gs-account-name {
-    max-width: 180px;
-    overflow: hidden;
-    font-size: 14px;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-}
-
-.gs-account-trigger .fi-user-avatar {
-    width: 28px;
-    height: 28px;
-    font-size: 11px;
-}
-
-.gs-account-caret.fi-icon {
-    width: 14px;
-    height: 14px;
-}
-
-/* Tombol tema di kiri nama (menu akun): satu ikon, klik berganti terang → gelap → sistem */
-.gs-theme-toggle {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: var(--control-h);
-    height: var(--control-h);
-    margin-inline-end: 4px;
-    border-radius: 999px;
-    color: var(--text-muted);
-    transition: background-color 120ms, color 120ms;
-}
-
-.gs-theme-toggle:hover {
-    background-color: var(--bg-surface-secondary);
-    color: var(--text);
-}
-
-.gs-theme-toggle .fi-icon {
-    width: 18px;
-    height: 18px;
-}
-
 /* =====================================================================
  * Halaman: padding 20px 24px, judul 18px/600, breadcrumb 13px
  * ===================================================================== */
@@ -577,32 +518,6 @@
     line-height: 18px;
 }
 
-/*
- * Bar tombol form tambah/ubah ("Batal" · "Simpan") menempel di bawah layar, rata kanan.
- * position: sticky (bukan fixed bawaan Filament) agar tidak menimpa sidebar. Dipasang di grid footer
- * form (anak terakhir <form>), bukan kolom tombolnya: kolom berada di grid setinggi tombol saja.
- */
-.fi-page:is(.fi-resource-create-record-page, .fi-resource-edit-record-page, .gs-form-page) .fi-sc-form > :last-child:has(> .fi-grid-col > .fi-sc-component > .fi-sc-actions [type='submit']),
-.fi-page .fi-page-content > .fi-sc > .fi-grid-col > .fi-sc-component > .fi-sc-form > :last-child:has(> .fi-grid-col > .fi-sc-component > .fi-sc-actions [type='submit']) {
-    position: sticky;
-    bottom: 0;
-    z-index: 20;
-    margin: 0 -24px -40px;
-    padding: 12px 24px;
-    border-top: 1px solid var(--border-color);
-    background-color: var(--topbar-bg);
-    -webkit-backdrop-filter: blur(12px);
-    backdrop-filter: blur(12px);
-}
-
-@media (max-width: 48rem) {
-    .fi-page:is(.fi-resource-create-record-page, .fi-resource-edit-record-page, .gs-form-page) .fi-sc-form > :last-child:has(> .fi-grid-col > .fi-sc-component > .fi-sc-actions [type='submit']),
-    .fi-page .fi-page-content > .fi-sc > .fi-grid-col > .fi-sc-component > .fi-sc-form > :last-child:has(> .fi-grid-col > .fi-sc-component > .fi-sc-actions [type='submit']) {
-        margin: 0 -12px -12px;
-        padding: 10px 12px;
-    }
-}
-
 /* ---------- Upload gambar (FilePond): panel persegi bergaris putus-putus, tombol bulat putih ---------- */
 .fi-fo-file-upload .filepond--root {
     border-radius: var(--radius-lg);
@@ -800,50 +715,6 @@
     line-height: 1.4;
 }
 
-/* Kolom teks panjang (mis. ringkasan kuota): lebar minimum agar tidak terlipat per kata */
-.fi-ta-cell.gs-ta-cell-wide {
-    min-width: 16rem;
-}
-
-/* Judul card berikon (HasTableCardHeader): kotak 28px primary lembut + teks 14.5px/600 */
-.gs-ta-title {
-    display: inline-flex;
-    align-items: center;
-    gap: 10px;
-    min-width: 0;
-}
-
-.gs-ta-title-icon {
-    display: inline-flex;
-    flex: none;
-    align-items: center;
-    justify-content: center;
-    width: 28px;
-    height: 28px;
-    border-radius: var(--radius);
-    background-color: var(--primary-lt);
-    color: var(--primary);
-}
-
-.gs-ta-title-icon .fi-icon,
-.gs-ta-title-icon svg {
-    width: 16px;
-    height: 16px;
-}
-
-.gs-ta-title-text {
-    overflow: hidden;
-    font-size: 14.5px;
-    letter-spacing: -0.005em;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-}
-
-/* Judul berikon: deskripsi sejajar dengan teks judul (kotak ikon 28px + jarak 10px) */
-.fi-ta-header:has(.gs-ta-title-icon) .fi-ta-header-description {
-    padding-inline-start: 38px;
-}
-
 .fi-ta-header-description {
     margin-top: 2px;
     color: var(--text-muted);
@@ -916,90 +787,6 @@
 }
 
 /*
- * Tab cepat di header card (HasCardTabs): baris kedua header, gaya garis bawah. Garis aktif 2px
- * menimpa garis bawah header card. Urutan flex 9 = di bawah judul & kontrol, di atas panel filter.
- */
-.fi-ta-ctn .gs-card-tabs {
-    order: 9;
-    display: flex;
-    flex: 1 1 100%;
-    gap: 20px;
-    margin: 2px -16px -11px;
-    padding: 0 16px;
-    overflow-x: auto;
-    scrollbar-width: none;
-}
-
-.gs-card-tab {
-    display: inline-flex;
-    flex: none;
-    align-items: center;
-    gap: 6px;
-    /* 32px seperti kontrol lain (L6): 5 + 20 (teks) + 5 + 2 (garis) */
-    padding: 5px 0;
-    border-bottom: 2px solid transparent;
-    color: var(--text-muted);
-    font-size: 13px;
-    font-weight: 500;
-    line-height: 20px;
-    white-space: nowrap;
-    transition: color 120ms, border-color 120ms;
-}
-
-.gs-card-tab:hover {
-    color: var(--text);
-}
-
-.gs-card-tab.gs-active {
-    border-bottom-color: var(--primary);
-    color: var(--text);
-    font-weight: 600;
-}
-
-.gs-card-tab-icon {
-    width: 14px;
-    height: 14px;
-}
-
-/* Angka jumlah: pill abu kecil; berwarna hanya bila ada isinya (habis/menipis) */
-.gs-card-tab-badge {
-    min-width: 20px;
-    padding: 0 6px;
-    border-radius: 10px;
-    background-color: var(--bg-surface-secondary);
-    box-shadow: inset 0 0 0 1px var(--border-color);
-    color: var(--text-secondary);
-    font-size: 11px;
-    font-weight: 600;
-    line-height: 18px;
-    text-align: center;
-    font-variant-numeric: tabular-nums;
-}
-
-.gs-card-tab.gs-active .gs-card-tab-badge {
-    background-color: var(--primary-lt);
-    box-shadow: none;
-    color: var(--primary);
-}
-
-.gs-card-tab-badge.gs-color-danger {
-    background-color: rgb(214 57 57 / 0.08);
-    box-shadow: none;
-    color: #d63939;
-}
-
-.gs-card-tab-badge.gs-color-warning {
-    background-color: rgb(245 159 0 / 0.12);
-    box-shadow: none;
-    color: #b97500;
-}
-
-/* Panel filter terbuka di bawah tab: garis atas panel sudah dari tab, hilangkan dobel */
-.fi-ta-ctn .gs-card-tabs ~ .fi-ta-filters-above-content-ctn .gs-ta-filters-collapsible {
-    margin-top: 11px;
-}
-
-/*
  * Panel filter lipat: baris penuh di bawah header card (selebar card), dibuka/ditutup dengan
  * slide down/up 250ms (x-collapse di resources/views/vendor/filament-tables/components/filters.blade.php).
  * Margin negatif menetralkan padding header & jarak baris flex agar panel menempel ke tepi card.
@@ -1039,13 +826,15 @@
         order: 1;
     }
 
+    /* Search takes the second row next to the filter icon, whatever the width of "+ Tambah". */
     .fi-ta-ctn .fi-ta-search-field {
-        flex: 1 1 auto;
+        flex: 1 1 calc(100% - var(--control-h) - 24px);
         width: auto;
+        min-width: 0;
     }
 
     .fi-ta-ctn .fi-ta-header > div:first-child {
-        flex-basis: calc(100% - var(--control-h) - 8px);
+        flex: 1 1 0;
     }
 }
 
@@ -1104,9 +893,9 @@
     font-size: 12.5px;
 }
 
-/* Padding sel: bawaan Filament 16px (baris 56px) → 8px (baris ±37px) */
+/* Padding sel: bawaan Filament 16px (baris 56px) → 10px (baris satu-baris ±40px, header 40px) */
 .fi-ta-cell :is(.fi-ta-text, .fi-ta-icon, .fi-ta-color, .fi-ta-select, .fi-ta-checkbox, .fi-ta-toggle, .fi-ta-text-input):not(.fi-inline) {
-    padding-block: 8px;
+    padding-block: 10px;
     padding-inline: 12px;
 }
 
@@ -1176,19 +965,6 @@
     height: 12px;
 }
 
-/* Kolom bintang favorit: sempit, rapat ke checkbox; bintang aktif kuning */
-.fi-ta-table .gs-ta-cell-favorite {
-    width: 1px;
-}
-
-.fi-ta-table .gs-ta-cell-favorite .fi-ta-icon:not(.fi-inline) {
-    padding-inline: 4px;
-}
-
-.fi-ta-table .gs-ta-cell-favorite .fi-ta-col {
-    cursor: pointer;
-}
-
 /* Kotak centang pilih baris */
 .fi-ta-table .fi-ta-record-checkbox,
 .fi-ta-table .fi-ta-page-checkbox {
@@ -1240,11 +1016,11 @@
     font-weight: 600;
 }
 
-/* Footer: "Terapkan filter" (primary) + "Atur ulang" (abu) berdampingan, rata kanan */
+/* Footer: "Atur ulang" (abu) lalu "Terapkan filter" (primary) rata kanan; urutan DOM = urutan visual */
 .fi-ta-filters .fi-ta-filters-actions-ctn {
     display: flex;
-    flex-direction: row-reverse;
-    justify-content: flex-start;
+    flex-direction: row;
+    justify-content: flex-end;
     gap: 8px;
     margin: 0 -16px -16px;
     padding: 10px 16px;
@@ -1491,8 +1267,7 @@
 
 /* ---------- Tombol aksi baris: 32px seperti kontrol lain (L6), ikon garis 14px, abu ---------- */
 .fi-ta-cell .fi-ta-actions .fi-icon-btn,
-.fi-ta-cell .fi-ta-actions .fi-dropdown-trigger .fi-icon-btn,
-.gs-row-actions .fi-icon-btn {
+.fi-ta-cell .fi-ta-actions .fi-dropdown-trigger .fi-icon-btn {
     width: var(--control-h);
     height: var(--control-h);
     margin: 0;
@@ -1502,8 +1277,7 @@
 }
 
 /* Ikon aksi 14px: secara visual sama besar dengan ikon status 16px (check-circle berpadding) */
-.fi-ta-cell .fi-ta-actions .fi-icon-btn > .fi-icon,
-.gs-row-actions .fi-icon-btn > .fi-icon {
+.fi-ta-cell .fi-ta-actions .fi-icon-btn > .fi-icon {
     width: 14px;
     height: 14px;
     color: inherit;
@@ -1512,8 +1286,7 @@
 /* Tombol grup ⋯ (ActionGroup): titik-titik hanya mengisi sebagian kotak 14px sehingga tampak jauh lebih kecil dari
    ikon aksi lain (mata/pensil). Optical sizing: kotak 18px + garis lebih tebal → lebar terlihat ±10px, setara ikon 14px.
    Tombol tetap 32px. */
-.fi-ta-cell .fi-ta-actions .fi-ac-icon-btn-group > .fi-icon,
-.gs-row-actions .fi-ac-icon-btn-group > .fi-icon {
+.fi-ta-cell .fi-ta-actions .fi-ac-icon-btn-group > .fi-icon {
     width: 18px;
     height: 18px;
     stroke-width: 2.25;
@@ -1538,8 +1311,7 @@
 }
 
 /* Hover: warna aksi + latar transparan senada */
-.fi-ta-actions .fi-icon-btn.fi-color-gray:hover,
-.gs-row-actions .fi-icon-btn.fi-color-gray:hover {
+.fi-ta-actions .fi-icon-btn.fi-color-gray:hover {
     color: var(--primary);
     background-color: rgb(45 66 130 / 0.12);
 }
@@ -1549,8 +1321,7 @@
     background-color: rgb(6 111 209 / 0.12);
 }
 
-.fi-ta-actions .fi-icon-btn.fi-color-danger:hover,
-.gs-row-actions .fi-icon-btn.fi-color-danger:hover {
+.fi-ta-actions .fi-icon-btn.fi-color-danger:hover {
     color: #d63939;
     background-color: rgb(214 57 57 / 0.12);
 }
@@ -1736,32 +1507,10 @@
     color: #2fb344;
 }
 
-.fi-modal .fi-modal-description,
-.fi-modal .gs-confirm-question {
+.fi-modal .fi-modal-description {
     color: var(--text);
     font-size: 14px;
     line-height: 1.5;
-}
-
-.fi-modal .gs-confirm-question,
-.fi-modal .gs-confirm-text {
-    display: block;
-    text-wrap: pretty;
-}
-
-.fi-modal .gs-confirm-question {
-    margin-bottom: 6px;
-}
-
-.fi-modal .gs-confirm-question strong {
-    font-weight: 600;
-    word-break: break-word;
-}
-
-.fi-modal .gs-confirm-text {
-    color: var(--text-muted);
-    font-size: 13px;
-    line-height: 1.6;
 }
 
 /* =====================================================================
