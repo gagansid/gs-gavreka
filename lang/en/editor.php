@@ -27,4 +27,8 @@ return [
     'version' => 'Version',
     'system' => 'System',
     'restored' => 'Version restored as Draft',
+    'slug_aliases' => 'Old URLs',
+    'slug_aliases_help' => 'Old URLs redirect visitors to the current slug. Releasing an alias stops that redirect and lets other content use the old slug.',
+    'release_aliases' => 'Release selected aliases',
+    'aliases_released' => ':count aliases released.',
 ];

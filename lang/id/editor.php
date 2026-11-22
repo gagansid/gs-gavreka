@@ -27,4 +27,8 @@ return [
     'version' => 'Versi',
     'system' => 'Sistem',
     'restored' => 'Versi dipulihkan sebagai Draft',
+    'slug_aliases' => 'URL lama',
+    'slug_aliases_help' => 'URL lama mengalihkan pengunjung ke slug terkini. Melepas alias menghentikan pengalihan itu dan membuat slug lama dapat dipakai konten lain.',
+    'release_aliases' => 'Lepas alias terpilih',
+    'aliases_released' => ':count alias dilepas.',
 ];

@@ -3,10 +3,12 @@
 namespace App\Services;
 
 use App\Models\ContentRevision;
+use App\Models\Post;
 use App\Models\PostTranslation;
 use App\Models\PublicationStatus;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Arr;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Str;
@@ -64,6 +66,42 @@ class ContentHistory
             $translation->publication_status_id = PublicationStatus::where('code', 'draft')->value('id');
             $translation->save();
             activity('gavreka')->performedOn($translation)->causedBy(auth()->user())->event('revision_restored')->withProperties(['revision_id' => $revision->id])->log('Content revision restored to draft');
+        });
+    }
+
+    /** Redirect aliases of a content's translations, newest first. */
+    public static function aliases(Model $parent): Collection
+    {
+        $translations = $parent->translations()->get(['id', 'locale', 'slug'])->keyBy('id');
+
+        return DB::table('content_slug_aliases')->where('content_type', $parent instanceof Post ? 'post' : 'project')
+            ->whereIn('translation_id', $translations->keys())->orderByDesc('created_at')->get()
+            ->map(fn ($alias) => (object) ['id' => $alias->id, 'locale' => $alias->locale, 'slug' => $alias->slug, 'target' => $translations[$alias->translation_id]->slug ?? null, 'translation_id' => $alias->translation_id, 'created_at' => $alias->created_at]);
+    }
+
+    /**
+     * Releases redirect aliases so their slugs can be used again. Requires update rights on the content and
+     * publication.publish (a released slug stops redirecting public links). Each release is audited.
+     *
+     * @param  array<int, string>  $ids
+     */
+    public static function releaseAliases(Model $parent, array $ids): int
+    {
+        Gate::authorize('update', $parent);
+        abort_unless(auth()->user()?->is_active && auth()->user()->can('dashboard.access') && auth()->user()->can('publication.publish'), 403);
+
+        return DB::transaction(function () use ($parent, $ids) {
+            $released = 0;
+            foreach (self::aliases($parent)->whereIn('id', $ids) as $alias) {
+                DB::table('content_slug_aliases')->where('id', $alias->id)->delete();
+                $translation = $parent->translations()->find($alias->translation_id);
+                activity('gavreka')->performedOn($translation)->causedBy(auth()->user())->event('slug_alias_released')
+                    ->withProperties(['old' => ['slug_alias' => $alias->slug], 'attributes' => ['slug_alias' => null], 'changed_fields' => ['slug_alias'], 'locale' => $alias->locale])
+                    ->log('Slug alias released');
+                $released++;
+            }
+
+            return $released;
         });
     }
 }
