@@ -264,34 +264,49 @@
     height: 18px;
 }
 
-/* Notification count: a small solid pill on the bell's top-right corner;
-   the button keeps extra end margin so the pill never overlaps the neighbouring theme/user controls. */
+/* Notification count: a 16px circle (pill for 2+ digits) on the bell's top-right corner,
+   only overlapping the glyph's edge; the bell keeps a little end margin so the badge never touches the
+   theme/user controls. The ring in the topbar colour cuts it out from the icon. Filament's badge
+   min-height (22px oval) is reset. */
 .fi-topbar .fi-topbar-database-notifications-btn {
-    margin-inline-end: 8px;
+    margin-inline-end: 4px;
 }
 
 .fi-topbar .fi-icon-btn .fi-icon-btn-badge-ctn {
-    top: 1px;
+    top: 2px;
     inset-inline-start: auto;
-    inset-inline-end: -6px;
+    inset-inline-end: -3px;
     --tw-translate-x: 0;
     --tw-translate-y: 0;
     translate: none;
+    display: flex;
     background: transparent;
     pointer-events: none;
 }
 
 .fi-topbar .fi-icon-btn .fi-icon-btn-badge-ctn .fi-badge {
+    box-sizing: border-box;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
     min-width: 16px;
     height: 16px;
+    min-height: 0;
     padding: 0 4px;
-    border-radius: 8px;
-    background: var(--primary-btn);
+    border-radius: 999px;
+    background: #d63939;
     box-shadow: 0 0 0 2px var(--bg-surface);
     color: #fff;
     font-size: 10px;
     font-weight: 600;
-    line-height: 16px;
+    font-variant-numeric: tabular-nums;
+    line-height: 1;
+    letter-spacing: 0;
+}
+
+.fi-topbar .fi-icon-btn .fi-icon-btn-badge-ctn .fi-badge > * {
+    padding: 0;
+    line-height: 1;
 }
 
 /* Pencarian rata kiri, selebar 300px (HP: mengisi ruang kosong) */
