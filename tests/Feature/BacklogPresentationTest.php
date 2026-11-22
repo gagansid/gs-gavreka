@@ -123,7 +123,7 @@ class BacklogPresentationTest extends TestCase
 
         $this->get('/id')->assertViewHas('projects', fn ($items) => $items->first()->slug === 'terbaru');
         $chosen->update(['featured_order' => 2]);
-        $this->get('/id')->assertViewHas('projects', fn ($items) => $items->pluck('slug')->all() === ['unggulan'])->assertDontSee('Draft unggulan');
+        $this->get('/id')->assertViewHas('projects', fn ($items) => $items->pluck('slug')->all() === ['unggulan', 'terbaru'])->assertDontSee('Draft unggulan');
         $this->get('/en')->assertOk();
 
         try {

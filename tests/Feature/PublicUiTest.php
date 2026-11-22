@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Filament\Resources\ProjectHandlers\EditRecord as EditProject;
+use App\Models\Category;
 use App\Models\Post;
 use App\Models\PostTranslation;
 use App\Models\Project;
@@ -12,6 +13,7 @@ use App\Models\User;
 use App\Services\ContentRenderer;
 use App\Support\VideoEmbed;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use Livewire\Livewire;
 use Tests\TestCase;
@@ -149,5 +151,72 @@ class PublicUiTest extends TestCase
         $this->assertSame('https://www.youtube.com/watch?v=aqz-KE-bpKQ', $triggers[1][1]);
         $this->assertStringContainsString('alt="Proyek galeri — Gambar 3"', $html, 'fallback numbering counts the cover and the video, like the viewer counter');
         $this->assertStringContainsString('data-media-viewer', $html);
+    }
+
+    public function test_home_fills_featured_slots_with_latest_items_and_hides_empty_articles(): void
+    {
+        foreach (['satu' => 4, 'dua' => 3, 'tiga' => 2, 'empat' => 1] as $slug => $days) {
+            $project = $this->project($slug);
+            DB::table('project_translations')->where('project_id', $project->id)->update(['first_published_at' => now()->subDays($days)]);
+        }
+        Project::whereHas('translations', fn ($q) => $q->where('slug', 'satu'))->first()->update(['featured_order' => 1]);
+        $draft = Project::create(['author_id' => $this->owner->id, 'project_status_id' => ProjectStatus::where('code', 'active')->value('id'), 'featured_order' => 2]);
+        $draft->translations()->create(['locale' => 'id', 'title' => 'Draft unggulan', 'slug' => 'draft-unggulan', 'body' => 'Isi', 'publication_status_id' => $this->statusId('draft')]);
+
+        $this->get('/id')->assertViewHas('projects', fn ($items) => $items->pluck('slug')->all() === ['satu', 'empat', 'tiga'])
+            ->assertDontSee('Draft unggulan')->assertDontSee(__('site.latest_posts', [], 'id'));
+        $this->article('artikel-beranda');
+        $this->get('/id')->assertSee(__('site.latest_posts', [], 'id'));
+    }
+
+    public function test_search_type_filter_counts_and_highlight_stay_safe(): void
+    {
+        $this->article('rencana-artikel', 'published', 'id', ['title' => 'Rencana <script>alert(1)</script> rilis']);
+        $this->article('rencana-draft', 'draft', 'id', ['title' => 'Rencana rahasia']);
+        $this->project('rencana-proyek');
+        DB::table('project_translations')->where('slug', 'rencana-proyek')->update(['title' => 'Rencana proyek']);
+
+        $html = $this->get('/id/search?q=rencana')->assertOk()->assertViewHas('counts', ['blog' => 1, 'projects' => 1, 'all' => 2])->getContent();
+        $this->assertStringContainsString('<mark>Rencana</mark> &lt;script&gt;alert(1)&lt;/script&gt; rilis', $html);
+        $this->assertStringNotContainsString('<script>alert(1)', $html);
+        $this->assertStringNotContainsString('Rencana rahasia', $html);
+        $this->get('/id/search?q=rencana&type=projects')->assertViewHas('results', fn ($results) => $results->total() === 1 && $results->first()->slug === 'rencana-proyek')
+            ->assertSee('aria-current="page"', false);
+        $this->get('/id/search?q=rencana&type=unknown')->assertOk()->assertViewHas('type', null)->assertViewHas('results', fn ($results) => $results->total() === 2);
+    }
+
+    public function test_related_articles_prefer_the_category_and_never_leak(): void
+    {
+        $guides = Category::create(['type' => 'post', 'slug' => 'panduan', 'name' => ['id' => 'Panduan', 'en' => 'Guides']]);
+        $notes = Category::create(['type' => 'post', 'slug' => 'catatan', 'name' => ['id' => 'Catatan', 'en' => 'Notes']]);
+        $make = function (string $slug, ?Category $category, string $code = 'published', string $locale = 'id') {
+            $this->actingAs($this->owner);
+            $post = Post::create(['author_id' => $this->owner->id, 'category_id' => $category?->id]);
+            auth()->logout();
+
+            return $this->article($slug, $code, $locale, [], $post);
+        };
+        $current = $make('utama', $guides);
+        $make('sekategori', $guides);
+        $make('lain', $notes);
+        $make('draft-terkait', $guides, 'draft');
+        $make('english-related', $guides, 'published', 'en');
+        $make('terhapus', $guides)->content->delete();
+
+        $this->get('/id/blog/utama')->assertOk()->assertViewHas('relatedPosts', fn ($items) => $items->pluck('slug')->all() === ['sekategori', 'lain'])
+            ->assertSee(__('site.related_articles', [], 'id'));
+        $this->assertNotNull($current);
+    }
+
+    public function test_pages_have_one_h1_and_breadcrumbs_matching_structured_data(): void
+    {
+        $this->project('remah');
+        $html = $this->get('/id/projects/remah')->assertOk()->getContent();
+        $this->assertSame(1, substr_count($html, '<h1'));
+        $this->assertMatchesRegularExpression('#<nav class="breadcrumbs" aria-label="Jejak navigasi">.*Gavreka.*Proyek.*<span aria-current="page">Proyek remah</span>#s', $html);
+        $this->assertStringContainsString('"@type":"BreadcrumbList"', $html);
+        foreach (['/id', '/id/projects', '/id/contact', '/id/search', '/id/about', '/id/privacy'] as $url) {
+            $this->assertSame(1, substr_count($this->get($url)->getContent(), '<h1'), $url);
+        }
     }
 }

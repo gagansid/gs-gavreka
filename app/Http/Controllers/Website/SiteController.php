@@ -29,6 +29,9 @@ class SiteController extends Controller
     /** Other projects suggested beside a project detail page. */
     public const RELATED_PROJECTS = 3;
 
+    /** Related articles under an article. */
+    public const RELATED_POSTS = 3;
+
     public static function query(string $kind, string $locale)
     {
         $class = $kind === 'blog' ? PostTranslation::class : ProjectTranslation::class;
@@ -67,7 +70,13 @@ class SiteController extends Controller
         $featured = self::query($kind, $locale)->whereHas('content', fn ($q) => $q->whereNotNull('featured_order'))
             ->reorder()->orderBy($parent::select('featured_order')->whereColumn($parents.'.id', $translations.'.'.$key))->limit(self::HOME_ITEMS)->get();
 
-        return $featured->isNotEmpty() ? $featured : self::query($kind, $locale)->limit(self::HOME_ITEMS)->get();
+        if ($featured->count() >= self::HOME_ITEMS) {
+            return $featured;
+        }
+        // Decision K2: remaining slots are filled with the latest published items, featured ones first, no duplicates.
+        $latest = self::query($kind, $locale)->whereNotIn('id', $featured->pluck('id'))->limit(self::HOME_ITEMS - $featured->count())->get();
+
+        return $featured->concat($latest)->values();
     }
 
     public function index(Request $request, string $locale, string $kind)
@@ -92,7 +101,10 @@ class SiteController extends Controller
     public function search(Request $request, string $locale)
     {
         $term = trim((string) ($request->validate(['q' => 'nullable|string|max:150'], [], ['q' => __('site.search_label')])['q'] ?? ''));
+        // Decision K3: optional type filter; unknown values are ignored rather than rejected.
+        $type = in_array($request->query('type'), ['blog', 'projects'], true) ? $request->query('type') : null;
         $results = null;
+        $counts = null;
         if (mb_strlen($term) >= 2) {
             $ids = function (string $kind) use ($locale, $term) {
                 $class = $kind === 'blog' ? PostTranslation::class : ProjectTranslation::class;
@@ -101,13 +113,16 @@ class SiteController extends Controller
 
                 return $query->toBase()->select(['id', DB::raw("'".$kind."' as kind"), 'first_published_at', 'published_at']);
             };
-            $results = $ids('blog')->unionAll($ids('projects'))->orderByDesc('first_published_at')->orderByDesc('published_at')->orderBy('id')
+            $counts = ['blog' => $ids('blog')->count(), 'projects' => $ids('projects')->count()];
+            $counts['all'] = $counts['blog'] + $counts['projects'];
+            $query = $type ? $ids($type) : $ids('blog')->unionAll($ids('projects'));
+            $results = $query->orderByDesc('first_published_at')->orderByDesc('published_at')->orderBy('id')
                 ->paginate(self::perPage())->withQueryString();
             $models = collect(['blog', 'projects'])->mapWithKeys(fn ($kind) => [$kind => self::query($kind, $locale)->whereKey($results->getCollection()->where('kind', $kind)->pluck('id'))->get()->keyBy('id')]);
             $results->setCollection($results->getCollection()->map(fn ($row) => $models[$row->kind][$row->id]?->setAttribute('search_kind', $row->kind))->filter()->values());
         }
 
-        return response()->view('website.search', ['results' => $results, 'term' => $term])->header('X-Robots-Tag', 'noindex, follow');
+        return response()->view('website.search', ['results' => $results, 'term' => $term, 'type' => $type, 'counts' => $counts])->header('X-Robots-Tag', 'noindex, follow');
     }
 
     public function show(string $locale, string $kind, string $slug)
@@ -128,7 +143,22 @@ class SiteController extends Controller
             ? self::query('projects', $locale)->where('id', '!=', $item->id)->limit(self::RELATED_PROJECTS)->get()
             : collect();
 
-        return view('website.show', compact('item', 'kind', 'translations', 'relatedProjects'));
+        $relatedPosts = $kind === 'blog' ? self::relatedPosts($item, $locale) : collect();
+
+        return view('website.show', compact('item', 'kind', 'translations', 'relatedProjects', 'relatedPosts'));
+    }
+
+    /** Published articles in the same locale, same category first, then the latest; never the article itself. */
+    private static function relatedPosts($item, string $locale)
+    {
+        $base = fn () => self::query('blog', $locale)->where('id', '!=', $item->id)->limit(self::RELATED_POSTS);
+        $categoryId = $item->content->category_id;
+        $related = $categoryId ? $base()->whereHas('content', fn ($q) => $q->where('category_id', $categoryId))->get() : collect();
+        if ($related->count() < self::RELATED_POSTS) {
+            $related = $related->concat($base()->whereNotIn('id', $related->pluck('id'))->limit(self::RELATED_POSTS - $related->count())->get());
+        }
+
+        return $related->values();
     }
 
     /**
