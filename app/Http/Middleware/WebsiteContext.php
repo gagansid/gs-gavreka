@@ -22,7 +22,9 @@ class WebsiteContext
             abort(403);
         }
         if ($settings->get('maintenance', false) && ! $request->is('admin*') && ! ($request->user()?->can('settings.general.update')) && ! $request->is('livewire/*')) {
-            abort(503, $settings->get('maintenance_message_'.app()->getLocale(), __('site.maintenance')));
+            $message = (string) ($settings->get('maintenance_message_'.app()->getLocale()) ?: __('site.maintenance'));
+            $request->attributes->set('maintenance_message', $message); // read by PublicError without touching the database
+            abort(503, $message);
         }
         View::share('site', $settings);
         Config::set('mail.from.name', $settings->get('mail_from_name', config('mail.from.name')));

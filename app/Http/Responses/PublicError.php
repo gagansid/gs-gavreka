@@ -18,7 +18,8 @@ class PublicError
         app()->setLocale($locale);
         $key = in_array($status, [401, 403, 404, 405, 410, 419, 422, 429, 500, 503], true) ? $status : ($status >= 500 ? 500 : 404);
         // No settings/database/asset manifest dependency: still renders during an outage.
-        $response->setContent(view('errors.public', compact('status', 'key', 'locale'))->render());
+        $message = $status === 503 ? $request->attributes->get('maintenance_message') : null;
+        $response->setContent(view('errors.public', compact('status', 'key', 'locale', 'message'))->render());
         $response->headers->set('Content-Type', 'text/html; charset=UTF-8');
         $response->headers->set('X-Robots-Tag', 'noindex, nofollow');
         $response->headers->set('Cache-Control', 'no-store, private');

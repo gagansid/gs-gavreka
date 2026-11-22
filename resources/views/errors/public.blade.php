@@ -15,7 +15,7 @@
         <div class="error-copy">
             <p class="eyebrow">GAVREKA <span>/</span> {{ __('errors.label') }}</p>
             <h1>{{ __('errors.'.$key.'.0') }}</h1>
-            <p class="description">{{ __('errors.'.$key.'.1') }}</p>
+            <p class="description">{{ ($message ?? null) ?: __('errors.'.$key.'.1') }}</p>
             <div class="actions"><a class="button" href="/{{ $locale }}">{{ __('errors.home') }} <span aria-hidden="true">↗</span></a>
             @if($status === 419)<a class="text-link" href="/{{ $locale }}/contact">{{ __('errors.contact') }}</a>
             @else<a class="text-link" href="/{{ $locale }}/projects">{{ __('errors.projects') }}</a>@endif</div>
