@@ -22,6 +22,8 @@ return [
     'sidebar_color' => 'Sidebar color',
     'sidebar_accent' => 'Sidebar accent',
     'public_primary' => 'Public website color',
+    'public_primary_help' => 'Accent color of the public website. The navy scale is derived from it; white text on it must stay readable.',
+    'public_primary_contrast' => 'This color is too light for white text (contrast :ratio:1). Choose a darker color with at least 4.5:1.',
     'default_mode' => 'Default mode',
     'mode_light' => 'Light',
     'mode_dark' => 'Dark',

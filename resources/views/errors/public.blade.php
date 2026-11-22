@@ -1,26 +1,35 @@
 <!doctype html>
 <html lang="{{ $locale }}">
 <head>
-    <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <meta name="robots" content="noindex, nofollow">
     <title>{{ $status }} — {{ __('errors.'.$key.'.0') }} — Gavreka</title>
     <link rel="icon" href="/brand/favicon.svg" type="image/svg+xml">
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Montserrat:wght@600;700;800&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Montserrat:wght@600;700&display=swap" rel="stylesheet">
     <style>@include('errors.styles')</style>
 </head>
 <body>
-    <header><a href="/{{ $locale }}" aria-label="Gavreka"><img src="/brand/logo.svg" alt="Gavreka" width="200" height="48"></a></header>
-    <main>
-        <div class="error-art" aria-hidden="true"><span class="orbit"></span><img src="/brand/mark.svg" alt="" width="72" height="72"><span class="error-code">{{ $status }}</span></div>
-        <div class="error-copy">
-            <p class="eyebrow">GAVREKA <span>/</span> {{ __('errors.label') }}</p>
+    @php($arrow = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12h16m-6-6 6 6-6 6"/></svg>')
+    <header><div class="wrap">
+        <a href="/{{ $locale }}" aria-label="Gavreka"><img src="/brand/logo.svg" alt="Gavreka" width="200" height="48"></a>
+        <a class="back" href="/{{ $locale }}"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12H4m6-6-6 6 6 6"/></svg><span>{{ __('errors.home') }}</span></a>
+    </div></header>
+    <main><div class="wrap">
+        <div class="art" aria-hidden="true"><img src="/brand/mark-white.svg" alt="" width="56" height="56"><span class="code">{{ $status }}</span></div>
+        <div>
+            <p class="eyebrow">Gavreka / {{ __('errors.label') }}</p>
             <h1>{{ __('errors.'.$key.'.0') }}</h1>
             <p class="description">{{ ($message ?? null) ?: __('errors.'.$key.'.1') }}</p>
-            <div class="actions"><a class="button" href="/{{ $locale }}">{{ __('errors.home') }} <span aria-hidden="true">↗</span></a>
-            @if($status === 419)<a class="text-link" href="/{{ $locale }}/contact">{{ __('errors.contact') }}</a>
-            @else<a class="text-link" href="/{{ $locale }}/projects">{{ __('errors.projects') }}</a>@endif</div>
+            <div class="actions">
+                <a class="btn btn-primary" href="/{{ $locale }}">{{ __('errors.home') }}{!! $arrow !!}</a>
+                @if($status === 419)
+                    <a class="btn btn-secondary" href="/{{ $locale }}/contact">{{ __('errors.contact') }}{!! $arrow !!}</a>
+                @else
+                    <a class="btn btn-secondary" href="/{{ $locale }}/projects">{{ __('errors.projects') }}{!! $arrow !!}</a>
+                @endif
+            </div>
         </div>
-    </main>
-    <footer><span>{{ __('errors.footer') }}</span><span>Gavreka · {{ $status }}</span></footer>
+    </div></main>
+    <footer><div class="wrap"><span>{{ __('errors.footer') }}</span><span>Gavreka · {{ $status }}</span></div></footer>
 </body>
 </html>

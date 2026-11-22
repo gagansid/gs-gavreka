@@ -22,6 +22,8 @@ return [
     'sidebar_color' => 'Warna sidebar',
     'sidebar_accent' => 'Aksen sidebar',
     'public_primary' => 'Warna website publik',
+    'public_primary_help' => 'Warna aksen website publik. Skala navy diturunkan dari warna ini; teks putih di atasnya harus mudah dibaca.',
+    'public_primary_contrast' => 'Warna ini terlalu terang untuk teks putih (kontras :ratio:1). Pilih warna yang lebih gelap, minimal 4,5:1.',
     'default_mode' => 'Mode bawaan',
     'mode_light' => 'Terang',
     'mode_dark' => 'Gelap',

@@ -6,6 +6,7 @@ use App\Filament\Shared\Concerns\HasIconBreadcrumbs;
 use App\Filament\Shared\ResourceFields;
 use App\Services\SiteSettings as Settings;
 use App\Services\Turnstile;
+use App\Support\Color;
 use App\Support\UploadLimits;
 use Filament\Actions\Action;
 use Filament\Forms\Components\ColorPicker;
@@ -140,7 +141,13 @@ class SiteSettings extends Page implements HasForms
                     View::make('filament.theme-preview')->columnSpanFull(),
                 ], 'heroicon-o-paint-brush'),
                 $section('public_theme', [
-                    ColorPicker::make('public_primary_color')->label(__('fields.public_primary'))->regex($hex)->columnSpanFull(),
+                    ColorPicker::make('public_primary_color')->label(__('fields.public_primary'))->helperText(__('fields.public_primary_help'))->regex($hex)->columnSpanFull()
+                        ->rule(fn () => function (string $attribute, mixed $value, \Closure $fail) {
+                            // White text sits on the derived navy scale; keep it readable (WCAG AA 4.5:1).
+                            if (Color::isHex($value) && ! Color::readableWithWhite($value)) {
+                                $fail(__('fields.public_primary_contrast', ['ratio' => number_format(Color::contrast('#ffffff', $value), 1)]));
+                            }
+                        }),
                     ResourceFields::image('logo'), ResourceFields::image('favicon'),
                 ], 'heroicon-o-photo'),
             ]),

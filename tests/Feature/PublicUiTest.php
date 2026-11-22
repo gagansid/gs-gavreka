@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Filament\Pages\SiteSettings as SettingsPage;
 use App\Filament\Resources\ProjectHandlers\EditRecord as EditProject;
 use App\Models\Category;
 use App\Models\Post;
@@ -11,6 +12,8 @@ use App\Models\ProjectStatus;
 use App\Models\PublicationStatus;
 use App\Models\User;
 use App\Services\ContentRenderer;
+use App\Services\SiteSettings;
+use App\Support\Color;
 use App\Support\VideoEmbed;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -218,5 +221,28 @@ class PublicUiTest extends TestCase
         foreach (['/id', '/id/projects', '/id/contact', '/id/search', '/id/about', '/id/privacy'] as $url) {
             $this->assertSame(1, substr_count($this->get($url)->getContent(), '<h1'), $url);
         }
+    }
+
+    public function test_public_color_must_keep_white_text_readable(): void
+    {
+        $this->assertSame('#2d4282', Color::publicBrand(null));
+        $this->assertSame('#2d4282', Color::publicBrand('#ffee00'), 'unreadable colours fall back to the brand');
+        $this->assertSame('#1b2a55', Color::publicBrand('#1B2A55'));
+
+        $this->actingAs($this->owner);
+        Livewire::test(SettingsPage::class)->fillForm(['public_primary_color' => '#ffee00'])->call('save')->assertHasErrors('data.public_primary_color');
+        Livewire::test(SettingsPage::class)->fillForm(['public_primary_color' => '#1b2a55'])->call('save')->assertHasNoFormErrors();
+        $this->assertSame('#1b2a55', app(SiteSettings::class)->get('public_primary_color'));
+        $this->get('/id')->assertSee('--brand:#1b2a55', false);
+    }
+
+    public function test_error_pages_use_the_navy_design_without_the_database(): void
+    {
+        $html = $this->get('/id/halaman-tidak-ada')->assertNotFound()->getContent();
+        foreach (['Halaman ini belum ditemukan', 'href="/id/projects"', 'class="btn btn-primary"', '#1c2951', 'noindex, nofollow'] as $needle) {
+            $this->assertStringContainsString($needle, $html);
+        }
+        $this->assertStringNotContainsString('@vite', $html);
+        $this->assertStringNotContainsString('/build/', $html, 'error pages render without the asset manifest');
     }
 }
