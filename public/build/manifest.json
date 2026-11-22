@@ -1,6 +1,10 @@
 {
+  "_turnstile-D-yeoQqf.js": {
+    "file": "assets/turnstile-D-yeoQqf.js",
+    "name": "turnstile"
+  },
   "resources/css/app.css": {
-    "file": "assets/app-BK_N_Qii.css",
+    "file": "assets/app-CwukWqhD.css",
     "src": "resources/css/app.css",
     "isEntry": true,
     "name": "app",
@@ -9,7 +13,7 @@
     ]
   },
   "resources/css/filament/admin/theme.css": {
-    "file": "assets/theme-WbpqYLAF.css",
+    "file": "assets/theme-DKVxsKXO.css",
     "src": "resources/css/filament/admin/theme.css",
     "isEntry": true,
     "name": "theme",
@@ -18,15 +22,21 @@
     ]
   },
   "resources/js/admin.js": {
-    "file": "assets/admin-DL846Iop.js",
+    "file": "assets/admin-KY0QBbo2.js",
     "name": "admin",
     "src": "resources/js/admin.js",
-    "isEntry": true
+    "isEntry": true,
+    "imports": [
+      "_turnstile-D-yeoQqf.js"
+    ]
   },
   "resources/js/app.js": {
-    "file": "assets/app-CO0jVv7O.js",
+    "file": "assets/app-MjtrPrGC.js",
     "name": "app",
     "src": "resources/js/app.js",
-    "isEntry": true
+    "isEntry": true,
+    "imports": [
+      "_turnstile-D-yeoQqf.js"
+    ]
   }
 }
