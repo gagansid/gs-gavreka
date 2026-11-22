@@ -27,7 +27,7 @@
 <body class="public-site">
 <a class="skip-link" href="#main">{{ __('site.skip') }}</a>
 <header class="site-header">
-    <div class="container nav-wrap">
+    <div class="site-container nav-wrap">
         <a class="brand" href="{{ route('site.home', app()->getLocale()) }}"><img src="{{ $site->get('logo') ? asset('storage/'.$site->get('logo')) : asset('brand/logo.svg') }}" alt="{{ $site->get('site_name', 'Gavreka') }}" width="166" height="40"></a>
         <button class="menu-toggle" type="button" aria-expanded="false" aria-controls="navigation" data-menu-toggle>
             <x-site.icon name="menu" class="menu-open-icon" /><x-site.icon name="close" class="menu-close-icon" /><span>{{ __('site.menu') }}</span>
@@ -56,7 +56,7 @@
 </header>
 <main id="main" tabindex="-1">@yield('content')</main>
 <footer class="site-footer">
-    <div class="container footer-grid">
+    <div class="site-container footer-grid">
         <div class="footer-brand">
             <a @class(['brand', 'brand-custom' => $site->get('logo')]) href="{{ route('site.home', app()->getLocale()) }}"><img src="{{ $site->get('logo') ? asset('storage/'.$site->get('logo')) : asset('brand/logo-white.svg') }}" alt="{{ $site->get('site_name', 'Gavreka') }}" width="166" height="40"></a>
             <p>{{ $site->get('tagline_'.app()->getLocale(), __('site.tagline')) }}</p>
@@ -76,7 +76,7 @@
             @endforeach
         </div>
     </div>
-    <div class="container footer-bottom"><span>© {{ date('Y') }} {{ $site->get('site_name', 'Gavreka') }}. {{ __('site.rights') }}</span><a href="{{ route('site.page', [app()->getLocale(), 'privacy']) }}">{{ __('site.privacy') }}</a></div>
+    <div class="site-container footer-bottom"><span>© {{ date('Y') }} {{ $site->get('site_name', 'Gavreka') }}. {{ __('site.rights') }}</span><a href="{{ route('site.page', [app()->getLocale(), 'privacy']) }}">{{ __('site.privacy') }}</a></div>
 </footer>
 @include('website.lightbox')
 </body>

@@ -2,7 +2,7 @@
 @section('title', \App\Support\Seo::title($term !== '' ? __('site.search_results_for', ['term' => $term]) : __('site.search_page')))
 @section('robots', 'noindex, follow')
 @section('content')
-<section class="container section">
+<section class="site-container section">
     <div class="page-intro"><p class="eyebrow">{{ \Illuminate\Support\Str::upper(\App\Support\Seo::siteName()) }} / {{ __('site.search_page') }}</p><h1 class="page-title">{{ __('site.search_page') }}<span class="title-dot">.</span></h1><p class="section-desc">{{ __('site.search_intro') }}</p></div>
     <form class="search-form search-form-global" method="get" role="search" action="{{ route('site.search', app()->getLocale()) }}">
         <div class="search-field"><label for="site-search-query">{{ __('site.search_label') }}</label><input id="site-search-query" type="search" name="q" value="{{ $term }}" placeholder="{{ __('site.search_global_placeholder') }}" minlength="2" maxlength="150" required @error('q') aria-invalid="true" aria-describedby="site-search-error" @enderror></div>

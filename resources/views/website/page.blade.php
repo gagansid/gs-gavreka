@@ -3,8 +3,8 @@
 @section('description', (string) ($page->seo_description ?: \App\Support\Seo::description()))
 @php($seo = ($preview ?? false) ? [] : \App\Support\Seo::page($page))
 @section('content')
-@if($preview ?? false)<div class="container notice" role="status">{{ __('editor.preview_notice') }}</div>@endif
-<section @class(['container section information-page', 'about-page' => $code === 'about'])>
+@if($preview ?? false)<div class="site-container notice" role="status">{{ __('editor.preview_notice') }}</div>@endif
+<section @class(['site-container section information-page', 'about-page' => $code === 'about'])>
     <header class="information-heading">
         <p class="eyebrow">{{ $site->get('site_name', 'Gavreka') }}@if($code === 'about') / {{ __('site.about') }}@endif</p>
         <h1 class="page-title">{{ $page->title }}</h1>

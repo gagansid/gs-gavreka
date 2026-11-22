@@ -1,7 +1,7 @@
 @extends('website.layout')
 @section('title', \App\Support\Seo::title(__('site.'.$kind)))
 @section('content')
-<section class="container section">
+<section class="site-container section">
     <div class="page-intro"><p class="eyebrow">GAVREKA / {{ __('site.'.$kind) }}</p><h1 class="page-title">{{ __('site.'.$kind) }}<span class="title-dot">.</span></h1><p class="section-desc">{{ __('site.'.($kind === 'projects' ? 'projects_intro' : 'posts_intro')) }}</p></div>
     <form class="search-form" method="get" role="search">
         <div class="search-field"><label for="search-query">{{ __('site.search_label') }}</label><input id="search-query" type="search" name="q" value="{{ request('q') }}" placeholder="{{ __('site.search') }}" maxlength="150"></div>

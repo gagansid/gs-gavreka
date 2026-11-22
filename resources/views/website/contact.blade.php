@@ -1,7 +1,7 @@
 @extends('website.layout')
 @section('title', \App\Support\Seo::title(__('site.contact')))
 @section('content')
-<section class="container section contact-grid">
+<section class="site-container section contact-grid">
     <div>
         <p class="eyebrow"><span class="eyebrow-line"></span>{{ __('site.cta_label') }}</p>
         <h1 class="page-title">{{ __('site.contact_heading') }}</h1>
