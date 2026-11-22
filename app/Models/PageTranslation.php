@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Support\Locales;
 use Illuminate\Validation\ValidationException;
 
 class PageTranslation extends BusinessModel
@@ -9,7 +10,7 @@ class PageTranslation extends BusinessModel
     protected static function booted(): void
     {
         static::saving(function ($m) {
-            if (! in_array($m->locale, ['id', 'en'], true)) {
+            if (! Locales::supports($m->locale)) {
                 throw ValidationException::withMessages(['locale' => __('workflow.unsupported_locale')]);
             }
         });

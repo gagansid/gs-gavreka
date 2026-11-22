@@ -10,6 +10,7 @@ use App\Models\PublicationStatus;
 use App\Models\PublicationStatusTransition;
 use App\Models\User;
 use App\Services\SiteSettings;
+use App\Support\Locales;
 use Filament\Forms\Components\CheckboxList;
 use Filament\Forms\Components\DateTimePicker;
 use Filament\Forms\Components\FileUpload;
@@ -94,7 +95,7 @@ class ResourceFields
         $name = class_basename($class);
         $zone = app(SiteSettings::class)->get('timezone', 'Asia/Jakarta');
         $title = fn () => TextInput::make('title')->label(__('admin.fields.title'))->required()->maxLength(255);
-        $locale = fn () => Select::make('locale')->label(__('admin.language'))->options(config('gavreka.locales'))->default('id')->required()->live();
+        $locale = fn () => Select::make('locale')->label(__('admin.language'))->options(config('gavreka.locales'))->default(Locales::default())->required()->live();
         $body = fn () => MarkdownEditor::make('body')->label(__('admin.body'))->columnSpanFull()
             ->fileAttachmentsDisk('public')->fileAttachmentsDirectory('attachments')
             ->fileAttachmentsAcceptedFileTypes(['image/jpeg', 'image/png', 'image/webp'])
@@ -146,7 +147,8 @@ class ResourceFields
                     ->options(fn () => $resource::getEloquentQuery()->withoutTrashed()->with('translations')->get()->mapWithKeys(fn ($r) => [$r->id => ResourceTable::contentTitle($r)]))
                     ->required()->searchable()->disabledOn('edit')->dehydrated(fn ($operation) => $operation === 'create'),
                 $locale(), $title(),
-                self::slug(fn ($rule, Get $get) => $rule->where('locale', $get('locale'))),
+                // Trash and trashed parents release slugs (TrashedSlugs); only active translations conflict.
+                self::slug(fn ($rule, Get $get) => $rule->where('locale', $get('locale'))->where('trashed_key', '')),
                 Textarea::make('excerpt')->label(__('admin.excerpt'))->maxLength(1000)->rows(3)->columnSpanFull(),
                 $body(),
                 Select::make('publication_status_id')->label(__('admin.status'))

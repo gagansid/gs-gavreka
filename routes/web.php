@@ -3,14 +3,15 @@
 use App\Http\Controllers\Website\DiscoveryController;
 use App\Http\Controllers\Website\PreviewController;
 use App\Http\Controllers\Website\SiteController;
+use App\Support\Locales;
 use Illuminate\Support\Facades\Route;
 
-Route::get('/{locale}/preview/{kind}/{translation}', PreviewController::class)->where(['locale' => 'id|en', 'kind' => 'blog|projects'])->name('editor.preview');
+Route::get('/{locale}/preview/{kind}/{translation}', PreviewController::class)->where(['locale' => Locales::pattern(), 'kind' => 'blog|projects'])->name('editor.preview');
 
 Route::get('/robots.txt', [DiscoveryController::class, 'robots']);
 Route::get('/sitemap.xml', [DiscoveryController::class, 'sitemap']);
-Route::redirect('/', '/id');
-Route::prefix('{locale}')->where(['locale' => 'id|en'])->name('site.')->group(function () {
+Route::redirect('/', '/'.Locales::default());
+Route::prefix('{locale}')->where(['locale' => Locales::pattern()])->name('site.')->group(function () {
     Route::get('/', [SiteController::class, 'home'])->name('home');
     Route::get('/contact', [SiteController::class, 'contact'])->name('contact');
     Route::post('/contact', [SiteController::class, 'send'])->middleware('throttle:contact')->name('contact.send');

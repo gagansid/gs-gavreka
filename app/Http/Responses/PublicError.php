@@ -2,6 +2,7 @@
 
 namespace App\Http\Responses;
 
+use App\Support\Locales;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
 
@@ -13,7 +14,7 @@ class PublicError
         if ($status < 400 || $request->expectsJson() || $request->is('livewire*') || $request->hasHeader('X-Livewire')) {
             return $response;
         }
-        $locale = in_array($request->segment(1), ['id', 'en'], true) ? $request->segment(1) : 'id';
+        $locale = Locales::supports($request->segment(1)) ? $request->segment(1) : Locales::default();
         app()->setLocale($locale);
         $key = in_array($status, [401, 403, 404, 405, 410, 419, 422, 429, 500, 503], true) ? $status : ($status >= 500 ? 500 : 404);
         // No settings/database/asset manifest dependency: still renders during an outage.

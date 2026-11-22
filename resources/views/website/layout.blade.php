@@ -6,11 +6,11 @@
 <meta name="description" content="@yield('description', $site->get('seo_description_'.app()->getLocale(), __('site.tagline')))">
 <meta property="og:title" content="@yield('title', 'Gavreka')"><meta property="og:description" content="@yield('description', __('site.tagline'))"><meta property="og:type" content="website"><meta property="og:url" content="{{ url()->current() }}">
 <meta property="og:image" content="{{ $site->get('share_image')?asset('storage/'.$site->get('share_image')):asset('brand/social-card.png') }}">
-<link rel="apple-touch-icon" href="{{ asset('brand/icon-180.png') }}"><link rel="canonical" href="{{ url()->current() }}"><link rel="icon" href="{{ $site->get('favicon') ? asset('storage/'.$site->get('favicon')) : asset('brand/favicon.svg') }}" type="image/svg+xml">
-@foreach(['id','en'] as $language)
+<link rel="apple-touch-icon" href="{{ asset('brand/icon-180.png') }}"><link rel="canonical" href="{{ url()->current() }}"><link rel="icon" href="{{ \App\Support\Favicon::url() }}" type="{{ \App\Support\Favicon::type() }}">
+@foreach(\App\Support\Locales::codes() as $language)
 @if(isset($translations))
 @if(isset($translations[$language]))<link rel="alternate" hreflang="{{ $language }}" href="{{ route('site.show',[$language,$kind,$translations[$language]->slug]) }}">@endif
-@else<link rel="alternate" hreflang="{{ $language }}" href="{{ url(preg_replace('#^/(id|en)(/|$)#','/'.$language.'$2',request()->getPathInfo())) }}">@endif
+@else<link rel="alternate" hreflang="{{ $language }}" href="{{ url(\App\Support\Locales::switchPath(request()->getPathInfo(), $language)) }}">@endif
 @endforeach
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -43,11 +43,11 @@
             <div class="nav-tools">
                 <div class="locale-switch" role="group" aria-label="{{ __('site.language') }}">
 
-                    @foreach(['id', 'en'] as $language)
+                    @foreach(\App\Support\Locales::codes() as $language)
                         @if(isset($translations) && !isset($translations[$language]))
                             <span tabindex="0" aria-disabled="true" title="{{ __('site.unavailable') }}" aria-label="{{ strtoupper($language).' — '.__('site.unavailable') }}" class="locale-option muted"><x-site.flag :locale="$language" /><span>{{ strtoupper($language) }}</span></span>
                         @else
-                            <a lang="{{ $language }}" hreflang="{{ $language }}" @class(['locale-option', 'selected' => $language === app()->getLocale()]) @if($language === app()->getLocale()) aria-current="true" @endif href="{{ isset($translations) ? route('site.show', [$language, $kind, $translations[$language]->slug]) : url(preg_replace('#^/(id|en)(/|$)#', '/'.$language.'$2', request()->getPathInfo())) }}"><x-site.flag :locale="$language" /><span>{{ strtoupper($language) }}</span></a>
+                            <a lang="{{ $language }}" hreflang="{{ $language }}" @class(['locale-option', 'selected' => $language === app()->getLocale()]) @if($language === app()->getLocale()) aria-current="true" @endif href="{{ isset($translations) ? route('site.show', [$language, $kind, $translations[$language]->slug]) : url(\App\Support\Locales::switchPath(request()->getPathInfo(), $language)) }}"><x-site.flag :locale="$language" /><span>{{ strtoupper($language) }}</span></a>
                         @endif
                     @endforeach
                 </div>

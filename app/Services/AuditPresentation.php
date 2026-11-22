@@ -8,6 +8,7 @@ use App\Models\Category;
 use App\Models\ProjectStatus;
 use App\Models\PublicationStatus;
 use App\Models\User;
+use App\Support\Locales;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
@@ -137,8 +138,8 @@ class AuditPresentation
         if (array_is_list($value) && collect($value)->every(fn ($item) => is_scalar($item))) {
             return collect($value)->join("\n");
         }
-        if (array_keys($value) === ['id', 'en'] || array_keys($value) === ['en', 'id']) {
-            return 'ID: '.($value['id'] ?? '')."\nEN: ".($value['en'] ?? '');
+        if (collect(array_keys($value))->sort()->values()->all() === collect(Locales::codes())->sort()->values()->all()) {
+            return collect(Locales::codes())->map(fn ($code) => strtoupper($code).': '.($value[$code] ?? ''))->join("\n");
         }
 
         return $value;

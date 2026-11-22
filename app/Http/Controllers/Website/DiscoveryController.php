@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\PostTranslation;
 use App\Models\ProjectTranslation;
 use App\Services\SiteSettings;
+use App\Support\Locales;
 
 class DiscoveryController extends Controller
 {
@@ -17,7 +18,7 @@ class DiscoveryController extends Controller
     public function sitemap()
     {
         $urls = [];
-        foreach (['id', 'en'] as $locale) {
+        foreach (Locales::codes() as $locale) {
             $urls[] = route('site.home', $locale);
             foreach (['about', 'privacy'] as $code) {
                 $urls[] = route('site.page', [$locale, $code]);
