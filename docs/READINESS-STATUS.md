@@ -29,6 +29,14 @@ WARN MFA pada health report sesuai keputusan penundaan. WARN debug sesuai lingku
 
 Repository publik masih hanya README saat pemeriksaan terakhir; tidak menghambat penggunaan lokal. Push dan deploy belum diotorisasi. Persetujuan konten tidak mengklaim repository sudah memuat kode lokal.
 
+## Backlog admin (dicatat 22 November 2026, belum dikerjakan)
+
+Ditampung atas arahan pemilik; dikerjakan setelah ada instruksi.
+
+1. **Menu Status Pesan Kontak** — kelola label/urutan status tindak lanjut (Baru/Diproses/Selesai) seperti Status Publikasi; kode inti tetap terkunci, izin `statuses.*`, string ID/EN.
+2. **Halaman Operasional (baca saja)** — tampilkan hasil health report, backup terverifikasi terakhir, dan kandidat retensi Sampah/audit. Backup dan prune tetap dijalankan lewat perintah CLI, tanpa tombol hapus massal di UI.
+3. **Alias slug pada editor artikel/proyek** — daftar URL lama yang di-redirect dan tombol lepas alias (izin publish, audit eksplisit), agar slug lama dapat dipakai ulang tanpa mengubah database langsung.
+
 ## Mulai penggunaan lokal
 
 Gunakan server Gavreka pada http://127.0.0.1:8019/admin (selama server berjalan); port 8000 diketahui dipakai aplikasi lain pada sesi pemeriksaan. Ikuti ADMIN.md, BROWSER-MULTIROLE.md dan LOCAL-OPERATIONS.md. Tidak perlu menambahkan fitur baru hanya untuk mengubah status kesiapan lokal yang sudah terpenuhi.
