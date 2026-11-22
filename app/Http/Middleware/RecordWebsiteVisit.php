@@ -1,0 +1,33 @@
+<?php
+
+namespace App\Http\Middleware;
+
+use App\Services\Analytics\VisitRecorder;
+use Closure;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Schema;
+use Throwable;
+
+class RecordWebsiteVisit
+{
+    public function handle(Request $request, Closure $next)
+    {
+        $response = $next($request);
+        if (config('analytics.enabled') && $request->isMethod('GET') && $request->routeIs('site.*')
+            && ! $request->user() && ! $request->expectsJson() && $response->getStatusCode() === 200
+            && str_contains((string) $response->headers->get('Content-Type'), 'text/html')
+            && ! str_contains(strtolower($request->header('Purpose', '').$request->header('Sec-Purpose', '')), 'prefetch')) {
+            try {
+                if (Schema::hasTable('website_visits')) {
+                    app(VisitRecorder::class)->record($request);
+                }
+            } catch (Throwable) {
+                // Do not report SQL bindings: they can contain visitor information.
+                Log::warning('Website analytics could not record a visit.');
+            }
+        }
+
+        return $response;
+    }
+}

@@ -1,0 +1,29 @@
+<?php
+
+namespace App\Http\Responses;
+
+use Illuminate\Http\Request;
+use Symfony\Component\HttpFoundation\Response;
+
+class PublicError
+{
+    public function __invoke(Response $response, Request $request): Response
+    {
+        $status = $response->getStatusCode();
+        if ($status < 400 || $request->expectsJson() || $request->is('livewire*') || $request->hasHeader('X-Livewire')) {
+            return $response;
+        }
+        $locale = in_array($request->segment(1), ['id', 'en'], true) ? $request->segment(1) : 'id';
+        app()->setLocale($locale);
+        $key = in_array($status, [401, 403, 404, 405, 410, 419, 422, 429, 500, 503], true) ? $status : ($status >= 500 ? 500 : 404);
+        // No settings/database/asset manifest dependency: still renders during an outage.
+        $response->setContent(view('errors.public', compact('status', 'key', 'locale'))->render());
+        $response->headers->set('Content-Type', 'text/html; charset=UTF-8');
+        $response->headers->set('X-Robots-Tag', 'noindex, nofollow');
+        $response->headers->set('Cache-Control', 'no-store, private');
+        $response->headers->set('X-Content-Type-Options', 'nosniff');
+        $response->headers->remove('Content-Length');
+
+        return $response;
+    }
+}
