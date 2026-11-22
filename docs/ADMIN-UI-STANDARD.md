@@ -1,6 +1,6 @@
 # Standar UI Admin Gavreka
 
-Acuan tunggal untuk tampilan dan perilaku panel `/admin`. Modul baru yang memakai kelas bersama di bawah otomatis mengikuti standar ini; kode modul hanya menambah kolom, filter, dan field. Website publik tidak terpengaruh.
+Acuan tunggal untuk tampilan dan perilaku panel `/admin`. Modul baru yang memakai kelas bersama di bawah otomatis mengikuti standar ini; kode modul hanya menambah kolom, filter, dan field. Ukuran kontrol berbagi token dengan website publik melalui `resources/css/shared/controls.css`.
 
 ## Peta berkas
 
@@ -46,8 +46,10 @@ Aturan CSS: `components.css` adalah primitif bersama; `gavreka.css` hanya menamb
 
 ## Field, fokus, dan validasi
 
+- Kontrol satu baris dan tombol: tinggi luar 40px (44px pada layar kecil/perangkat sentuh), radius 6px. Rincian dan pengecualian: [Design tokens](standards/ui/design-tokens.md).
+
 - Wrapper field (`.fi-input-wrp`) menggambar satu border dan satu halo. Elemen di dalamnya tidak punya outline atau ring sendiri, dan ikon prefix/suffix tidak punya garis pemisah.
-- Border berupa `box-shadow`, jadi ukuran field tidak berubah saat hover/fokus/invalid/disabled.
+- Border berupa inset `box-shadow`, jadi ukuran field tidak berubah saat hover/fokus/invalid/disabled.
 - Tombol, tautan, checkbox, dan radio tetap memakai outline fokus keyboard 2px.
 - Semua form memakai `novalidate`. Pesan validasi aplikasi tampil di bawah field. Validasi server dan aturan bisnis tetap berlaku.
 
@@ -159,3 +161,10 @@ Aturan metrik (`DashboardMetrics`):
 - Tab → section berjudul dengan deskripsi singkat. Label mengikuti bahasa UI; field konten memberi tanda bahasa dalam kurung, misalnya "Tagline (Inggris)".
 - Pratinjau tema hanya ada di tab Tampilan, dekat pengaturan warna. Pratinjau membaca warna yang belum disimpan dan tidak berisi tombol operasional.
 - Satu footer Simpan. Reset tema dan email uji ada di header halaman.
+
+### Footer dan hover action tabel
+
+- Kontrol footer tabel memakai ukuran small 32px, termasuk select jumlah baris dan tombol pagination.
+- Hover/fokus action baris memakai latar warna action dengan opacity 12%: edit primary, lihat info, hapus danger, pulihkan success; menu lainnya netral. Action disabled tidak diberi sorotan.
+
+Pembaruan pagination: nomor halaman dibatasi maksimal tiga di sekitar halaman aktif, tanpa ellipsis/nomor jauh. Contoh « ‹ 3 [4] 5 › »; di awal 1 2 3, di akhir tiga nomor terakhir. Tetap gunakan action Livewire dan aria-current pada halaman aktif.

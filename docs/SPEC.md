@@ -34,10 +34,20 @@ Audit berisi pelaku (nama snapshot), waktu, modul/ID, jenis aktivitas, locale, b
 
 ## Pengaturan
 
-Identitas, tagline dan hero bilingual, kontak/sosial, logo/favicon, tema admin dan publik terpisah, preview/reset warna, zona waktu, item per halaman, ukuran media, SEO/Open Graph/indexing, mode pemeliharaan/pesan bilingual, retensi operasional, SMTP/test email, database notification, kewajiban 2FA.
+Identitas, tagline dan hero bilingual, kontak/sosial, logo/favicon, tema admin dan publik terpisah, preview/reset warna, zona waktu, item per halaman, ukuran media, SEO/Open Graph/indexing, mode pemeliharaan/pesan bilingual, retensi operasional, SMTP/test email, database notification, kewajiban 2FA, Cloudflare Turnstile untuk login/kontak dengan sakelar terpisah dan key/hostname terkelola.
 
 Pendaftaran selalu tertutup. Permission unggah menerima gambar JPEG/PNG/WebP. Tidak ada SVG unggahan dari pengguna; identitas SVG bawaan merupakan aset tepercaya dalam repository. Retensi tidak menjalankan purge otomatis. Backup memakai fasilitas hosting dan salinan terpisah; konfigurasinya menunggu akses hosting.
 
 ## Ruang lingkup rilis ini
 
 Aplikasi lokal, CRUD, tema dan logo, workflow, schedule, audit, serta test. Tidak mencakup deploy/DNS, pengajuan PT/merek/domain, API mobile, newsletter, revisi terjadwal untuk konten yang sudah terbit, atau sistem multi-tenant per organisasi.
+
+## Tambahan yang disetujui — November 2026
+
+Istilah tampilan Tulisan menjadi Artikel, tanpa mengganti URL blog/model/CMS. Histori kunjungan dan statistik artikel/proyek hanya tersedia di admin. IP terenkripsi, GeoIP lokal opsional (fallback belum tersedia), pengunjung unik berupa perkiraan IP/browser, bot ditandai dan dikecualikan dari total baca. Retensi default 90 hari diterapkan manual, total baca konten dipertahankan. Form kontak memiliki antispam berlapis; error HTML menggunakan identitas Gavreka bilingual. Definisi dan batas tercantum pada `docs/VISITOR-ANALYTICS.md`.
+
+Cloudflare Turnstile opsional: verifikasi server wajib saat aktif, key privat terenkripsi/tidak diaudit, izin settings.security.update, rate limit dan MFA tetap berlaku. Kedua sakelar bawaan mati. Konfigurasi dan batas verifikasi: `docs/TURNSTILE.md`.
+
+## Perangkat editorial (8 November 2026)
+
+Artikel/proyek menyediakan salinan teks privat terenkripsi, perlindungan konflik editor, preview tersimpan berizin, alias slug per bahasa, serta snapshot teks dan pemulihan sebagai Draft. Pesan kontak menyediakan status tindak lanjut dari master, penanggung jawab berizin, catatan internal, filter, dan notifikasi admin setelah commit. Detail cakupan, alur, dan batas di [EDITORIAL-TOOLS.md](EDITORIAL-TOOLS.md).

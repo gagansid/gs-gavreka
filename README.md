@@ -81,3 +81,7 @@ Test memakai database SQLite in-memory tersendiri; tidak menghapus database loka
 - Laravel 12 dipilih untuk kompatibilitas PHP 8.2; dukungan keamanan berakhir 24 Februari 2027. Rencanakan upgrade setelah PHP hosting dikonfirmasi (Laravel 13 membutuhkan PHP 8.3+).
 
 Lihat [arsitektur](docs/architecture/README.md), [spesifikasi](docs/SPEC.md), [panduan pengelola](docs/ADMIN.md), [deployment Rumahweb](docs/deployment/rumahweb.md), dan [brand](docs/BRAND.md).
+
+## Operasional lokal
+
+Backup dan drill pemulihan aman: `php artisan gavreka:backup`. Audit keamanan/kesehatan: `php artisan gavreka:health --strict`. Pemeriksaan kesiapan MFA: `php artisan gavreka:secure-accounts`. Backup disimpan privat dan mengandung key/config sensitif. Panduan, jadwal, prosedur pemulihan, serta batas operasional ada di [LOCAL-OPERATIONS.md](docs/LOCAL-OPERATIONS.md).

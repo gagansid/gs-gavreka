@@ -15,7 +15,7 @@ Mark berupa huruf G geometris yang membentuk jalur dari ide menuju karya. Titik 
 | Mist | `#B8C0D4` |
 | Latar | `#F5F7FB` |
 
-Font antarmuka admin: Plus Jakarta Sans melalui Filament. Wordmark SVG memakai Arial/sans-serif agar tidak bergantung pada pemuatan font eksternal. Website memakai font sistem untuk pemuatan ringan.
+Font antarmuka admin: Plus Jakarta Sans melalui Filament. Wordmark SVG memakai Arial/sans-serif agar tidak bergantung pada pemuatan font eksternal. Website publik memakai Montserrat untuk heading dan Inter untuk teks/kontrol, dengan fallback sans-serif. Skala peran dijelaskan pada `docs/standards/ui/public-design-tokens.md`.
 
 ## Aset
 

@@ -43,7 +43,7 @@ tests/Feature/               # Integrasi SQLite in-memory
 - `publication_statuses` → `publication_status_transitions` → terjemahan konten.
 - `project_statuses` menjelaskan pengerjaan proyek, bukan visibilitas publik.
 - `roles`, `permissions`, dan pivot Spatie memakai UUID yang kompatibel dengan pengguna.
-- `settings.value` terenkripsi. Rahasia SMTP tidak disimpan dalam cache pengaturan atau audit.
+- `settings.value` terenkripsi. Rahasia SMTP/Turnstile tidak disimpan dalam cache pengaturan atau audit.
 - `activity_log` bersifat append-only di aplikasi; hanya memiliki UUID dan timestamp teknis, bukan soft delete.
 
 ## Batas tanggung jawab
@@ -59,3 +59,19 @@ UUID v7 dipakai untuk mengikuti pola project referensi POS dan dukungan `HasUuid
 ## Deploy
 
 Monolit ini dapat dijalankan oleh PHP + database. Build Node dilakukan lokal/CI, bukan proses Node yang berjalan terus di hosting. Scheduler membutuhkan cron per menit; notifikasi inti ditulis langsung ke database.
+
+## Histori pengunjung (November 2026)
+
+`RecordWebsiteVisit` mencatat request publik sukses melalui `Services/Analytics`; `website_visits` adalah tabel teknis append-only dengan IP terenkripsi. Counter konten diperbarui atomik tanpa menyentuh timestamp editorial. Resource histori dibatasi `WebsiteVisitPolicy`; statistik tidak ditampilkan publik. `ContactRequest`/`ContactProtection` menangani validasi dan antispam. `PublicError` merender error HTML tanpa database. Detail definisi dan operasi: [VISITOR-ANALYTICS.md](../VISITOR-ANALYTICS.md).
+
+## Verifikasi bot opsional
+
+`Services/Turnstile` menangani Siteverify dan pengecekan hostname/action. `ContactRequest::passedValidation` serta hook kredensial login Filament memanggilnya sebelum mutasi/autentikasi. Setting terenkripsi memakai permission keamanan yang sudah ada. Komponen Blade dan modul JS bersama merender widget fleksibel, status/error dan reset Livewire; tidak ada library/daemon baru. Detail: [TURNSTILE.md](../TURNSTILE.md).
+
+## Perangkat editorial
+
+`HasWorkingCopy` mengelola salinan teks per akun/record; `EditRecord` memeriksa fingerprint sebelum penyimpanan repeater dalam transaksi. `ContentHistory` menangani validasi alias, snapshot terenkripsi, dan restore berizin melalui workflow publikasi. `PreviewController` menggunakan view publik dengan otorisasi serta header privat/noindex. Resolver detail publik mengikuti alias hanya ke terjemahan terbit. `ContactMessageObserver` membuat notifikasi database secara langsung setelah commit, tanpa daemon baru. Tabel teknis: editor_drafts, content_revisions, content_slug_aliases; master bisnis: contact_statuses. Lihat [perangkat editorial](../EDITORIAL-TOOLS.md).
+
+## Operasional lokal
+
+`LocalBackup` membuat snapshot SQLite + media + key recovery di storage/backups (0700/0600), memverifikasi hash dan restore ke :memory: termasuk dekripsi data. `OperationalHealth` menyediakan check agregat tanpa secret; `gavreka:health --store` menyimpan report privat dan log operations harian. Scheduler mempunyai heartbeat/health/backup; tidak menambah daemon wajib selain scheduler Laravel yang sudah dipakai. `gavreka:secure-accounts --enforce` mengaktifkan required MFA hanya jika semua admin aktif sudah enrolled dan Owner pemulihan ada. Lihat [LOCAL-OPERATIONS.md](../LOCAL-OPERATIONS.md).

@@ -28,3 +28,146 @@ Tema gs.POS diterapkan pada login, sidebar, header, form, tabel, modal dan foote
 ## Standarisasi UI admin — 1 November 2026
 
 Komponen bersama (card, field/fokus, tombol, select/tanggal, upload, tabel, pencarian, panel filter, pagination, modal, audit, permission) dikonsolidasikan dan diterapkan ke semua modul. Beranda dibangun ulang dengan metrik nyata dan pembanding periode. Standar: `docs/ADMIN-UI-STANDARD.md`; catatan dan matriks verifikasi: `docs/ADMIN-STANDARDIZATION.md`.
+
+## Redesign frontend — 1 November 2026
+
+Beranda bilingual, navigasi, footer, kartu, pencarian, kontak, dan gaya halaman publik diselaraskan dengan palet admin dan ikon outline tipis. Rincian serta batas verifikasi: `docs/FRONTEND-REDESIGN.md`.
+
+**Insiden belum selesai:** test awal membaca cache konfigurasi lokal dan mengosongkan database instalasi. Pengguna sudah diberi tahu; cadangan asli belum ditemukan. Pengaman test in-memory telah ditambahkan dan 53 test / 385 assertion lulus setelah isolasi diperbaiki. Data lokal belum dipulihkan.
+
+## Revisi frontend berdasarkan ulasan pemilik
+
+Header/footer, skala tipografi, ukuran kontrol, kontak, About, dan kartu proyek dirapikan; galeri detail menggunakan modal dengan navigasi keyboard dan dukungan swipe. Browser desktop/mobile dan 53 test in-memory lulus; rincian di `FRONTEND-REDESIGN.md`. Pemulihan database dari insiden sebelumnya tidak dilanjutkan sesuai arahan pemilik.
+
+### Standarisasi kontrol frontend dan admin — 1 November 2026
+
+- Token bersama `resources/css/shared/controls.css`: tinggi luar 40px, 44px pada layar <=700px/perangkat sentuh; radius 6px, ikon tombol 18px. Tombol kecil, auth, input, select native/custom, tanggal, pagination dan action mengikuti token.
+- Border wrapper Filament inset agar tidak menambah tinggi visual; textarea/editor/multiselect tetap dapat bertambah tinggi. Standar dicatat di `docs/standards/ui/design-tokens.md`.
+- Browser: toolbar proyek EN input/select/button masing-masing 40px pada desktop, sejajar pada koordinat Y yang sama; 44px pada viewport 390px, tanpa overflow horizontal. Wrapper email/password dan tombol login admin masing-masing 40px desktop dan 44px mobile, radius 6px. Halaman admin terautentikasi belum diverifikasi secara visual karena sesi login tidak tersedia.
+- Validasi: Composer strict, Pint, PHPUnit 53 test/385 assertion, test UI JavaScript, dan Vite build Node 22 lulus. Preflight memastikan testing/sqlite/:memory:/URL kosong sebelum PHPUnit. Tidak melakukan migrasi atau mutasi database lokal.
+
+### Perbaikan autofill login — 1 November 2026
+
+- Warna autofill mengikuti permukaan wrapper input saat normal/fokus pada mode terang dan gelap; teks tetap berkontras. Input diberi ruang 1px secara vertikal agar tidak menutup border wrapper, tanpa mengubah tinggi kontrol luar.
+- Browser memverifikasi field email terisi, perpindahan fokus ke password, dan tinggi luar 40px. Autofill kredensial tersimpan belum tersedia untuk pemeriksaan visual langsung.
+- Composer strict, Pint, build aset, dan PHPUnit 53 test/385 assertion lulus; preflight memastikan sqlite in-memory sebelum test.
+
+### Footer tabel small dan hover action — 1 November 2026
+
+- Footer pagination admin memberi override token lokal 32px sehingga select jumlah baris, wrapper, dan tombol pagination mengikuti ukuran small tanpa mengubah form lain.
+- Action ResourceTable memakai warna semantik: lihat info, edit primary, hapus danger, pulihkan success. Hover/fokus memberi latar warna 12%, mendukung dark mode dan mengecualikan disabled.
+- Composer strict, Pint dan build aset lulus. Pemeriksaan visual tabel terautentikasi belum tersedia karena sesi admin tidak tersedia. PHPUnit dijalankan setelah preflight sqlite in-memory.
+
+### Adaptasi BromoBali — 3 November 2026
+
+Website publik diperbarui dengan hero lebar, Montserrat/Inter, spacing dan kartu sesuai arah referensi, mempertahankan palet serta pengaturan warna Gavreka. Tema admin tidak diubah oleh revisi ini. Detail validasi dan keterbatasan visual ada di `docs/FRONTEND-REDESIGN.md`.
+
+### Verifikasi akhir adaptasi BromoBali — 3 November 2026
+
+Aset localhost diperbaiki dengan menonaktifkan penanda Vite usang. Kontras deskripsi kontak dan ukuran heading mobile diperbaiki. Browser memeriksa 72 kombinasi URL/viewport tanpa overflow; menu, galeri, dan pencarian kosong berhasil. Composer/Pint/build, 3 test JS, serta 53 test aplikasi/385 assertion lulus. Batas pemeriksaan detail artikel dan pagination dicatat pada `docs/FRONTEND-REDESIGN.md`.
+
+### Revisi logo, hero, About, footer dan detail proyek — 3 November 2026
+
+Logo diperbesar, pilihan bahasa dipadatkan, hero mengikuti tinggi layar pertama. About/footer ditata ulang. Detail proyek memakai lebar daftar dengan sidebar informasi dan proyek terbit lainnya. Pemeriksaan browser 24 kombinasi ID/EN dan empat viewport tanpa overflow; Composer/Pint/build serta 54 test/387 assertion lulus. Rincian pada `docs/FRONTEND-REDESIGN.md`.
+
+### Konsolidasi desain editorial publik — 4 November 2026
+
+Sistem ukuran publik dipisahkan dari admin: kontrol 44px, CTA hero 48px, H1 halaman 36/30px, section 28/24px, sidebar 18px, body 16px. CSS lama yang saling menimpa dikonsolidasikan. Kartu, About, sidebar, dan footer disederhanakan; tombol bahasa terbukti identik lewat computed styles. Menu mobile memakai dropdown animasi 200ms tanpa pergeseran layout, dengan inert/ARIA, Escape, fokus keyboard, serta reduced motion.
+
+Browser: 64 URL ID/EN × empat viewport = 256 pemeriksaan, ditambah 48 pemeriksaan fixture in-memory untuk artikel panjang, pagination, empty state, dan error form; semuanya tanpa overflow/teks terpotong. Screenshot desktop/mobile disimpan lokal. Composer strict, Pint, 55 test/401 assertion, 3 test JS, dan Vite build lulus setelah preflight SQLite :memory: dengan cache testing terpisah. Hash admin tetap sama. Standar dan batas verifikasi ada di `docs/standards/ui/public-design-tokens.md` dan `docs/FRONTEND-REDESIGN.md`.
+
+### Histori kunjungan dan penyempurnaan publik — 5 November 2026
+
+Histori teknis dengan IP terenkripsi dan GeoIP lokal opsional, permission analytics.view, statistik admin per artikel/proyek, filter dan retensi manual 90 hari selesai. Label Artikel, alignment ikon discovery, galeri beranimasi/thumbnail, antispam kontak dan error page bilingual diterapkan. Dua migrasi aditif sudah dijalankan lokal setelah backup; jumlah record bisnis tetap. Composer/Pint, 67 test/585 assertion in-memory, 3 test JS dan build lulus. Browser memeriksa empat lebar; sesi admin hanya tersedia sebagai fixture visual dan test Livewire. GeoIP City belum dipasang. Rincian, definisi hitungan dan batas: [VISITOR-ANALYTICS.md](VISITOR-ANALYTICS.md).
+
+### Baseline operasional lokal — 5 November 2026
+
+Sesuai pilihan pemilik, uji dibatasi lokal. Empat proses dengan SQLite in-memory menjalankan 480 request HTTP kernel, seluruhnya status 200, p95 50,38 ms; analytics mencatat 480 histori sementara. Hasil bukan kapasitas HTTP produksi dan belum mengukur kontensi database bersama. SMTP efektif masih log tanpa host/kredensial; penerima telah ditentukan, pengiriman nyata menunggu konfigurasi melalui admin. Detail: [OPERATIONAL-VERIFICATION.md](OPERATIONAL-VERIFICATION.md).
+
+### Cloudflare Turnstile login dan kontak — 5 November 2026
+
+Selesai: dua sakelar terpisah pada Pengaturan → Keamanan, Site Key/Secret Key bersama, allowed hostnames, secret terenkripsi/tidak terhidrasi/cache/audit, validasi server fail-closed, widget responsif bilingual dengan reset/error/retry, kompatibilitas throttle dan MFA. Komponen admin mengikuti standar yang ada. Default media_types di mount diperbaiki agar instalasi tanpa nilai tersimpan dapat menyimpan pengaturan. Tidak ada migrasi baru atau aktivasi key pada instalasi.
+
+Preflight SQLite :memory: dan cache testing terpisah lulus. Composer strict/Pint/build, 76 test aplikasi/698 assertion, 3 test JS lulus. Browser 24 kombinasi halaman/bahasa/viewport tanpa overflow, kontrol kontak 44px; widget dummy dan reset setelah error login terverifikasi. Key produksi belum tersedia; SMTP efektif masih log tanpa host/kredensial, belum mengirim email. Detail/screenshot/batas: [TURNSTILE.md](TURNSTILE.md).
+
+### Perlindungan editor tahap awal — 7 November 2026
+
+Permintaan poin 7–11 **belum selesai**. Tahap yang terimplementasi: peringatan perubahan belum disimpan pada halaman create/edit Filament; fingerprint terkunci pada editor artikel/proyek, pemeriksaan sebelum relationship repeater menulis, dan row lock dalam transaksi untuk menolak penyimpanan dari halaman lama. Fingerprint mencakup atribut konten, terjemahan, tag dan anggota proyek; counter kunjungan dikecualikan. Pesan konflik tersedia ID/EN.
+
+Validasi: preflight SQLite :memory: dengan config cache testing terpisah lulus; 76 test lama/698 assertion lulus dan 1 test konflik editor/4 assertion lulus; composer strict, Pint, build lulus. Pemeriksaan browser untuk perubahan ini belum dilakukan. Belum terimplementasi: pemulihan draft, preview draft berizin, histori/pengalihan slug, tindak lanjut kontak, serta riwayat/pemulihan versi konten. Tidak ada migrasi atau mutasi database instalasi pada tahap ini.
+
+### Poin 7–11 selesai lokal — 8 November 2026
+
+Melanjutkan tahap awal: salinan teks privat terenkripsi dengan autosave/pemulihan dan konflik editor; preview tersimpan berizin dengan desain publik; alias slug per bahasa ke konten terbit; tindak lanjut kontak (status, penanggung jawab, catatan internal, filter, notifikasi database setelah commit tanpa worker tambahan); riwayat snapshot teks dan restore sebagai Draft dengan audit. Komponen admin memakai Filament yang sudah ada. Dropdown versi diperbaiki setelah pengujian browser menemukan pilihan tidak bertahan.
+
+Migrasi aditif telah diterapkan lokal setelah backup SQLite privat; jumlah seluruh record bisnis diperiksa terhadap backup dan tetap. Browser memverifikasi alur salinan/pemulihan versi, penyimpanan serta filter kontak, ID/EN, preview artikel/proyek dalam 16 kombinasi empat viewport (390/768/1280/1440), form kontak dan modal versi empat viewport tanpa overflow horizontal. Bukti screenshot desktop/mobile tersimpan privat.
+
+Hasil akhir: Composer strict, Pint, git diff --check, 90 test aplikasi/808 assertion (SQLite :memory: dengan preflight dan cache testing terpisah), 3 test JavaScript, serta build Vite lulus. Tidak ada push/deploy atau perubahan APP_KEY. Rincian penggunaan, screenshot dan batas (snapshot hanya teks, histori mulai aktivasi, belum uji kontensi database produksi) ada di [EDITORIAL-TOOLS.md](EDITORIAL-TOOLS.md).
+
+### Backup, audit akun, monitoring lokal — 8 November 2026
+
+Selesai: perintah backup SQLite/media/config/key privat, manifest checksum, restore drill SQLite :memory: dengan integrity/foreign-key check dan dekripsi data; audit akun dan guard enforcement MFA; health check JSON/strict/report privat, log operations berotasi, heartbeat serta jadwal Laravel backup/health. Backup instalasi nyata terverifikasi: 29 file dan 155 nilai terenkripsi; data aktif tidak ditimpa. Verifikasi gagal membatalkan penanda backup sehat.
+
+Composer strict/Pint/build, 94 test aplikasi/831 assertion dan 3 test JS lulus; setelah penambahan pembatalan penanda verifikasi, 4 test operasional diuji ulang. Semua test database memakai :memory: setelah preflight aman. Tidak ada perubahan UI sehingga tidak ada pemeriksaan browser baru pada tahap CLI ini. Panduan penggunaan/insiden: LOCAL-OPERATIONS.md.
+
+Pemilik secara eksplisit menunda aktivasi MFA; akun dan kebijakan tidak diubah. Jadwal terdaftar tetapi tidak memasang proses scheduler persisten/cron OS. Monitoring otomatis dan backup harian hanya berjalan saat scheduler Laravel aktif. Salinan luar perangkat, alert eksternal, SMTP dan hosting tetap pekerjaan operasional berikutnya, bukan diklaim sudah aktif.
+
+### Otomatisasi lokal macOS — 8 November 2026
+
+LaunchAgent per pengguna id.gavreka.local-operations dipasang, RunAtLoad dan interval 60 detik. Dua eksekusi launchd diamati, exit 0; putaran otomatis membuat backup baru 20261108-061420-6bqskzz9 beserta verification.json, health report dan heartbeat. Tidak menjalankan publish-scheduled. Backup pertama lalu setiap umur 24 jam, retry kegagalan paling cepat satu jam, file lock mencegah overlap. Tidak mengubah sakelar MFA (aktivasi ditunda), hosting atau DNS.
+
+Composer strict/Pint/build/diff-check lulus; 95 test aplikasi/836 assertion serta 3 test JS lulus. Test memastikan tick membuat backup terverifikasi dan tidak membuat ulang pada putaran langsung berikutnya. Batas: agent aktif selama pengguna login/mesin terjaga, bukan monitoring eksternal 24/7. Installer dan cara berhenti tersedia di LOCAL-OPERATIONS.md.
+
+### Pemeriksaan kesiapan lanjutan — 8 November 2026
+
+Aplikasi backup berhasil dibuka pada salinan lokal terisolasi dengan media/key backup dan DB :memory:. Audit dependensi menemukan lima paket Symfony terdampak; diperbarui ke 7.4.23, audit Composer/npm ulang bersih. Simulasi operasi menemukan status gagal backup hilang selama backoff; diperbaiki dan diberi test retry/overlap. Crawler salinan: 64 URL 200 dengan description, 27 gambar tanpa broken image. Workflow lengkap Creator/Editor artikel/proyek diuji integration; browser membuktikan review/jadwal/validasi/publisher fixture. Batas browser E2E dan persetujuan konten dijelaskan jujur di LOCAL-READINESS.md. MFA/hosting/data asli tidak diubah oleh skenario QA.
+
+### Browser multi-peran tuntas — 8 November 2026
+
+Fixture 8018 dengan Creator, Creator kedua, Editor, Admin dan Guest menyelesaikan browser UI create artikel/proyek → review/revisi → jadwal → publikasi publisher fixture → slug/redirect → restore Draft. Guest memastikan konten tersembunyi sebelum terbit dan sesudah restore. Creator kedua tidak dapat membuka edit milik akun lain; upaya publikasi Creator tidak tersimpan. Kontak publik terkirim, lalu ditugaskan/diproses/diselesaikan Admin. Rincian batas harness (identitas fixture dan waktu) serta bukti ada di BROWSER-MULTIROLE.md. Server QA dihentikan setelah pemeriksaan.
+
+Perbandingan seluruh isi tabel users, posts, post_translations, projects, project_translations, contact_messages dan settings terhadap backup lokal: identik. MFA/hosting tidak diubah.
+
+Verifikasi akhir tahap browser: Composer strict/Pint/build/diff-check lulus, 99 test aplikasi/866 assertion dan 3 test JS lulus setelah preflight database in-memory.
+
+### Paket persetujuan konten dan tautan eksternal — 8 November 2026
+
+Inventaris read-only dari backup: 6 proyek ID/EN, 4 versi halaman, setting publik dan tautan profil. Paket isi dan keputusan pemilik ada di CONTENT-APPROVAL.md; persetujuan belum diberikan. Dua URL repository unik dapat dibuka publik tetapi hanya berisi README saat diperiksa; hasil di EXTERNAL-LINKS.md. Email kontak belum diverifikasi. Tidak mengubah CMS/data asli.
+
+Pemilik memilih disk D untuk backup terpisah. Pemeriksaan /Volumes dan diskutil tidak menemukan disk eksternal (hanya Macintosh HD). Path/perangkat tujuan masih diminta; belum menyalin backup dan tidak mengklaim backup luar perangkat selesai. MFA dan hosting tetap ditunda. Perubahan tahap ini hanya dokumentasi/inventaris privat; git diff --check lulus, tidak ada perubahan kode aplikasi yang memerlukan test ulang.
+
+### Persetujuan pemilik dan salinan dev — 8 November 2026
+
+Pemilik menyetujui paket konten dengan catatan email/repository yang sudah dijelaskan; status CONTENT-APPROVAL.md diperbarui tanpa mengubah CMS. Arahan “disk aja dev” ditafsirkan sebagai /Users/gagans/dev: backup disalin ke gavreka-backups dengan izin privat, 29 checksum cocok, pemulihan database salinan ke :memory: serta integrity/foreign-key check lulus. Pemeriksaan device ID membuktikan lokasi sama perangkat; tidak diklaim sebagai off-device. MFA/hosting/data asli tidak diubah. Tahap ini hanya dokumentasi dan copy/verify; git diff --check lulus.
+
+### Salinan dev otomatis terverifikasi — 8 November 2026
+
+BackupReplica terhubung ke tick LaunchAgent yang sudah aktif. Tujuan privat /Users/gagans/dev/gavreka-backups; staging, checksum, dekripsi dan restore :memory: sebelum finalisasi; kegagalan dicatat replica_exit/log, tidak menghapus salinan lama. Agent diamati otomatis menyalin backup baru 20261108-135320-2rihvewd: 29 file terverifikasi, seluruh exit 0. Putaran berikutnya berhasil dan report/salinan tetap satu (tidak diduplikasi). Salinan sama diperiksa ulang per jam. Config privat lokal di replica-destination.json.
+
+Composer strict/Pint/diff-check/build lulus; 100 test aplikasi/871 assertion dan 3 test JS lulus, termasuk salinan otomatis, idempotensi dan pelaporan tujuan tidak tersedia. Tujuan masih satu perangkat. MFA dan hosting tidak diubah.
+
+### Alignment tautan reset dan pemeriksaan akun operasional — 8 November 2026
+
+Tautan Lupa kata sandi dirapikan melalui CSS auth terlokalisasi: login-options align center, password-help flex-end. Browser 390/768/1280/1440 membuktikan right tautan=right container, tanpa overflow. Screenshot privat login-qa/password-help-desktop.png dan password-help-mobile.png. Composer/Pint/build/diff-check dan 100 test/871 assertion lulus.
+
+Login asli belum dapat ditandai terverifikasi: pemilik melaporkan sudah masuk, tetapi satu-satunya tab IAB port 8019 yang teramati tetap /admin/login, dan akses /admin kembali ke login. Tidak membaca/mengganti password, membuat bypass atau mengubah MFA. Instalasi check lulus; konfigurasi SMTP host/username/password/sender belum diisi, transport log, sehingga email/reset inbox nyata belum dapat diuji. Port 8000 milik aplikasi lain; server Gavreka tersedia di 8019.
+
+### Login akun operasional terverifikasi — 8 November 2026
+
+Pemeriksaan awal: sesi cookie/database stabil, token CSRF sama antar-request, endpoint Livewire/login same-origin port 8019. Tidak ditemukan kerusakan sesi/redirect. Setelah pemilik memasukkan kredensial sendiri dan mengklik Masuk, browser memperlihatkan dashboard akun operasional di /admin. Reload tetap /admin; mengunjungi /admin/login saat authenticated otomatis kembali /admin. Screenshot privat login-qa/operational-login-verified.png. Tidak membaca/mengganti password, tidak mengubah data bisnis atau kebijakan MFA/hosting; login hanya menghasilkan state sesi autentikasi normal. Tidak ada perubahan kode sehingga tidak diperlukan pengulangan suite untuk pemeriksaan read-only ini.
+
+### Penutupan kesiapan lokal — 8 November 2026
+
+Check instalasi lulus seluruhnya; health menunjukkan database/migrasi/Owner/storage/disk/aset/link/key/heartbeat/backup OK. LaunchAgent 404 putaran, last exit 0; backup/health/replica exit 0. Audit Composer/npm penutup bersih. Pekerjaan terbuka dikonsolidasikan di READINESS-STATUS.md: SMTP/inbox serta kepemilikan email memerlukan layanan email, backup luar perangkat memerlukan tujuan beda perangkat; MFA/hosting ditunda. Tidak mengubah kode, password, pengaturan atau data bisnis pada tahap ini. git diff --check lulus.
+
+### Reset password lokal terisolasi — 8 November 2026
+
+Sambil menunggu konfigurasi SMTP, alur reset Filament diuji integration dengan Notification fake dan SQLite :memory:. Request menghasilkan notifikasi dan URL reset, halaman terbuka, form mengganti password akun fixture, login dengan password baru berhasil, token bekas/expired/salah tidak dapat mengganti password. Hash akun fixture lain tetap. Tidak mengirim email atau menyentuh password akun instalasi. SMTP sampai inbox tetap belum terverifikasi.
+
+Composer strict/Pint/build/diff-check, 102 test aplikasi/895 assertion dan 3 test JS lulus. Tidak ada perubahan MFA/hosting. Penerima email nyata yang disetujui tetap gaganbaonkk@gmail.com; host/port/skema/username/pengirim dan secret SMTP belum tersedia.
+
+### Pagination admin tiga nomor — 8 November 2026
+
+Pagination tabel admin kini memakai jendela maksimal tiga nomor, tanpa nomor jauh/ellipsis. Halaman 4 menampilkan 3 [4] 5; batas awal 1 2 3, batas akhir n-2 n-1 n. Tombol awal/sebelumnya/berikutnya/akhir tetap sesuai perilaku existing dan state tetap Livewire. Berlaku pada Histori Kunjungan serta seluruh tabel admin yang memakai komponen bersama; pagination website publik tidak diubah.
+
+Browser fixture in-memory 100 record membuktikan navigasi 1→3→4, nomor 3/4/5 dan aria-current page pada 4. Test awal/tengah/akhir lulus; keseluruhan 103 test/898 assertion, Composer strict/Pint/build/diff-check lulus. Bukti pagination-qa/page-four.png. Tidak menambah record ke instalasi asli.
