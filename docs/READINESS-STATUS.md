@@ -36,6 +36,10 @@ Ditampung atas arahan pemilik; dikerjakan setelah ada instruksi.
 1. **Menu Status Pesan Kontak** — kelola label/urutan status tindak lanjut (Baru/Diproses/Selesai) seperti Status Publikasi; kode inti tetap terkunci, izin `statuses.*`, string ID/EN.
 2. **Halaman Operasional (baca saja)** — tampilkan hasil health report, backup terverifikasi terakhir, dan kandidat retensi Sampah/audit. Backup dan prune tetap dijalankan lewat perintah CLI, tanpa tombol hapus massal di UI.
 3. **Alias slug pada editor artikel/proyek** — daftar URL lama yang di-redirect dan tombol lepas alias (izin publish, audit eksplisit), agar slug lama dapat dipakai ulang tanpa mengubah database langsung.
+4. **Halaman kustom (celah nyata)** — menu Halaman menerima kode apa pun, tetapi route publik hanya `about` dan `privacy`, sehingga halaman baru tidak tampil. Pilih: halaman dapat diakses lewat slug per bahasa, atau pembuatan kode dibatasi ke kode yang punya route.
+5. **Menu navigasi dan footer** — urutan tautan header/footer dikelola dari admin per bahasa, termasuk tautan ke halaman kustom dan tautan eksternal (saat ini ditulis di template).
+6. **Konten unggulan** — penanda unggulan/pin untuk memilih proyek atau artikel yang tampil di beranda (saat ini otomatis yang terbaru).
+7. **SEO per halaman statis** — judul/deskripsi SEO dan gambar share untuk halaman Tentang/Privasi/kustom (saat ini memakai deskripsi bawaan situs).
 
 ## Mulai penggunaan lokal
 
