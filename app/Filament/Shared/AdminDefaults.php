@@ -47,6 +47,8 @@ final class AdminDefaults
         'saveWorkingCopy' => Heroicon::OutlinedDocumentDuplicate, 'recoverWorkingCopy' => Heroicon::OutlinedArrowUturnLeft, 'discardWorkingCopy' => Heroicon::OutlinedTrash,
         'viewWorkingCopy' => Heroicon::OutlinedEye, 'enable' => Heroicon::OutlinedShieldCheck, 'disable' => Heroicon::OutlinedShieldExclamation,
         'regenerateRecoveryCodes' => Heroicon::OutlinedArrowPath, 'confirm' => Heroicon::OutlinedCheck, 'back' => Heroicon::OutlinedArrowLeft,
+        // Repeater/builder "add item" buttons.
+        'add' => Heroicon::OutlinedPlus, 'addBetween' => Heroicon::OutlinedPlus,
     ];
 
     public static function apply(): void

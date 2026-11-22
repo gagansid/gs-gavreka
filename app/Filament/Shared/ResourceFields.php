@@ -73,7 +73,7 @@ class ResourceFields
 
         // Gallery: uniform 4:3 tiles and a live "n / max" counter next to the label.
         return $variant === 'gallery'
-            ? $upload->itemPanelAspectRatio(0.75)->hintIcon(Heroicon::OutlinedPhoto)
+            ? $upload->itemPanelAspectRatio(0.625)->hintIcon(Heroicon::OutlinedPhoto)
                 ->hint(fn (FileUpload $component) => __('fields.gallery_count', ['count' => count(array_filter((array) $component->getState())), 'max' => $component->getMaxFiles() ?? MediaLibrary::GALLERY_MAX]))
             : $upload;
     }

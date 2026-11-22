@@ -158,7 +158,7 @@
 .gv-upload-avatar .filepond--root{max-width:160px}
 .gv-upload-favicon .filepond--root{max-width:160px}
 .gv-upload-logo .filepond--root{max-width:360px}
-/* Gallery (multiple): compact drop bar on top, uniform 4:3 tiles, readable per-file errors, grab to reorder. */
+/* Gallery (multiple): compact drop bar on top, uniform 16:10 tiles (common screenshot ratio), readable per-file errors, grab to reorder. */
 .gv-upload-gallery{container-type:inline-size}
 .gv-upload-gallery .filepond--root{padding:8px}
 .gv-upload-gallery .filepond--drop-label{min-height:84px}

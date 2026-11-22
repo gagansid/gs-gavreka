@@ -614,7 +614,8 @@
     padding: 0;
     background-color: rgb(255 255 255 / 0.94);
     box-shadow: 0 1px 3px rgb(15 23 42 / 0.2);
-    color: var(--text);
+    /* The circle stays white in dark mode too, so the icon keeps a fixed dark colour instead of var(--text). */
+    color: #1e2633;
     cursor: pointer;
     transition: background-color 120ms, color 120ms, transform 120ms;
 }
@@ -622,7 +623,7 @@
 .fi-fo-file-upload .filepond--file-action-button:hover,
 .fi-fo-file-upload .filepond--file-action-button:focus-visible {
     background-color: #ffffff;
-    color: var(--primary);
+    color: #2d4282;
     transform: scale(1.06);
 }
 
@@ -831,6 +832,11 @@
         flex: 1 1 calc(100% - var(--control-h) - 24px);
         width: auto;
         min-width: 0;
+    }
+
+    /* With the column manager there are two icon buttons beside the search on that row. */
+    .fi-ta-ctn .fi-ta-header-ctn:has(.fi-ta-col-manager-dropdown) .fi-ta-search-field {
+        flex-basis: calc(100% - 2 * var(--control-h) - 36px);
     }
 
     .fi-ta-ctn .fi-ta-header > div:first-child {
@@ -1514,7 +1520,7 @@
     gap: 6px;
     padding: 0 14px;
     border-radius: var(--control-radius);
-    font-size: var(--control-font);
+    font-size: var(--button-font, var(--control-font));
     font-weight: 500;
     line-height: 20px;
 }
@@ -1529,7 +1535,7 @@
     height: var(--control-h);
     min-height: var(--control-h);
     padding: 0 14px;
-    font-size: var(--control-font);
+    font-size: var(--button-font, var(--control-font));
 }
 
 /*
