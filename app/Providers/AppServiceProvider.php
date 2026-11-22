@@ -13,6 +13,7 @@ use App\Observers\PublishingObserver;
 use App\Policies\RecordPolicy;
 use App\Policies\WebsiteVisitPolicy;
 use App\Services\Analytics\VisitRecorder;
+use App\Services\SiteSettings;
 use Filament\Support\Facades\FilamentIcon;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
@@ -22,7 +23,11 @@ use Illuminate\Support\ServiceProvider;
 
 class AppServiceProvider extends ServiceProvider
 {
-    public function register(): void {}
+    public function register(): void
+    {
+        // One settings service per application/request so table and value lookups are memoized.
+        $this->app->scoped(SiteSettings::class);
+    }
 
     public function boot(): void
     {
