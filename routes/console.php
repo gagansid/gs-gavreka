@@ -2,9 +2,10 @@
 
 use Illuminate\Support\Facades\Schedule;
 
-Schedule::command('gavreka:publish-scheduled')->everyMinute()->withoutOverlapping();
+// Lock expiry (minutes) bounds how long a crashed run can block the next one; the default is 24 hours.
+Schedule::command('gavreka:publish-scheduled')->everyMinute()->withoutOverlapping(5);
 
-Schedule::command('gavreka:heartbeat')->everyMinute()->withoutOverlapping();
+Schedule::command('gavreka:heartbeat')->everyMinute()->withoutOverlapping(5);
 
-Schedule::command('gavreka:health --store')->everyFiveMinutes()->withoutOverlapping();
-Schedule::command('gavreka:backup')->dailyAt('02:00')->withoutOverlapping();
+Schedule::command('gavreka:health --store')->everyFiveMinutes()->withoutOverlapping(10);
+Schedule::command('gavreka:backup')->dailyAt('02:00')->withoutOverlapping(120);

@@ -18,6 +18,7 @@ return [
     'app_key' => 'Kunci enkripsi aplikasi',
     'debug' => 'Debug dinonaktifkan',
     'scheduler' => 'Heartbeat scheduler',
+    'scheduled_publishing' => 'Antrean terbit terjadwal tidak tertunda',
     'backup' => 'Backup terverifikasi dalam 24 jam',
     'backup_ok' => 'Backup dan pemulihan in-memory terverifikasi: ',
     'backup_failed' => 'Backup/pemulihan gagal diverifikasi. Data instalasi tidak diganti. Periksa kapasitas disk, izin, dukungan SQLite, dan integritas backup.',

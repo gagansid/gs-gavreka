@@ -2,11 +2,34 @@
 
 namespace App\Services;
 
+use App\Models\PostTranslation;
+use App\Models\ProjectTranslation;
+use App\Models\PublicationStatus;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
 
 class OperationalHealth
 {
+    /** Scheduled translations overdue longer than this suggest the publish scheduler is stuck. */
+    public const SCHEDULE_OVERDUE_MINUTES = 10;
+
+    /** @return array{0: string, 1: string, 2: array<string, int|null>} */
+    private function scheduledPublishing(): array
+    {
+        $scheduled = PublicationStatus::where('code', 'scheduled')->value('id');
+        $cutoff = now()->subMinutes(self::SCHEDULE_OVERDUE_MINUTES);
+        $overdue = 0;
+        $oldest = null;
+        foreach ([PostTranslation::class, ProjectTranslation::class] as $class) {
+            $query = $class::where('publication_status_id', $scheduled)->where('scheduled_at', '<', $cutoff)->whereHas('content');
+            $overdue += (clone $query)->count();
+            $first = $query->min('scheduled_at');
+            $oldest = $first && (! $oldest || $first < $oldest) ? $first : $oldest;
+        }
+
+        return ['scheduled_publishing', $overdue ? 'warn' : 'ok', ['overdue' => $overdue, 'oldest_overdue_minutes' => $oldest ? (int) now()->diffInMinutes($oldest, true) : null]];
+    }
+
     public function report(): array
     {
         $checks = [];
@@ -26,6 +49,7 @@ class OperationalHealth
             $check('account_mfa', $missingMfa || $missingRecovery ? 'warn' : 'ok', ['active_admins' => $admins->count(), 'without_mfa' => $missingMfa, 'without_recovery_codes' => $missingRecovery]);
             $required = (bool) app(SiteSettings::class)->get('require_2fa', false);
             $check('mfa_policy', $required ? 'ok' : 'warn');
+            $check(...$this->scheduledPublishing());
         } catch (\Throwable) {
             $check('database_or_account_audit', 'fail');
         }

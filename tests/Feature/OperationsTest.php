@@ -2,12 +2,17 @@
 
 namespace Tests\Feature;
 
+use App\Models\Post;
+use App\Models\PublicationStatus;
 use App\Models\Setting;
 use App\Models\User;
 use App\Services\LocalBackup;
 use App\Services\OperationalHealth;
 use App\Services\SiteSettings;
+use Illuminate\Console\Scheduling\Schedule;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
+use Illuminate\Support\Str;
 use Tests\TestCase;
 
 class OperationsTest extends TestCase
@@ -153,5 +158,27 @@ class OperationsTest extends TestCase
         $this->artisan('gavreka:local-operations')->assertFailed();
         $run = json_decode(file_get_contents(storage_path('app/operations/local-run.json')), true);
         $this->assertSame(1, $run['replica_exit']);
+    }
+
+    public function test_scheduler_locks_expire_quickly_and_overdue_schedule_is_reported(): void
+    {
+        $expiry = collect(app(Schedule::class)->events())
+            ->mapWithKeys(fn ($event) => [trim(Str::after($event->command, 'artisan'), " '\"") => $event->expiresAt]);
+        $this->assertSame(5, $expiry->first(fn ($v, $k) => str_contains($k, 'publish-scheduled')));
+        $this->assertSame(5, $expiry->first(fn ($v, $k) => str_contains($k, 'heartbeat')));
+        $this->assertSame(10, $expiry->first(fn ($v, $k) => str_contains($k, 'health')));
+        $this->assertSame(120, $expiry->first(fn ($v, $k) => str_contains($k, 'backup')));
+
+        $this->assertSame('ok', app(OperationalHealth::class)->report()['checks']['scheduled_publishing']['status']);
+        $owner = User::factory()->create();
+        $owner->assignRole('Owner');
+        $post = Post::create(['author_id' => $owner->id]);
+        $translation = $post->translations()->create(['locale' => 'id', 'title' => 'Terjadwal', 'slug' => 'terjadwal', 'body' => 'Isi', 'publication_status_id' => PublicationStatus::where('code', 'scheduled')->value('id'), 'scheduled_at' => now()->addMinute()]);
+        DB::table('post_translations')->where('id', $translation->id)->update(['scheduled_at' => now()->subMinutes(30)]);
+        $check = app(OperationalHealth::class)->report()['checks']['scheduled_publishing'];
+        $this->assertSame('warn', $check['status']);
+        $this->assertSame(1, $check['details']['overdue']);
+        $this->assertGreaterThanOrEqual(29, $check['details']['oldest_overdue_minutes']);
+        $this->assertStringNotContainsString('Terjadwal', json_encode($check));
     }
 }

@@ -18,6 +18,7 @@ return [
     'app_key' => 'Application encryption key',
     'debug' => 'Debug disabled',
     'scheduler' => 'Scheduler heartbeat',
+    'scheduled_publishing' => 'Scheduled publishing queue is not overdue',
     'backup' => 'Backup verified within 24 hours',
     'backup_ok' => 'Backup and in-memory restore verified: ',
     'backup_failed' => 'Backup/restore verification failed. Installation data was not replaced. Check disk capacity, permissions, SQLite support and backup integrity.',
