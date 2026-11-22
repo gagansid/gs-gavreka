@@ -36,7 +36,7 @@ class ContentHistory
 
     public static function changed(Model $m): void
     {
-        if ($m->wasChanged(['slug', 'locale'])) {
+        if ($m->wasChanged(['slug', 'locale']) && ! ($m->skipSlugAlias ?? false)) {
             DB::table('content_slug_aliases')->insertOrIgnore(['id' => (string) Str::uuid7(), 'content_type' => self::type($m), 'translation_id' => $m->id,
                 'locale' => $m->getRawOriginal('locale'), 'slug' => $m->getRawOriginal('slug'), 'created_at' => now()]);
         }
@@ -46,6 +46,7 @@ class ContentHistory
             }
             self::record($m);
         }
+        $m->skipSlugAlias = false;
     }
 
     public static function restore(Model $parent, string $revisionId): void

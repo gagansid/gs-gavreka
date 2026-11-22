@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Services\TrashedSlugs;
 use Illuminate\Validation\ValidationException;
 
 class Post extends BusinessModel
@@ -11,8 +12,16 @@ class Post extends BusinessModel
         static::restoring(function ($content) {
             foreach ($content->translations as $translation) {
                 $translation->resettingForRestore = true;
-                $translation->update(['publication_status_id' => PublicationStatus::where('code', 'draft')->value('id'), 'scheduled_at' => null, 'published_at' => null]);
+                $translation->fill(['publication_status_id' => PublicationStatus::where('code', 'draft')->value('id'), 'scheduled_at' => null, 'published_at' => null]);
+                TrashedSlugs::reclaimForParentRestore($translation);
+                $translation->save();
+                TrashedSlugs::audit($translation);
                 $translation->resettingForRestore = false;
+            }
+        });
+        static::deleted(function ($content) {
+            if (! $content->isForceDeleting()) {
+                TrashedSlugs::releaseFor($content);
             }
         });
         static::deleting(function ($content) {

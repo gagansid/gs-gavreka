@@ -4,11 +4,17 @@ namespace App\Models;
 
 use App\Services\ContentHistory;
 use App\Services\Publishing;
+use App\Services\TrashedSlugs;
+use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 
 class PostTranslation extends BusinessModel
 {
     public bool $resettingForRestore = false;
+
+    public bool $skipSlugAlias = false;
+
+    public ?string $slugRenamedOnRestore = null;
 
     public function content()
     {
@@ -22,7 +28,13 @@ class PostTranslation extends BusinessModel
 
     protected function casts(): array
     {
-        return ['scheduled_at' => 'immutable_datetime', 'published_at' => 'immutable_datetime'];
+        return ['scheduled_at' => 'immutable_datetime', 'published_at' => 'immutable_datetime', 'first_published_at' => 'immutable_datetime'];
+    }
+
+    /** Public date shown to visitors and used for ordering: the first publication, kept across republishing. */
+    public function publicDate(): ?CarbonImmutable
+    {
+        return $this->first_published_at ?? $this->published_at;
     }
 
     public function scopePublished(Builder $q): void
@@ -40,6 +52,13 @@ class PostTranslation extends BusinessModel
             $m->publication_status_id = PublicationStatus::where('code', 'draft')->value('id');
             $m->scheduled_at = null;
             $m->published_at = null;
+            TrashedSlugs::reclaim($m);
+        });
+        static::restored(fn ($m) => TrashedSlugs::audit($m));
+        static::deleted(function ($m) {
+            if (! $m->isForceDeleting()) {
+                TrashedSlugs::release($m);
+            }
         });
     }
 }

@@ -4,12 +4,28 @@ namespace App\Services;
 
 use App\Models\PublicationStatus;
 use App\Models\PublicationStatusTransition;
+use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Validation\ValidationException;
 
 class Publishing
 {
+    /** A due schedule processed within this window keeps its planned time as the publication time. */
+    public const SCHEDULE_TOLERANCE_MINUTES = 60;
+
+    /** System runs (scheduler, no user) publishing a due schedule use the scheduled time, not the run time. */
+    private static function publicationTime(Model $m, ?string $from): CarbonInterface
+    {
+        $scheduledAt = $m->getOriginal('scheduled_at');
+        if (! Auth::user() && $scheduledAt && PublicationStatus::whereKey($from)->value('code') === 'scheduled'
+            && $scheduledAt->lte(now()) && $scheduledAt->gte(now()->subMinutes(self::SCHEDULE_TOLERANCE_MINUTES))) {
+            return $scheduledAt;
+        }
+
+        return now()->toImmutable();
+    }
+
     public static function validate(Model $m): void
     {
         $fail = fn ($key, $message) => throw ValidationException::withMessages([$key => $message]);
@@ -53,8 +69,10 @@ class Publishing
             $m->published_at = null;
         } elseif ($target->code === 'published') {
             if ($changed) {
-                $m->published_at = now();
+                $m->published_at = self::publicationTime($m, $from);
             }
+            // The original public date survives archive/republish and restore cycles.
+            $m->first_published_at ??= $m->published_at;
             $m->scheduled_at = null;
         } else {
             $m->published_at = null;
