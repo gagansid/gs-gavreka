@@ -1,0 +1,111 @@
+<?php
+
+namespace App\Services;
+
+use App\Models\Activity;
+use App\Models\Category;
+use App\Models\ContactMessage;
+use App\Models\ContactStatus;
+use App\Models\Media;
+use App\Models\Page;
+use App\Models\PageTranslation;
+use App\Models\Post;
+use App\Models\PostTranslation;
+use App\Models\Project;
+use App\Models\ProjectStatus;
+use App\Models\ProjectTranslation;
+use App\Models\PublicationStatus;
+use App\Models\PublicationStatusTransition;
+use App\Models\Role;
+use App\Models\Tag;
+use App\Models\User;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
+
+/**
+ * Manual retention for Trash and audit logs. Nothing here is scheduled: SPEC forbids automatic purge.
+ * Trash pruning goes through each model's forceDelete() so the same guards as the dashboard apply
+ * (masters in use, system statuses, referenced users, the Owner role); protected records are skipped.
+ */
+class Retention
+{
+    /** Children before parents and content before masters, so freed masters can be pruned in the same run. */
+    public const TRASH_MODELS = [
+        PostTranslation::class, ProjectTranslation::class, PageTranslation::class, PublicationStatusTransition::class,
+        Post::class, Project::class, Page::class, ContactMessage::class, Media::class,
+        Tag::class, Category::class, PublicationStatus::class, ProjectStatus::class, ContactStatus::class,
+        User::class, Role::class,
+    ];
+
+    public static function days(string $key): int
+    {
+        return max(0, min(3650, (int) app(SiteSettings::class)->get($key, 0)));
+    }
+
+    /** @return array{days: int, candidates: int, deleted: int, protected: int, models: array<string, int>} */
+    public function pruneTrash(bool $execute): array
+    {
+        $days = self::days('trash_retention_days');
+        $result = ['days' => $days, 'candidates' => 0, 'deleted' => 0, 'protected' => 0, 'models' => []];
+        if ($days === 0) {
+            return $result;
+        }
+        $cutoff = now('UTC')->subDays($days);
+        // A dry run performs the same deletions inside a transaction that is always rolled back.
+        DB::beginTransaction();
+        try {
+            foreach (self::TRASH_MODELS as $class) {
+                $class::onlyTrashed()->where('deleted_at', '<', $cutoff)->orderBy('deleted_at')->each(function (Model $record) use (&$result, $class) {
+                    $result['candidates']++;
+                    if ($this->protectedRecord($record)) {
+                        $result['protected']++;
+
+                        return;
+                    }
+                    try {
+                        DB::transaction(fn () => $record->forceDelete());
+                        $result['deleted']++;
+                        $result['models'][class_basename($class)] = ($result['models'][class_basename($class)] ?? 0) + 1;
+                    } catch (ValidationException) {
+                        $result['protected']++;
+                    }
+                });
+            }
+            $execute ? DB::commit() : DB::rollBack();
+        } catch (\Throwable $e) {
+            DB::rollBack();
+            throw $e;
+        }
+
+        return $result;
+    }
+
+    private function protectedRecord(Model $record): bool
+    {
+        return ($record->is_system ?? false) || ($record instanceof Role && $record->name === 'Owner');
+    }
+
+    public function trashCandidates(): int
+    {
+        $days = self::days('trash_retention_days');
+
+        return $days === 0 ? 0 : collect(self::TRASH_MODELS)->sum(fn ($class) => $class::onlyTrashed()->where('deleted_at', '<', now('UTC')->subDays($days))->count());
+    }
+
+    /** @return array{days: int, candidates: int, deleted: int} */
+    public function pruneAudit(bool $execute): array
+    {
+        $days = self::days('audit_retention_days');
+        $query = Activity::where('created_at', '<', now('UTC')->subDays(max(1, $days)));
+        $candidates = $days === 0 ? 0 : (clone $query)->count();
+        $deleted = $execute && $candidates ? $query->delete() : 0;
+
+        return ['days' => $days, 'candidates' => $candidates, 'deleted' => $deleted];
+    }
+
+    public function auditCandidates(): int
+    {
+        return $this->pruneAudit(false)['candidates'];
+    }
+}

@@ -22,4 +22,11 @@ return [
     'backup' => 'Backup terverifikasi dalam 24 jam',
     'backup_ok' => 'Backup dan pemulihan in-memory terverifikasi: ',
     'backup_failed' => 'Backup/pemulihan gagal diverifikasi. Data instalasi tidak diganti. Periksa kapasitas disk, izin, dukungan SQLite, dan integritas backup.',
+    'retention' => 'Retensi manual Sampah dan audit (informasi)',
+    'trash_retention_off' => 'Retensi Sampah tidak aktif (0 hari). Tidak ada yang dihapus.',
+    'trash_prune_preview' => ':count record Sampah lebih tua dari :days hari akan dihapus permanen; :protected dilindungi. Tidak ada yang dihapus. Tambahkan --force untuk menerapkan.',
+    'trash_prune_done' => ':count record Sampah dihapus permanen; :protected dilindungi dan dipertahankan.',
+    'audit_retention_off' => 'Retensi audit tidak aktif (0 hari). Tidak ada yang dihapus.',
+    'audit_prune_preview' => ':count entri audit lebih tua dari :days hari. Tidak ada yang dihapus. Tambahkan --force untuk menerapkan.',
+    'audit_prune_done' => ':count entri audit dihapus sesuai retensi.',
 ];

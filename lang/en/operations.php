@@ -22,4 +22,11 @@ return [
     'backup' => 'Backup verified within 24 hours',
     'backup_ok' => 'Backup and in-memory restore verified: ',
     'backup_failed' => 'Backup/restore verification failed. Installation data was not replaced. Check disk capacity, permissions, SQLite support and backup integrity.',
+    'retention' => 'Manual Trash and audit retention (informational)',
+    'trash_retention_off' => 'Trash retention is off (0 days). Nothing deleted.',
+    'trash_prune_preview' => ':count Trash records older than :days days would be permanently deleted; :protected are protected. Nothing deleted. Add --force to apply.',
+    'trash_prune_done' => ':count Trash records permanently deleted; :protected protected and kept.',
+    'audit_retention_off' => 'Audit retention is off (0 days). Nothing deleted.',
+    'audit_prune_preview' => ':count audit entries are older than :days days. Nothing deleted. Add --force to apply.',
+    'audit_prune_done' => ':count audit entries removed according to retention.',
 ];

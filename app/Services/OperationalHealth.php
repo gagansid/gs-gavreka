@@ -50,6 +50,10 @@ class OperationalHealth
             $required = (bool) app(SiteSettings::class)->get('require_2fa', false);
             $check('mfa_policy', $required ? 'ok' : 'warn');
             $check(...$this->scheduledPublishing());
+            // Informational only: retention is applied manually (gavreka:prune-trash / gavreka:prune-audit).
+            $retention = app(Retention::class);
+            $check('retention', 'ok', ['trash_retention_days' => Retention::days('trash_retention_days'), 'trash_candidates' => $retention->trashCandidates(),
+                'audit_retention_days' => Retention::days('audit_retention_days'), 'audit_candidates' => $retention->auditCandidates()]);
         } catch (\Throwable) {
             $check('database_or_account_audit', 'fail');
         }
