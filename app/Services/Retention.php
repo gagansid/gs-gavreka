@@ -5,8 +5,10 @@ namespace App\Services;
 use App\Models\Activity;
 use App\Models\Category;
 use App\Models\ContactMessage;
+use App\Models\ContactReply;
 use App\Models\ContactStatus;
 use App\Models\Media;
+use App\Models\NavigationItem;
 use App\Models\Page;
 use App\Models\PageTranslation;
 use App\Models\Post;
@@ -33,7 +35,7 @@ class Retention
     /** Children before parents and content before masters, so freed masters can be pruned in the same run. */
     public const TRASH_MODELS = [
         PostTranslation::class, ProjectTranslation::class, PageTranslation::class, PublicationStatusTransition::class,
-        Post::class, Project::class, Page::class, ContactMessage::class, Media::class,
+        Post::class, Project::class, Page::class, NavigationItem::class, ContactReply::class, ContactMessage::class, Media::class,
         Tag::class, Category::class, PublicationStatus::class, ProjectStatus::class, ContactStatus::class,
         User::class, Role::class,
     ];

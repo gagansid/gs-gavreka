@@ -4,12 +4,14 @@ namespace App\Filament\Shared;
 
 use App\Filament\Shared\Concerns\HasIconBreadcrumbs;
 use App\Filament\Shared\Concerns\HasWorkingCopy;
+use App\Models\ContactMessage;
 use App\Models\ContentRevision;
 use App\Models\Page;
 use App\Models\Post;
 use App\Models\Project;
 use App\Models\Role;
 use App\Models\User;
+use App\Services\ContactReplies;
 use App\Services\ContentHistory;
 use App\Services\MediaLibrary;
 use App\Services\RelationAudit;
@@ -18,6 +20,8 @@ use Filament\Actions\Action;
 use Filament\Actions\DeleteAction;
 use Filament\Forms\Components\CheckboxList;
 use Filament\Forms\Components\Select;
+use Filament\Forms\Components\Textarea;
+use Filament\Forms\Components\TextInput;
 use Filament\Notifications\Notification;
 use Filament\Schemas\Components\Component;
 use Filament\Schemas\Components\Utilities\Get;
@@ -25,6 +29,7 @@ use Filament\Schemas\Components\View;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\Locked;
 use Spatie\Permission\PermissionRegistrar;
@@ -148,6 +153,23 @@ class EditRecord extends \Filament\Resources\Pages\EditRecord
     protected function getHeaderActions(): array
     {
         $actions = $this->workingCopyActions();
+        if ($this->getRecord() instanceof ContactMessage) {
+            $actions[] = Action::make('reply')->label(__('editor.reply'))->icon('heroicon-o-paper-airplane')
+                ->visible(fn () => auth()->user()->can('messages.reply'))
+                ->disabled(fn () => ! ContactReplies::available())->tooltip(fn () => ContactReplies::available() ? null : __('editor.reply_unavailable'))
+                ->modalDescription(fn () => __('editor.reply_help', ['email' => $this->getRecord()->email]))->modalSubmitActionLabel(__('editor.reply_send'))
+                ->fillForm(fn () => ['subject' => Str::limit('Re: '.$this->getRecord()->subject, 200, '')])
+                ->schema([
+                    TextInput::make('subject')->label(__('admin.subject'))->required()->maxLength(200),
+                    Textarea::make('body')->label(__('admin.message'))->required()->minLength(2)->maxLength(10000)->rows(8),
+                ])
+                ->action(function (array $data) {
+                    $reply = ContactReplies::send($this->getRecord(), $data['subject'], $data['body']);
+                    $reply->delivered
+                        ? Notification::make()->title(__('editor.reply_sent'))->success()->send()
+                        : Notification::make()->title(__('editor.reply_failed'))->danger()->persistent()->send();
+                });
+        }
         if ($this->getRecord() instanceof Page) {
             foreach ($this->getRecord()->translations as $translation) {
                 $actions[] = Action::make('preview_'.$translation->locale)

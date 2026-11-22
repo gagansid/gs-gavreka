@@ -20,7 +20,7 @@ class RecordPolicy
         return match (class_basename($class)) {
             'Post','PostTranslation' => 'posts', 'Project','ProjectTranslation' => 'projects',
             'Category','Tag' => 'taxonomy','PublicationStatus','ProjectStatus','ContactStatus','PublicationStatusTransition' => 'statuses',
-            'Page','PageTranslation','NavigationItem' => 'pages','ContactMessage' => 'messages','Activity' => 'audit',
+            'Page','PageTranslation','NavigationItem' => 'pages','ContactMessage','ContactReply' => 'messages','Activity' => 'audit',
             'Role','Permission' => 'access','Setting' => 'settings','Media' => 'media','User' => 'users', default => 'restricted',
         };
     }

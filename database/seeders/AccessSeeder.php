@@ -12,7 +12,7 @@ class AccessSeeder extends Seeder
     public function run(): void
     {
         app(PermissionRegistrar::class)->forgetCachedPermissions();
-        $permissions = ['dashboard.access', 'publication.submit', 'publication.review', 'publication.publish', 'settings.appearance.update', 'settings.general.update', 'settings.security.update', 'settings.email.update', 'audit.view', 'analytics.view', 'operations.view'];
+        $permissions = ['dashboard.access', 'publication.submit', 'publication.review', 'publication.publish', 'settings.appearance.update', 'settings.general.update', 'settings.security.update', 'settings.email.update', 'audit.view', 'analytics.view', 'operations.view', 'messages.reply'];
         foreach (['posts', 'projects', 'taxonomy', 'statuses', 'pages', 'messages', 'users', 'access', 'media'] as $module) {
             foreach (['view', 'view_all', 'create', 'update', 'delete', 'restore', 'force_delete'] as $action) {
                 $permissions[] = "$module.$action";

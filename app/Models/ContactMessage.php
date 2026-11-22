@@ -11,6 +11,11 @@ class ContactMessage extends BusinessModel
         return $this->belongsTo(ContactStatus::class, 'contact_status_id');
     }
 
+    public function replies()
+    {
+        return $this->hasMany(ContactReply::class)->latest('created_at');
+    }
+
     public function assignee()
     {
         return $this->belongsTo(User::class, 'assigned_to');

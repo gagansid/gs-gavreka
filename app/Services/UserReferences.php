@@ -17,7 +17,7 @@ class UserReferences
     public const AUDIT_TABLES = [
         'users', 'roles', 'permissions', 'publication_statuses', 'project_statuses', 'publication_status_transitions',
         'categories', 'tags', 'posts', 'projects', 'post_translations', 'project_translations', 'pages', 'page_translations',
-        'media', 'settings', 'contact_messages', 'contact_statuses',
+        'media', 'settings', 'contact_messages', 'contact_statuses', 'contact_replies', 'navigation_items',
     ];
 
     /** @return array<int, string> reference kinds, e.g. ['content', 'project_membership'] */

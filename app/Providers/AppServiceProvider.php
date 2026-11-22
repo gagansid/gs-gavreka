@@ -45,7 +45,7 @@ class AppServiceProvider extends ServiceProvider
         PostTranslation::observe(PublishingObserver::class);
         ProjectTranslation::observe(PublishingObserver::class);
 
-        foreach (['User', 'Post', 'PostTranslation', 'Project', 'ProjectTranslation', 'Category', 'Tag', 'PublicationStatus', 'ProjectStatus', 'ContactStatus', 'NavigationItem', 'PublicationStatusTransition', 'Page', 'PageTranslation', 'Media', 'ContactMessage', 'Role', 'Permission', 'Setting', 'Activity'] as $model) {
+        foreach (['User', 'Post', 'PostTranslation', 'Project', 'ProjectTranslation', 'Category', 'Tag', 'PublicationStatus', 'ProjectStatus', 'ContactStatus', 'NavigationItem', 'ContactReply', 'PublicationStatusTransition', 'Page', 'PageTranslation', 'Media', 'ContactMessage', 'Role', 'Permission', 'Setting', 'Activity'] as $model) {
             Gate::policy('App\\Models\\'.$model, RecordPolicy::class);
         }
     }

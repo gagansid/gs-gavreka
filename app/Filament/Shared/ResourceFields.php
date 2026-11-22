@@ -27,6 +27,7 @@ use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
 use Filament\Schemas\Components\Utilities\Get;
+use Filament\Schemas\Components\View;
 use Filament\Support\Icons\Heroicon;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\HtmlString;
@@ -321,6 +322,7 @@ class ResourceFields
                 Select::make('assigned_to')->label(__('editor.assignee'))->options(fn () => User::permission(['messages.update', 'messages.view', 'dashboard.access'])->where('is_active', true)->get()->filter(fn ($u) => $u->can('messages.update') && $u->can('messages.view') && $u->can('dashboard.access'))->pluck('name', 'id'))->searchable(),
                 Textarea::make('internal_notes')->label(__('editor.internal_notes'))->maxLength(10000)->rows(4)->columnSpanFull(),
                 DateTimePicker::make('read_at')->label(__('admin.read_at'))->timezone($zone)->seconds(false)->displayFormat(ResourceTable::dateTimeFormat()),
+                View::make('filament.contact-replies')->columnSpanFull()->visible(fn ($record) => $record?->replies()->exists()),
             ];
         }
 
