@@ -113,3 +113,10 @@ html.menu-open { overflow: hidden; }
 @media (max-width: 900px) {
     .brand img { width: 176px; height: 43px; }
 }
+/* Narrow phones: logo (176px) + search + menu must fit 320px; the menu label stays for screen readers only. */
+@media (max-width: 420px) {
+    .header-bar { gap: 12px; }
+    .header-tools { gap: 8px; }
+    .site-header.is-compact .header-tools .menu-toggle { width: var(--control-h); padding: 0; }
+    .menu-toggle [data-menu-label] { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; }
+}

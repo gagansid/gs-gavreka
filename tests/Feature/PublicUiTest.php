@@ -245,4 +245,15 @@ class PublicUiTest extends TestCase
         $this->assertStringNotContainsString('@vite', $html);
         $this->assertStringNotContainsString('/build/', $html, 'error pages render without the asset manifest');
     }
+
+    public function test_successful_contact_shows_a_confirmation_panel_once(): void
+    {
+        preg_match('/name="form_token" value="([^"]+)"/', $this->get('/id/contact')->getContent(), $token);
+        $this->withCookie(config('session.cookie'), session()->getId());
+        $this->travel(5)->seconds();
+        $this->post('/id/contact', ['form_token' => html_entity_decode($token[1]), 'website' => '', 'name' => 'Pengunjung', 'email' => 'pengunjung@example.test',
+            'subject' => 'Pertanyaan proyek', 'message' => 'Pertanyaan yang cukup panjang untuk dikirim.'])->assertSessionHasNoErrors()->assertRedirect();
+        $this->get('/id/contact')->assertSee(__('site.sent_title', [], 'id'))->assertSee(__('site.send_another', [], 'id'))->assertDontSee('name="form_token"', false);
+        $this->get('/id/contact')->assertSee('name="form_token"', false)->assertDontSee(__('site.sent_title', [], 'id'));
+    }
 }
