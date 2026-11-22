@@ -38,6 +38,10 @@ class Publishing
             if (Auth::user() && ! Auth::user()->can($transition->permission)) {
                 abort(403);
             }
+            // A custom transition row cannot lower the bar: going public always needs publish rights.
+            if (Auth::user() && in_array($target->code, PublicationStatusTransition::PUBLISHING_TARGETS, true) && ! Auth::user()->can('publication.publish')) {
+                abort(403);
+            }
         }
         if ($target->code === 'scheduled') {
             if (! $m->scheduled_at || (($changed || $m->isDirty('scheduled_at')) && $m->scheduled_at->isPast())) {

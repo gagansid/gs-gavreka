@@ -7,6 +7,7 @@ use App\Models\ContactStatus;
 use App\Models\Permission;
 use App\Models\ProjectStatus;
 use App\Models\PublicationStatus;
+use App\Models\PublicationStatusTransition;
 use App\Models\User;
 use App\Services\SiteSettings;
 use Filament\Forms\Components\CheckboxList;
@@ -184,7 +185,12 @@ class ResourceFields
                 Select::make('from_status_id')->label(__('admin.from_status'))->options($statusLabel)->required(),
                 Select::make('to_status_id')->label(__('admin.to_status'))->options($statusLabel)->required()->different('from_status_id'),
                 Select::make('permission')->label(__('admin.permission'))
-                    ->options(fn () => Permission::where('name', 'like', 'publication.%')->pluck('name', 'name')->map(fn ($p) => __('permissions.'.substr($p, 12)).' ('.$p.')'))->required(),
+                    ->options(fn () => Permission::where('name', 'like', 'publication.%')->pluck('name', 'name')->map(fn ($p) => __('permissions.'.substr($p, 12)).' ('.$p.')'))->required()
+                    ->rule(fn (Get $get) => function (string $attribute, $value, \Closure $fail) use ($get) {
+                        if (! PublicationStatusTransition::permissionAllowed($get('to_status_id'), $value)) {
+                            $fail(__('workflow.publish_permission_required'));
+                        }
+                    }),
             ];
         }
         if ($name === 'Page') {

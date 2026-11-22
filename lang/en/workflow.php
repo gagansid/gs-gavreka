@@ -15,4 +15,5 @@ return [
     'owner_rename' => 'The Owner role cannot be renamed.',
     'owner_required' => 'At least one active Owner is required.',
     'user_owns_content' => 'This user still owns content or media. Transfer ownership first.',
+    'publish_permission_required' => 'Transitions to Published or Scheduled must use the publication.publish permission.',
 ];

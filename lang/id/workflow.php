@@ -15,4 +15,5 @@ return [
     'owner_rename' => 'Nama role Owner tidak dapat diubah.',
     'owner_required' => 'Harus ada minimal satu Owner aktif.',
     'user_owns_content' => 'Pengguna masih memiliki konten atau media. Alihkan kepemilikan terlebih dahulu.',
+    'publish_permission_required' => 'Transisi menuju Published atau Scheduled wajib memakai izin publication.publish.',
 ];
