@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Models\Concerns\HasAudit;
+use App\Services\UserReferences;
 use Filament\Auth\MultiFactor\App\Contracts\HasAppAuthentication;
 use Filament\Auth\MultiFactor\App\Contracts\HasAppAuthenticationRecovery;
 use Filament\Models\Contracts\FilamentUser;
@@ -33,9 +34,14 @@ class User extends Authenticatable implements FilamentUser, HasAppAuthentication
     protected static function booted(): void
     {
         static::deleting(function ($user) {
-            if ($user->isForceDeleting() && (Post::withTrashed()->where('author_id', $user->id)->exists() || Project::withTrashed()->where('author_id', $user->id)->exists() || Media::withTrashed()->where('owner_id', $user->id)->exists())) {
-                throw ValidationException::withMessages(['user' => __('workflow.user_owns_content')]);
+            if (! $user->isForceDeleting()) {
+                return;
             }
+            if ($references = UserReferences::for($user)) {
+                throw ValidationException::withMessages(['user' => UserReferences::message($references)]);
+            }
+            // Private per-account working copies cannot be opened by anyone else; remove them explicitly.
+            EditorDraft::where('user_id', $user->id)->delete();
         });
     }
 

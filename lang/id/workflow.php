@@ -14,6 +14,14 @@ return [
     'owner_delete' => 'Role Owner tidak dapat dihapus.',
     'owner_rename' => 'Nama role Owner tidak dapat diubah.',
     'owner_required' => 'Harus ada minimal satu Owner aktif.',
-    'user_owns_content' => 'Pengguna masih memiliki konten atau media. Alihkan kepemilikan terlebih dahulu.',
     'publish_permission_required' => 'Transisi menuju Published atau Scheduled wajib memakai izin publication.publish.',
+    'user_referenced' => 'Pengguna tidak dapat dihapus permanen karena masih direferensikan oleh: :references. Nonaktifkan akun atau alihkan referensinya terlebih dahulu.',
+    'user_references' => [
+        'content' => 'artikel/proyek sebagai penulis',
+        'media' => 'media',
+        'project_membership' => 'keanggotaan proyek',
+        'contact_assignment' => 'penanggung jawab pesan kontak',
+        'revisions' => 'riwayat versi konten',
+        'audit' => 'kolom audit pembuat/pengubah/penghapus data',
+    ],
 ];

@@ -75,6 +75,7 @@ return [
     'view_title' => 'Detail :label',
     'delete_title' => 'Hapus :label',
     'delete_question' => 'Hapus :label ini? Data dipindahkan ke Sampah dan dapat dipulihkan.',
+    'force_delete_blocked' => 'Tidak dapat dihapus permanen',
     'force_delete_question' => 'Hapus :label ini secara permanen? Tindakan ini tidak dapat dibatalkan.',
     'restore_question' => 'Pulihkan :label ini?',
     'trash' => 'Sampah',

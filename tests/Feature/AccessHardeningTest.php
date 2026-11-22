@@ -3,13 +3,23 @@
 namespace Tests\Feature;
 
 use App\Filament\Resources\PublicationStatusTransitionHandlers\CreateRecord as CreateTransition;
+use App\Filament\Resources\UserHandlers\ListRecords;
+use App\Models\ContactMessage;
+use App\Models\EditorDraft;
+use App\Models\Media;
 use App\Models\Post;
 use App\Models\PostTranslation;
+use App\Models\Project;
+use App\Models\ProjectStatus;
 use App\Models\PublicationStatus;
 use App\Models\PublicationStatusTransition;
+use App\Models\Tag;
 use App\Models\User;
+use App\Services\UserReferences;
+use Filament\Actions\ForceDeleteAction;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Livewire\Livewire;
 use Symfony\Component\HttpKernel\Exception\HttpException;
@@ -95,5 +105,84 @@ class AccessHardeningTest extends TestCase
         foreach (PublicationStatusTransition::with('toStatus')->get() as $transition) {
             $this->assertTrue(PublicationStatusTransition::permissionAllowed($transition->to_status_id, $transition->permission));
         }
+    }
+
+    private function trashedUser(): User
+    {
+        $user = $this->user('Creator');
+        $user->delete();
+
+        return $user->fresh() ?? User::withTrashed()->find($user->id);
+    }
+
+    private function assertForceDeleteBlocked(User $user, string $kind): void
+    {
+        try {
+            User::withTrashed()->find($user->id)->forceDelete();
+            $this->fail("Force delete must be blocked by $kind.");
+        } catch (ValidationException $e) {
+            $this->assertStringContainsString(__('workflow.user_references.'.$kind), $e->errors()['user'][0]);
+        }
+        $this->assertNotNull(User::withTrashed()->find($user->id));
+    }
+
+    public function test_force_deleting_user_is_blocked_by_each_reference_type(): void
+    {
+        $owner = $this->user();
+        $this->actingAs($owner);
+        $projectStatus = ProjectStatus::where('code', 'in_development')->value('id');
+
+        $author = $this->trashedUser();
+        Post::create(['author_id' => $author->id]);
+        $this->assertForceDeleteBlocked($author, 'content');
+
+        $mediaOwner = $this->trashedUser();
+        Media::create(['owner_id' => $mediaOwner->id, 'name' => 'Foto', 'path' => 'images/a.png']);
+        $this->assertForceDeleteBlocked($mediaOwner, 'media');
+
+        $member = $this->trashedUser();
+        $project = Project::create(['author_id' => $owner->id, 'project_status_id' => $projectStatus]);
+        $project->members()->attach($member->id);
+        $this->assertForceDeleteBlocked($member, 'project_membership');
+
+        $assignee = $this->trashedUser();
+        $message = ContactMessage::create(['name' => 'Tamu', 'email' => 'tamu@example.test', 'subject' => 'Halo', 'message' => 'Pesan']);
+        DB::table('contact_messages')->where('id', $message->id)->update(['assigned_to' => $assignee->id]); // assigned while active
+        $this->assertForceDeleteBlocked($assignee, 'contact_assignment');
+
+        $actor = $this->trashedUser();
+        DB::table('content_revisions')->insert(['id' => (string) Str::uuid7(), 'content_type' => 'post', 'translation_id' => (string) Str::uuid7(), 'locale' => 'id', 'snapshot' => 'x', 'actor_id' => $actor->id, 'created_at' => now()]);
+        $this->assertForceDeleteBlocked($actor, 'revisions');
+
+        $auditor = $this->trashedUser();
+        $this->actingAs(User::withTrashed()->find($auditor->id));
+        Tag::create(['name' => ['id' => 'Satu', 'en' => 'One'], 'slug' => 'satu']);
+        $this->actingAs($owner);
+        $this->assertForceDeleteBlocked($auditor, 'audit');
+    }
+
+    public function test_unreferenced_user_is_force_deleted_with_private_working_copies(): void
+    {
+        $this->actingAs($this->user());
+        $user = $this->trashedUser();
+        EditorDraft::create(['user_id' => $user->id, 'content_type' => 'post', 'record_key' => 'new', 'payload' => ['title' => 'x'], 'baseline' => '']);
+        User::withTrashed()->find($user->id)->forceDelete();
+        $this->assertNull(User::withTrashed()->find($user->id));
+        $this->assertSame(0, DB::table('editor_drafts')->where('user_id', $user->id)->count());
+        app()->setLocale('en');
+        $this->assertStringContainsString('project membership', UserReferences::message(['project_membership']));
+    }
+
+    public function test_force_delete_action_reports_reference_block_without_deleting(): void
+    {
+        $owner = $this->user();
+        $this->actingAs($owner);
+        $user = $this->trashedUser();
+        Post::create(['author_id' => $user->id]);
+        Livewire::test(ListRecords::class)
+            ->filterTable('trashed', false)
+            ->callTableAction(ForceDeleteAction::class, User::withTrashed()->find($user->id))
+            ->assertNotified(__('admin.force_delete_blocked'));
+        $this->assertNotNull(User::withTrashed()->find($user->id));
     }
 }

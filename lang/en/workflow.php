@@ -14,6 +14,14 @@ return [
     'owner_delete' => 'The Owner role cannot be deleted.',
     'owner_rename' => 'The Owner role cannot be renamed.',
     'owner_required' => 'At least one active Owner is required.',
-    'user_owns_content' => 'This user still owns content or media. Transfer ownership first.',
     'publish_permission_required' => 'Transitions to Published or Scheduled must use the publication.publish permission.',
+    'user_referenced' => 'This user cannot be permanently deleted because they are still referenced by: :references. Deactivate the account or reassign those references first.',
+    'user_references' => [
+        'content' => 'articles/projects as author',
+        'media' => 'media',
+        'project_membership' => 'project membership',
+        'contact_assignment' => 'contact message assignee',
+        'revisions' => 'content version history',
+        'audit' => 'record audit columns (created/updated/deleted by)',
+    ],
 ];

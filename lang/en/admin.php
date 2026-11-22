@@ -75,6 +75,7 @@ return [
     'view_title' => ':label details',
     'delete_title' => 'Delete :label',
     'delete_question' => 'Delete this :label? It moves to Trash and can be restored.',
+    'force_delete_blocked' => 'Cannot delete permanently',
     'force_delete_question' => 'Permanently delete this :label? This action cannot be undone.',
     'restore_question' => 'Restore this :label?',
     'trash' => 'Trash',

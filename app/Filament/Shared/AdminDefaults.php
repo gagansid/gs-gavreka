@@ -13,6 +13,7 @@ use Filament\Actions\RestoreAction;
 use Filament\Actions\ViewAction;
 use Filament\Forms\Components\DateTimePicker;
 use Filament\Forms\Components\Select;
+use Filament\Notifications\Notification;
 use Filament\Pages\BasePage;
 use Filament\Schemas\Components\Form;
 use Filament\Support\Enums\Alignment;
@@ -21,6 +22,8 @@ use Filament\Tables\Enums\FiltersLayout;
 use Filament\Tables\Enums\FiltersResetActionPosition;
 use Filament\Tables\Filters\TrashedFilter;
 use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Validation\ValidationException;
 
 /**
  * Admin-wide component defaults (docs/ADMIN-UI-STANDARD.md). New resources inherit these
@@ -114,7 +117,16 @@ final class AdminDefaults
             ->modalDescription(fn (ForceDeleteAction $action) => __('admin.force_delete_question', ['label' => self::singular($action->getModel())]))
             ->modalIconColor('danger')
             ->modalSubmitAction(fn (Action $action) => $action->color('danger'))
-            ->modalSubmitActionLabel(__('admin.force_delete')));
+            ->modalSubmitActionLabel(__('admin.force_delete'))
+            // Model guards (records in use, referenced users) explain why the record stays.
+            ->using(function (Model $record, ForceDeleteAction $action) {
+                try {
+                    return $record->forceDelete();
+                } catch (ValidationException $e) {
+                    Notification::make()->danger()->title(__('admin.force_delete_blocked'))->body(collect($e->errors())->flatten()->first())->persistent()->send();
+                    $action->cancel();
+                }
+            }));
     }
 
     /** Lower-case singular label for contextual titles: "Tambah tulisan", "Edit tag". */
