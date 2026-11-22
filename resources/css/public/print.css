@@ -6,7 +6,12 @@
     .hero h1, .hero-lead, .hero-note { color: #000; }
     .site-footer { background: none; color: #000; border-top: 1px solid #ccc; }
     .page-header, .project-header { background: none; }
-    .prose a[href^='http']::after { content: ' (' attr(href) ')'; font-size: .85em; color: #444; word-break: break-all; }
+    .prose a[href^='http']:not(.prose-media):not(.video-card-link)::after { content: ' (' attr(href) ')'; font-size: .85em; color: #444; word-break: break-all; }
+    .prose .table-scroll { overflow: visible; border: 0; }
+    .prose table { font-size: 12px; }
+    .video-card-link { display: block; aspect-ratio: auto; background: none; color: #000; }
+    .video-card-link::before, .video-card-link > * { display: none; }
+    .video-card-link::after { content: attr(data-media-title) ': ' attr(href); font-size: .9em; }
     .prose :is(img, pre, table, figure, blockquote) { break-inside: avoid; }
     .split, .project-layout, .article-layout { display: block; }
 }
