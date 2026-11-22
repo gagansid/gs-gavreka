@@ -1,0 +1,52 @@
+<?php
+
+namespace App\Services;
+
+use App\Models\User;
+use Illuminate\Support\Facades\DB;
+
+class OperationalHealth
+{
+    public function report(): array
+    {
+        $checks = [];
+        $check = function (string $name, string $status, array $details = []) use (&$checks) {
+            $checks[$name] = ['status' => $status, 'details' => $details];
+        };
+        try {
+            DB::connection()->getPdo();
+            $check('database', 'ok');
+            $pending = array_diff(array_map(fn ($p) => basename($p, '.php'), glob(database_path('migrations/*.php'))), DB::table('migrations')->pluck('migration')->all());
+            $check('migrations', $pending ? 'fail' : 'ok', ['pending' => count($pending)]);
+            $admins = User::permission('dashboard.access')->where('is_active', true)->get();
+            $owners = User::role('Owner')->where('is_active', true)->get();
+            $missingMfa = $admins->filter(fn ($u) => blank($u->getAppAuthenticationSecret()))->count();
+            $missingRecovery = $admins->filter(fn ($u) => filled($u->getAppAuthenticationSecret()) && blank($u->getAppAuthenticationRecoveryCodes()))->count();
+            $check('owner_access', $owners->contains(fn ($u) => $u->can('dashboard.access')) ? 'ok' : 'fail', ['active_owners' => $owners->count()]);
+            $check('account_mfa', $missingMfa || $missingRecovery ? 'warn' : 'ok', ['active_admins' => $admins->count(), 'without_mfa' => $missingMfa, 'without_recovery_codes' => $missingRecovery]);
+            $required = (bool) app(SiteSettings::class)->get('require_2fa', false);
+            $check('mfa_policy', $required ? 'ok' : 'warn');
+        } catch (\Throwable) {
+            $check('database_or_account_audit', 'fail');
+        }
+        $check('storage', is_writable(storage_path()) && is_writable(base_path('bootstrap/cache')) ? 'ok' : 'fail');
+        $free = disk_free_space(storage_path());
+        $check('disk_space', $free !== false && $free > 512 * 1024 * 1024 ? 'ok' : 'warn', ['free_mb' => $free === false ? null : (int) ($free / 1048576)]);
+        $check('assets', is_file(public_path('build/manifest.json')) ? 'ok' : 'fail');
+        $check('storage_link', is_link(public_path('storage')) ? 'ok' : 'warn');
+        $check('app_key', filled(config('app.key')) ? 'ok' : 'fail');
+        $check('debug', config('app.debug') ? 'warn' : 'ok');
+        $heartbeat = storage_path('app/operations/scheduler-heartbeat.json');
+        $age = is_file($heartbeat) ? max(0, time() - filemtime($heartbeat)) : null;
+        $check('scheduler', $age !== null && $age <= 180 ? 'ok' : 'warn', ['age_seconds' => $age]);
+        $reports = glob(storage_path('backups/*/verification.json'));
+        $latest = $reports ? max(array_map(function ($path) {
+            $report = json_decode(file_get_contents($path), true);
+
+            return strtotime($report['backup_created_at'] ?? '') ?: 0;
+        }, $reports)) : null;
+        $check('backup', $latest && time() - $latest <= 86400 ? 'ok' : 'warn', ['last_verified_at' => $latest ? gmdate('c', $latest) : null]);
+
+        return ['checked_at' => now()->toIso8601String(), 'environment' => app()->environment(), 'checks' => $checks];
+    }
+}

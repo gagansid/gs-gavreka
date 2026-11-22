@@ -51,6 +51,13 @@ return [
     */
 
     'channels' => [
+        'operations' => [
+            'driver' => 'daily',
+            'path' => storage_path('logs/operations.log'),
+            'level' => 'warning',
+            'days' => 14,
+            'permission' => 0600,
+        ],
 
         'stack' => [
             'driver' => 'stack',
