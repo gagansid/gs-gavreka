@@ -40,6 +40,11 @@ Ditampung atas arahan pemilik; dikerjakan setelah ada instruksi.
 5. **Menu navigasi dan footer** — urutan tautan header/footer dikelola dari admin per bahasa, termasuk tautan ke halaman kustom dan tautan eksternal (saat ini ditulis di template).
 6. **Konten unggulan** — penanda unggulan/pin untuk memilih proyek atau artikel yang tampil di beranda (saat ini otomatis yang terbaru).
 7. **SEO per halaman statis** — judul/deskripsi SEO dan gambar share untuk halaman Tentang/Privasi/kustom (saat ini memakai deskripsi bawaan situs).
+8. **Matriks role × permission (baca saja)** — perbandingan seluruh role dan permission dalam satu layar; pengubahan tetap lewat menu Role.
+9. **Antrean konten terjadwal** — daftar jadwal terbit lintas artikel dan proyek dalam zona waktu situs (saat ini lewat filter status di tiap tabel).
+10. **Balas pesan kontak dari admin** — bergantung pada SMTP nyata; balasan tercatat pada pesan dan audit.
+11. **Teks alternatif cover dan galeri** — field alt per gambar (ID/EN) untuk aksesibilitas dan SEO gambar; saat ini alt diisi dari judul.
+12. **Pustaka media yang dapat dipakai ulang** — memilih cover/galeri dari menu Media, bukan unggah ulang per konten; tetap JPEG/PNG/WebP dan aturan kepemilikan media.
 
 ## Mulai penggunaan lokal
 
