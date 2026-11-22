@@ -1,6 +1,9 @@
 @extends('website.layout')
-@section('title', \App\Support\Seo::title($page->title))
+@section('title', \App\Support\Seo::title($page->seo_title ?: $page->title))
+@section('description', (string) ($page->seo_description ?: \App\Support\Seo::description()))
+@php($seo = ($preview ?? false) ? [] : \App\Support\Seo::page($page))
 @section('content')
+@if($preview ?? false)<div class="container notice" role="status">{{ __('editor.preview_notice') }}</div>@endif
 <section @class(['container section information-page', 'about-page' => $code === 'about'])>
     <header class="information-heading">
         <p class="eyebrow">{{ $site->get('site_name', 'Gavreka') }}@if($code === 'about') / {{ __('site.about') }}@endif</p>

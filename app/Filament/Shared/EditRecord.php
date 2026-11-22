@@ -5,6 +5,7 @@ namespace App\Filament\Shared;
 use App\Filament\Shared\Concerns\HasIconBreadcrumbs;
 use App\Filament\Shared\Concerns\HasWorkingCopy;
 use App\Models\ContentRevision;
+use App\Models\Page;
 use App\Models\Post;
 use App\Models\Project;
 use App\Models\Role;
@@ -14,11 +15,13 @@ use App\Services\RelationAudit;
 use App\Services\SiteSettings;
 use Filament\Actions\Action;
 use Filament\Actions\DeleteAction;
+use Filament\Forms\Components\CheckboxList;
 use Filament\Forms\Components\Select;
 use Filament\Notifications\Notification;
 use Filament\Schemas\Components\Component;
 use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Components\View;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\ValidationException;
@@ -141,6 +144,13 @@ class EditRecord extends \Filament\Resources\Pages\EditRecord
     protected function getHeaderActions(): array
     {
         $actions = $this->workingCopyActions();
+        if ($this->getRecord() instanceof Page) {
+            foreach ($this->getRecord()->translations as $translation) {
+                $actions[] = Action::make('preview_'.$translation->locale)
+                    ->label(__('editor.preview').' '.strtoupper($translation->locale))->icon('heroicon-o-eye')->color('gray')
+                    ->url(route('editor.preview', [$translation->locale, 'pages', $translation->id]))->openUrlInNewTab();
+            }
+        }
         if (! $this->supportsWorkingCopy()) {
             return $actions;
         }
@@ -169,6 +179,17 @@ class EditRecord extends \Filament\Resources\Pages\EditRecord
                 });
                 Notification::make()->title(__('editor.restored'))->success()->send();
                 $this->redirect(static::getResource()::getUrl('edit', ['record' => $this->record]));
+            });
+
+        $actions[] = Action::make('slugAliases')->label(__('editor.slug_aliases'))->icon('heroicon-o-link')->color('gray')
+            ->visible(fn () => auth()->user()->can('publication.publish') && ContentHistory::aliases($this->record)->isNotEmpty())
+            ->modalDescription(__('editor.slug_aliases_help'))->modalSubmitActionLabel(__('editor.release_aliases'))
+            ->schema([CheckboxList::make('aliases')->label(__('editor.slug_aliases'))->required()->options(fn () => ContentHistory::aliases($this->record)
+                ->mapWithKeys(fn ($alias) => [$alias->id => strtoupper($alias->locale).' · /'.$alias->slug.' → /'.$alias->target.' · '
+                    .Carbon::parse($alias->created_at)->timezone(app(SiteSettings::class)->get('timezone', 'Asia/Jakarta'))->format('d M Y H:i')]))])
+            ->action(function (array $data) {
+                $count = ContentHistory::releaseAliases($this->record, $data['aliases'] ?? []);
+                Notification::make()->title(__('editor.aliases_released', ['count' => $count]))->success()->send();
             });
 
         return $actions;

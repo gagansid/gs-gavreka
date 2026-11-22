@@ -6,7 +6,7 @@ use App\Http\Controllers\Website\SiteController;
 use App\Support\Locales;
 use Illuminate\Support\Facades\Route;
 
-Route::get('/{locale}/preview/{kind}/{translation}', PreviewController::class)->where(['locale' => Locales::pattern(), 'kind' => 'blog|projects'])->name('editor.preview');
+Route::get('/{locale}/preview/{kind}/{translation}', PreviewController::class)->where(['locale' => Locales::pattern(), 'kind' => 'blog|projects|pages'])->name('editor.preview');
 
 Route::get('/robots.txt', [DiscoveryController::class, 'robots']);
 Route::get('/sitemap.xml', [DiscoveryController::class, 'sitemap']);
@@ -19,7 +19,8 @@ Route::prefix('{locale}')->where(['locale' => Locales::pattern()])->name('site.'
     Route::get('/search', [SiteController::class, 'search'])->middleware('throttle:search')->name('search');
     Route::get('/authors/{user}', [SiteController::class, 'author'])->name('author');
     Route::get('/tags/{tag:slug}', [SiteController::class, 'tag'])->name('tag');
-    Route::get('/{code}', [SiteController::class, 'page'])->where('code', 'about|privacy')->name('page');
     Route::get('/{kind}', [SiteController::class, 'index'])->where('kind', 'blog|projects')->name('index');
     Route::get('/{kind}/{slug}', [SiteController::class, 'show'])->where('kind', 'blog|projects')->name('show');
+    // Registered last: custom pages by slug (reserved slugs are rejected by PageTranslation).
+    Route::get('/{page}', [SiteController::class, 'page'])->where('page', '[a-z0-9]+(?:-[a-z0-9]+)*')->name('page');
 });

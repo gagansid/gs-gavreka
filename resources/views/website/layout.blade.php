@@ -4,7 +4,7 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 @php
     $seoMeta = $seo ?? [];
-    $alternates = \App\Support\Seo::alternates($translations ?? null, $kind ?? null, $alternateLocales ?? null);
+    $alternates = \App\Support\Seo::alternates($translations ?? null, $kind ?? null, $alternateLocales ?? null, $alternateLinks ?? null);
 @endphp
 <title>@yield('title', \App\Support\Seo::title())</title>
 <meta name="description" content="@yield('description', \App\Support\Seo::description())">
@@ -50,10 +50,10 @@
                 <div class="locale-switch" role="group" aria-label="{{ __('site.language') }}">
 
                     @foreach(\App\Support\Locales::codes() as $language)
-                        @if(isset($translations) && !isset($translations[$language]))
+                        @if((isset($translations) && !isset($translations[$language])) || (isset($alternateLinks) && ! isset($alternateLinks[$language]) && ! ($preview ?? false)))
                             <span tabindex="0" aria-disabled="true" title="{{ __('site.unavailable') }}" aria-label="{{ strtoupper($language).' — '.__('site.unavailable') }}" class="locale-option muted"><x-site.flag :locale="$language" /><span>{{ strtoupper($language) }}</span></span>
                         @else
-                            <a lang="{{ $language }}" hreflang="{{ $language }}" @class(['locale-option', 'selected' => $language === app()->getLocale()]) @if($language === app()->getLocale()) aria-current="true" @endif href="{{ isset($translations) ? route('site.show', [$language, $kind, $translations[$language]->slug]) : url(\App\Support\Locales::switchPath(request()->getPathInfo(), $language)) }}"><x-site.flag :locale="$language" /><span>{{ strtoupper($language) }}</span></a>
+                            <a lang="{{ $language }}" hreflang="{{ $language }}" @class(['locale-option', 'selected' => $language === app()->getLocale()]) @if($language === app()->getLocale()) aria-current="true" @endif href="{{ isset($translations) ? route('site.show', [$language, $kind, $translations[$language]->slug]) : ($alternateLinks[$language] ?? url(\App\Support\Locales::switchPath(request()->getPathInfo(), $language))) }}"><x-site.flag :locale="$language" /><span>{{ strtoupper($language) }}</span></a>
                         @endif
                     @endforeach
                 </div>

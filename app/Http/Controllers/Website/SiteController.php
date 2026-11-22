@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\ContactRequest;
 use App\Models\Category;
 use App\Models\ContactMessage;
+use App\Models\Page;
 use App\Models\PageTranslation;
 use App\Models\PostTranslation;
 use App\Models\ProjectTranslation;
@@ -117,12 +118,25 @@ class SiteController extends Controller
         return view('website.show', compact('item', 'kind', 'translations', 'relatedProjects'));
     }
 
-    public function page(string $locale, string $code)
+    /**
+     * Published pages by slug. Unknown slugs fall back to a page code (old /about, /privacy links) or to the
+     * same page's slug in another locale (language switcher), answered with a 301 to the current slug.
+     */
+    public function page(string $locale, string $page)
     {
-        abort_unless(in_array($code, ['about', 'privacy']), 404);
-        $page = PageTranslation::where('locale', $locale)->whereHas('page', fn ($q) => $q->where('code', $code))->firstOrFail();
+        $published = fn () => PageTranslation::published()->where('locale', $locale)->with('page');
+        $translation = $published()->where('slug', $page)->first();
+        if (! $translation) {
+            $pageId = Page::where('code', $page)->value('id') ?? PageTranslation::published()->where('slug', $page)->value('page_id');
+            $target = $pageId ? $published()->where('page_id', $pageId)->first() : null;
+            abort_unless($target, 404);
 
-        return view('website.page', compact('page', 'code'));
+            return redirect()->route('site.page', [$locale, $target->slug], 301)->header('Cache-Control', 'no-store');
+        }
+        $translations = PageTranslation::published()->where('page_id', $translation->page_id)->get(['locale', 'slug']);
+        $alternateLinks = $translations->mapWithKeys(fn ($t) => [$t->locale => route('site.page', [$t->locale, $t->slug])])->all();
+
+        return view('website.page', ['page' => $translation, 'code' => $translation->page->code, 'alternateLinks' => $alternateLinks]);
     }
 
     public function author(string $locale, User $user)

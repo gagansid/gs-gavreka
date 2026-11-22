@@ -220,11 +220,12 @@ class VisitorAndContactTest extends TestCase
     {
         config(['app.debug' => true]);
         foreach ([403, 404, 405, 410, 419, 422, 429, 500, 503] as $status) {
-            Route::get('/en/test-error-'.$status, fn () => abort($status, 'SECRET SQL password', ['Retry-After' => '60']));
-            $this->get('/en/test-error-'.$status)->assertStatus($status)->assertSee('Gavreka')->assertSee('lang="en"', false)->assertDontSee('SECRET SQL password')->assertHeader('X-Robots-Tag', 'noindex, nofollow')->assertHeader('Retry-After', '60');
+            // Underscore keeps the test route outside the custom page slug pattern registered earlier.
+            Route::get('/en/test_error_'.$status, fn () => abort($status, 'SECRET SQL password', ['Retry-After' => '60']));
+            $this->get('/en/test_error_'.$status)->assertStatus($status)->assertSee('Gavreka')->assertSee('lang="en"', false)->assertDontSee('SECRET SQL password')->assertHeader('X-Robots-Tag', 'noindex, nofollow')->assertHeader('Retry-After', '60');
         }
         $this->get('/id/not-a-page')->assertNotFound()->assertSee('Halaman ini belum ditemukan');
-        $this->getJson('/en/test-error-404')->assertNotFound()->assertHeader('Content-Type', 'application/json');
+        $this->getJson('/en/test_error_404')->assertNotFound()->assertHeader('Content-Type', 'application/json');
     }
 
     public function test_retention_is_dry_run_by_default_and_preserves_lifetime_counts(): void

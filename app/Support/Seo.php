@@ -47,14 +47,12 @@ final class Seo
      *
      * @return array<string, string>
      */
-    public static function alternates(?Collection $translations = null, ?string $kind = null, ?array $locales = null): array
+    public static function alternates(?Collection $translations = null, ?string $kind = null, ?array $locales = null, ?array $links = null): array
     {
-        if ($translations !== null) {
-            $links = $translations->mapWithKeys(fn ($t, $locale) => [$locale => route('site.show', [$locale, $kind, $t->slug])])->all();
-        } else {
-            $path = request()->getPathInfo();
-            $links = collect($locales ?? Locales::codes())->mapWithKeys(fn ($locale) => [$locale => url(Locales::switchPath($path, $locale))])->all();
-        }
+        // Explicit per-locale URLs win (e.g. pages whose slug differs per locale).
+        $links ??= $translations !== null
+            ? $translations->mapWithKeys(fn ($t, $locale) => [$locale => route('site.show', [$locale, $kind, $t->slug])])->all()
+            : collect($locales ?? Locales::codes())->mapWithKeys(fn ($locale) => [$locale => url(Locales::switchPath(request()->getPathInfo(), $locale))])->all();
         $ordered = array_intersect_key(array_merge(array_flip(Locales::codes()), $links), $links);
         if ($ordered) {
             $ordered['x-default'] = $ordered[Locales::default()] ?? reset($ordered);
@@ -80,6 +78,26 @@ final class Seo
             ['@type' => 'WebSite', '@id' => url('/').'#website', 'name' => self::siteName(), 'url' => $home, 'inLanguage' => app()->getLocale(), 'publisher' => ['@id' => url('/').'#organization'],
                 'potentialAction' => ['@type' => 'SearchAction', 'target' => route('site.search', app()->getLocale()).'?q={search_term_string}', 'query-input' => 'required name=search_term_string']],
         ]];
+    }
+
+    /** Meta and structured data for a published page (About, Privacy, custom pages). */
+    public static function page($translation): array
+    {
+        $url = route('site.page', [$translation->locale, $translation->slug]);
+        $image = $translation->page->share_image ? asset('storage/'.$translation->page->share_image) : self::defaultImage();
+
+        return [
+            'type' => 'website',
+            'image' => $image,
+            'json_ld' => ['@context' => 'https://schema.org', '@graph' => [
+                array_filter(['@type' => 'WebPage', 'name' => $translation->seo_title ?: $translation->title, 'description' => $translation->seo_description ?: null, 'url' => $url, 'inLanguage' => $translation->locale,
+                    'isPartOf' => ['@id' => url('/').'#website'], 'dateModified' => $translation->updated_at?->toAtomString()]),
+                ['@type' => 'BreadcrumbList', 'itemListElement' => [
+                    ['@type' => 'ListItem', 'position' => 1, 'name' => self::siteName(), 'item' => route('site.home', $translation->locale)],
+                    ['@type' => 'ListItem', 'position' => 2, 'name' => $translation->title, 'item' => $url],
+                ]],
+            ]],
+        ];
     }
 
     /** Meta and structured data for a published article or project detail page. */

@@ -4,6 +4,7 @@ namespace App\Filament\Shared;
 
 use App\Models\Category;
 use App\Models\ContactStatus;
+use App\Models\PageTranslation;
 use App\Models\Permission;
 use App\Models\ProjectStatus;
 use App\Models\PublicationStatus;
@@ -23,6 +24,7 @@ use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
 use Filament\Schemas\Components\Utilities\Get;
 use Filament\Support\Icons\Heroicon;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\HtmlString;
 use Illuminate\Support\Number;
 
@@ -195,16 +197,45 @@ class ResourceFields
                     }),
             ];
         }
-        if ($name === 'Page') {
+        if (in_array($name, ['Page', 'PageTranslation'], true)) {
+            $scheduled = fn (Get $get) => $get('publication_status_id') === PublicationStatus::where('code', 'scheduled')->value('id');
+            $translation = [
+                $locale(), $title(),
+                TextInput::make('slug')->label(__('admin.fields.slug'))->required()->maxLength(180)
+                    ->regex('/^[a-z0-9]+(?:-[a-z0-9]+)*$/')->helperText(__('fields.page_slug_help'))
+                    ->notIn(PageTranslation::RESERVED_SLUGS)
+                    // Unique among active page translations of the same locale (Trash releases slugs).
+                    ->rule(fn (Get $get, ?Model $record) => function (string $attribute, $value, \Closure $fail) use ($get, $record) {
+                        $query = PageTranslation::where('locale', $get('locale'))->where('slug', $value)->where('trashed_key', '');
+                        if ($record instanceof PageTranslation) {
+                            $query->whereKeyNot($record->getKey());
+                        }
+                        if ($query->exists()) {
+                            $fail(__('validation.unique', ['attribute' => __('admin.fields.slug')]));
+                        }
+                    }),
+                $body(),
+                Select::make('publication_status_id')->label(__('admin.status'))
+                    ->options(fn () => PublicationStatus::where('is_active', true)->orderBy('sort_order')->get()->pluck('label', 'id'))
+                    ->default(fn () => PublicationStatus::where('code', 'draft')->value('id'))->required()->live(),
+                DateTimePicker::make('scheduled_at')->label(__('admin.schedule'))->timezone($zone)->seconds(false)
+                    ->displayFormat(ResourceTable::dateTimeFormat())->helperText(__('fields.timezone_hint', ['zone' => $zone]))
+                    ->visible($scheduled)->required($scheduled),
+                TextInput::make('seo_title')->label(__('admin.seo_title'))->maxLength(255),
+                Textarea::make('seo_description')->label(__('admin.seo_description'))->rows(2)->maxLength(500),
+            ];
+            if ($name === 'PageTranslation') {
+                return array_merge([Select::make('page_id')->label(__('admin.models.Page'))->relationship('page', 'code')->required()->disabledOn('edit')], $translation);
+            }
+
             return [
-                TextInput::make('code')->label(__('admin.code'))->required()->maxLength(80)->unique(ignoreRecord: true)->regex('/^[a-z][a-z0-9_]*$/')->helperText(__('fields.code_help')),
-                Repeater::make('translations')->label(__('admin.translations'))->relationship()->schema([$locale(), $title(), $body()])->columns(2)
-                    ->defaultItems(1)->minItems(1)->maxItems(2)->addActionLabel(__('admin.add_translation'))
+                TextInput::make('code')->label(__('admin.code'))->required()->maxLength(80)->unique(ignoreRecord: true)->regex('/^[a-z][a-z0-9_]*$/')->helperText(__('fields.code_help'))
+                    ->disabled(fn ($record) => $record?->is_system),
+                self::image('share_image'),
+                Repeater::make('translations')->label(__('admin.translations'))->relationship()->schema($translation)->columns(2)
+                    ->defaultItems(1)->minItems(1)->maxItems(count(Locales::codes()))->addActionLabel(__('admin.add_translation'))
                     ->itemLabel(fn (array $state) => config('gavreka.locales')[$state['locale'] ?? ''] ?? null)->columnSpanFull(),
             ];
-        }
-        if ($name === 'PageTranslation') {
-            return [Select::make('page_id')->label(__('admin.models.Page'))->relationship('page', 'code')->required(), $locale(), $title()->columnSpanFull(), $body()];
         }
         if ($name === 'User') {
             return [

@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Website;
 
 use App\Http\Controllers\Controller;
+use App\Models\PageTranslation;
 use App\Models\PostTranslation;
 use App\Models\ProjectTranslation;
 use App\Models\User;
@@ -37,12 +38,17 @@ class DiscoveryController extends Controller
         $locales = Locales::codes();
         $everywhere = fn (callable $url) => collect($locales)->mapWithKeys(fn ($locale) => [$locale => $url($locale)])->all();
         $entries = [];
-        $static = [fn ($l) => route('site.home', $l), fn ($l) => route('site.page', [$l, 'about']), fn ($l) => route('site.page', [$l, 'privacy']),
-            fn ($l) => route('site.index', [$l, 'blog']), fn ($l) => route('site.index', [$l, 'projects'])];
+        $static = [fn ($l) => route('site.home', $l), fn ($l) => route('site.index', [$l, 'blog']), fn ($l) => route('site.index', [$l, 'projects'])];
         foreach ($static as $url) {
             $alternates = $everywhere($url);
             foreach ($alternates as $loc) {
                 $entries[] = ['loc' => $loc, 'lastmod' => null, 'alternates' => $alternates];
+            }
+        }
+        foreach (PageTranslation::published()->get(['page_id', 'locale', 'slug', 'updated_at'])->groupBy('page_id') as $pages) {
+            $alternates = $pages->mapWithKeys(fn ($t) => [$t->locale => route('site.page', [$t->locale, $t->slug])])->all();
+            foreach ($pages as $page) {
+                $entries[] = ['loc' => $alternates[$page->locale], 'lastmod' => $page->updated_at?->toAtomString(), 'alternates' => count($alternates) > 1 ? $alternates : []];
             }
         }
         $tags = [];

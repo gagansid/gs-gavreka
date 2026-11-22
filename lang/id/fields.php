@@ -96,4 +96,5 @@ return [
         'danger' => 'Merah (bahaya)',
         'info' => 'Biru (informasi)',
     ],
+    'page_slug_help' => 'Bagian URL halaman, misalnya /id/layanan. Huruf kecil, angka, dan tanda hubung.',
 ];

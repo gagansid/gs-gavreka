@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Models\PageTranslation;
 use App\Models\PostTranslation;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
@@ -63,9 +64,13 @@ class TrashedSlugs
 
     public static function taken(Model $translation, string $slug): bool
     {
-        $type = $translation instanceof PostTranslation ? 'post' : 'project';
+        $type = match (true) {
+            $translation instanceof PostTranslation => 'post',
+            $translation instanceof PageTranslation => 'page',
+            default => 'project',
+        };
 
-        return DB::table($translation->getTable())->where('locale', $translation->locale)->where('slug', $slug)->where('trashed_key', '')->where('id', '!=', $translation->getKey())->exists()
+        return DB::table($translation->getTable())->where('locale', $translation->locale)->where('slug', $slug)->where('trashed_key', '')->where('id', '!=', (string) $translation->getKey())->exists()
             || DB::table('content_slug_aliases')->where('content_type', $type)->where('locale', $translation->locale)->where('slug', $slug)->where('translation_id', '!=', $translation->getKey())->exists();
     }
 

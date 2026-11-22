@@ -96,4 +96,5 @@ return [
         'danger' => 'Red (danger)',
         'info' => 'Blue (info)',
     ],
+    'page_slug_help' => 'URL part of the page, e.g. /en/services. Lowercase letters, numbers, and hyphens.',
 ];

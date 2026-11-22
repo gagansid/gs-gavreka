@@ -80,7 +80,7 @@ class ResourceTable
             'Project' => ['translations.publicationStatus', 'category', 'author', 'status'],
             'PostTranslation', 'ProjectTranslation' => ['publicationStatus', 'content.author'],
             'Page' => ['translations'],
-            'PageTranslation' => ['page'],
+            'PageTranslation' => ['page', 'publicationStatus'],
             'PublicationStatusTransition' => ['fromStatus', 'toStatus'],
             'User' => ['roles'],
             'Media' => ['owner'],
@@ -163,8 +163,10 @@ class ResourceTable
             ],
             'PageTranslation' => [
                 $primary('title'),
+                $muted('slug', __('admin.fields.slug'))->fontFamily('mono'),
                 $muted('page.code', __('admin.models.Page'))->fontFamily('mono'),
                 $locale(),
+                $status('publicationStatus', __('admin.status')),
             ],
             'Category' => [
                 $label(),
@@ -252,6 +254,7 @@ class ResourceTable
                 ->query(fn (Builder $query, array $data) => $query->when($data['value'] ?? null, fn ($q, $id) => $q->whereHas('content', fn ($c) => $c->where('author_id', $id))));
         }
         if ($name === 'PageTranslation') {
+            $filters[] = $select('publication_status_id', __('admin.status'))->options($statuses);
             $filters[] = $select('locale', __('admin.language'))->options($locales);
         }
         if ($name === 'Category') {
