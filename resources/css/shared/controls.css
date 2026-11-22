@@ -1,0 +1,16 @@
+/* Shared by the public website and Filament. See docs/standards/ui/design-tokens.md. */
+:root {
+    --control-height: 40px;
+    --control-h: var(--control-height);
+    --control-h-sm: var(--control-height);
+    --control-radius: 6px;
+    --control-font: 13px;
+    --control-line: 20px;
+    --control-icon: 18px;
+}
+@media (max-width: 700px), (pointer: coarse) {
+    :root {
+        --control-height: 44px;
+        --control-font: 16px;
+    }
+}

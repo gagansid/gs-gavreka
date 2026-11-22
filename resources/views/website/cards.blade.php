@@ -1,5 +1,21 @@
 <div class="card-grid">
-@forelse($items as $item)
-<article class="content-card"><a class="card-image" href="{{ route('site.show',[app()->getLocale(),$kind,$item->slug]) }}">@if($item->content->cover_image)<img loading="lazy" src="{{ asset('storage/'.$item->content->cover_image) }}" alt="{{ $item->title }}">@else<div class="card-art"><img src="{{ asset('brand/mark.svg') }}" alt="" width="72" height="72"><span>GAVREKA / {{ $kind==='blog'?'INSIGHTS':'PROJECTS' }}</span></div>@endif</a><div class="card-body"><div class="card-meta"><span>{{ $item->content->category?->label ?? __('site.'.$kind) }}</span><time datetime="{{ $item->published_at->toAtomString() }}">{{ $item->published_at->timezone($site->get('timezone','Asia/Jakarta'))->translatedFormat($site->get('date_format','d M Y')) }}</time></div><h3><a href="{{ route('site.show',[app()->getLocale(),$kind,$item->slug]) }}">{{ $item->title }}</a></h3><p>{{ Str::limit($item->excerpt,140) }}</p><div class="card-bottom"><span>{{ $item->content->author?->name }}</span><a aria-label="{{ $item->title }}" href="{{ route('site.show',[app()->getLocale(),$kind,$item->slug]) }}">↗</a></div></div></article>
-@empty<div class="empty-state"><span class="empty-icon">✳</span><h3>{{ __('site.empty') }}</h3><p>{{ __('site.empty_desc') }}</p></div>@endforelse
+    @forelse($items as $item)
+        <article @class(['content-card', 'content-card-post' => $kind === 'blog'])>
+            <a class="card-image" tabindex="-1" aria-hidden="true" href="{{ route('site.show', [app()->getLocale(), $kind, $item->slug]) }}">
+                @if($item->content->cover_image)
+                    <img loading="lazy" src="{{ asset('storage/'.$item->content->cover_image) }}" alt="" width="640" height="400">
+                @else
+                    <div class="card-art"><img src="{{ asset('brand/mark.svg') }}" alt="" width="64" height="64"><span>GAVREKA / {{ __('site.'.$kind) }}</span></div>
+                @endif
+            </a>
+            <div class="card-body">
+                <div class="card-meta"><span>{{ $item->content->category?->label ?? __('site.'.$kind) }}</span><time datetime="{{ $item->published_at->toAtomString() }}">{{ $item->published_at->timezone($site->get('timezone', 'Asia/Jakarta'))->translatedFormat($site->get('date_format', 'd M Y')) }}</time></div>
+                <h3><a href="{{ route('site.show', [app()->getLocale(), $kind, $item->slug]) }}">{{ $item->title }}</a></h3>
+                <p>{{ Str::limit($item->excerpt, 150) }}</p>
+                <div class="card-bottom"><span>{{ $item->content->author?->name }}</span><a class="card-read" aria-label="{{ __('site.view_content', ['title' => $item->title]) }}" href="{{ route('site.show', [app()->getLocale(), $kind, $item->slug]) }}"><x-site.icon /></a></div>
+            </div>
+        </article>
+    @empty
+        <div class="empty-state"><span class="icon-box"><x-site.icon :name="$kind === 'blog' ? 'book' : 'layers'" /></span><div><h3>{{ request()->filled('q') || request()->filled('category') || request()->filled('tag') ? __('site.no_results') : __('site.empty') }}</h3><p>{{ request()->filled('q') || request()->filled('category') || request()->filled('tag') ? __('site.no_results_desc') : __('site.empty_desc') }}</p></div></div>
+    @endforelse
 </div>

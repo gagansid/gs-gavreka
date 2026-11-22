@@ -16,7 +16,6 @@
 }
 
 .cashier-auth {
-    --control-h: 44px;
     position: relative;
     display: flex;
     flex-direction: column;

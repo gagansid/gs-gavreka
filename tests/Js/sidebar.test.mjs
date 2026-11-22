@@ -2,7 +2,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
-const source=readFileSync(new URL('../../resources/js/admin.js',import.meta.url),'utf8');
+const source=readFileSync(new URL('../../resources/js/sidebar.js',import.meta.url),'utf8');
 function setup(width=1440,saved='252') {
     const style={},attrs={},events={},windowEvents={},documentEvents={},store={};
     let capture=false;

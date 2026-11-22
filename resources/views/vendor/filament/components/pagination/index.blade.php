@@ -1,6 +1,6 @@
 {{--
     Gavreka table pagination (docs/ADMIN-UI-STANDARD.md § Pagination).
-    Start: "1–10 dari 17" + rows-per-page select. End: « ‹ 5 [6] 7 › » with ellipsis.
+    Start: "1–10 dari 17" + rows-per-page select. End: « ‹ 5 [6] 7 › » without additional page numbers.
     Every button calls a Livewire page action; no page state is written to the address bar.
 --}}
 @props([
@@ -29,7 +29,8 @@
         $nextAction = $paginator->hasMorePages() ? "nextPage('{$pageName}')" : null;
     }
 
-    $elements = $isSimple ? [] : $paginator->onEachSide(1)->render()->offsetGet('elements');
+    $windowStart = $isSimple ? 1 : max(1, min($paginator->currentPage() - 1, $paginator->lastPage() - 2));
+    $visiblePages = $isSimple ? [] : range($windowStart, min($paginator->lastPage(), $windowStart + 2));
     $pageOptions = array_values(array_filter($pageOptions, fn ($option) => $option !== 'all'));
 @endphp
 
@@ -88,23 +89,15 @@
             :wire:key="$this->getId() . '.pagination.previous'"
         />
 
-        @foreach ($elements as $element)
-            @if (is_string($element))
-                <x-filament::pagination.item disabled label="…" class="gs-pagination-ellipsis" />
-            @endif
-
-            @if (is_array($element))
-                @foreach ($element as $page => $url)
-                    <x-filament::pagination.item
-                        :active="$page === $paginator->currentPage()"
-                        :aria-label="trans_choice('filament::components/pagination.actions.go_to_page.label', $page, ['page' => Number::format($page)])"
-                        :label="$page"
-                        :wire:click="'gotoPage(' . $page . ', \'' . $pageName . '\')'"
-                        :wire:key="$this->getId() . '.pagination.' . $pageName . '.' . $page"
-                        @class(['gs-pagination-page', 'gs-pagination-far' => abs($page - $paginator->currentPage()) > 1])
-                    />
-                @endforeach
-            @endif
+        @foreach ($visiblePages as $page)
+            <x-filament::pagination.item
+                :active="$page === $paginator->currentPage()"
+                :aria-label="trans_choice('filament::components/pagination.actions.go_to_page.label', $page, ['page' => Number::format($page)])"
+                :label="$page"
+                :wire:click="'gotoPage(' . $page . ', \'' . $pageName . '\')'"
+                :wire:key="$this->getId() . '.pagination.' . $pageName . '.' . $page"
+                class="gs-pagination-page"
+            />
         @endforeach
 
         <x-filament::pagination.item

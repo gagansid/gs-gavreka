@@ -31,12 +31,12 @@
 .fi-sidebar:not(.fi-sidebar-open) .gv-workspace{padding:4px;margin:4px auto 10px;border:0}
 
 .fi-topbar-end{gap:12px}
-.gv-theme-toggle{display:grid;place-items:center;width:32px;height:32px;border-radius:6px;color:var(--text-muted);cursor:pointer;flex:none}
+.gv-theme-toggle{display:grid;place-items:center;width:var(--control-h);height:var(--control-h);border-radius:var(--control-radius);color:var(--text-muted);cursor:pointer;flex:none}
 .gv-theme-toggle:hover{background:var(--primary-lt);color:var(--primary)}
 .gv-theme-toggle svg{width:18px;height:18px}
 .gv-dark-icon,.dark .gv-light-icon{display:none}
 .dark .gv-dark-icon{display:block}
-.fi-topbar .fi-user-menu-trigger{display:flex;align-items:center;gap:10px;min-height:44px;padding:6px 10px;border-radius:8px;color:var(--text-secondary);max-width:260px}
+.fi-topbar .fi-user-menu-trigger{display:flex;align-items:center;gap:10px;height:var(--control-h);padding:4px 10px;border-radius:var(--control-radius);color:var(--text-secondary);max-width:260px}
 .fi-topbar .fi-user-menu-trigger:hover{background:var(--bg-surface-secondary)}
 .fi-topbar .fi-user-menu-trigger .fi-avatar{height:32px;width:32px;flex:none;object-fit:cover;border-radius:50%}
 .gv-account-name{font-size:14px;max-width:160px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -124,7 +124,7 @@
 .fi-section,.fi-section-content-ctn,.gv-record-form,.gv-settings-form,.fi-ta-filters,.fi-sc-tabs{overflow:visible}
 .fi-select-input .fi-dropdown-panel{max-height:min(16rem,50vh);overflow-y:auto;z-index:30}
 .fi-select-input-search-ctn{padding:6px;border-bottom:1px solid var(--border-color-light)}
-.fi-select-input-search-ctn .fi-input{height:30px;padding-inline:10px;border-radius:var(--radius);box-shadow:0 0 0 1px var(--field-border);font-size:13px}
+.fi-select-input-search-ctn .fi-input{height:var(--control-h);padding-inline:12px;border-radius:var(--control-radius);box-shadow:inset 0 0 0 1px var(--field-border);font-size:var(--control-font)}
 .fi-select-input-search-ctn .fi-input:focus{box-shadow:0 0 0 1px var(--primary),0 0 0 3px var(--field-focus-ring);outline:none}
 .fi-select-input .fi-dropdown-list-item[aria-selected=true]{background:var(--primary-lt);color:var(--primary);font-weight:500}
 .fi-select-input-value-badges-ctn{display:flex;flex-wrap:wrap;gap:4px;padding-block:3px}
@@ -196,7 +196,7 @@
     .gs-pagination .gs-pagination-per-page-label,.gs-pagination .gs-pagination-far,.gs-pagination .gs-pagination-ellipsis{display:none}
     .fi-pagination.gs-pagination .fi-pagination-items{margin-inline:auto}
 }
-@media (pointer:coarse){.fi-pagination .fi-pagination-item .fi-pagination-item-btn{min-width:40px;height:40px}}
+@media (pointer:coarse){.fi-pagination .fi-pagination-item .fi-pagination-item-btn{min-width:var(--control-h);height:var(--control-h)}}
 
 /* ===== 10. Modals ========================================================================= */
 .fi-modal-close-overlay{backdrop-filter:blur(3px)}
@@ -274,7 +274,7 @@
 .gv-home-rules,.gv-home-note{max-width:80ch;font-size:12.5px;line-height:18px;color:var(--text-muted)}
 .gv-home-note{margin-top:-8px}
 .gv-segmented{display:inline-flex;padding:2px;border:1px solid var(--border-color);border-radius:var(--radius);background:var(--bg-surface)}
-.gv-segmented button{height:28px;padding:0 12px;border-radius:4px;font-size:12.5px;font-weight:500;color:var(--text-secondary);cursor:pointer}
+.gv-segmented button{height:var(--control-h);padding:0 12px;border-radius:var(--control-radius);font-size:var(--control-font);font-weight:500;color:var(--text-secondary);cursor:pointer}
 .gv-segmented button:hover{color:var(--text)}
 .gv-segmented button.gv-active{background:var(--primary-btn);color:#fff}
 .gv-kpis{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:12px;transition:opacity .15s}
@@ -350,5 +350,5 @@ polyline.gv-series-1{stroke:var(--series-1)}polyline.gv-series-2{stroke:var(--se
     .fi-modal-window{max-height:calc(100dvh - 16px)}
     .gv-card-header,.gv-card-body{padding-inline:14px}
 }
-@media (pointer:coarse){.fi-icon-btn,.gv-theme-toggle{min-width:40px;min-height:40px}.fi-btn{min-height:40px}}
+@media (pointer:coarse){.fi-icon-btn,.gv-theme-toggle{min-width:var(--control-h);min-height:var(--control-h)}.fi-btn{min-height:var(--control-h)}}
 @media (prefers-reduced-motion:reduce){.fi-body *{animation-duration:.01ms;transition-duration:.01ms;scroll-behavior:auto}}

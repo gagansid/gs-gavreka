@@ -1,3 +1,4 @@
+@import '../../shared/controls.css';
 /*
  * Design tokens — sumber: docs/standards/ui/design-tokens.md (turunan gs-task-tracker:
  * public/assets/css/gentelella.css + brand.css). Nilai baru WAJIB ditambahkan ke dokumen tersebut lebih dulu.
@@ -43,10 +44,6 @@
     --radius-sm: 4px;
     --radius-lg: 8px;
 
-    --control-h: 32px;
-    --control-h-sm: 28px;
-    --control-radius: 6px;
-    --control-font: 13px;
 
     /* Field form: garis 1px tanpa bayangan; fokus = garis primary + halo 3px */
     --field-border: #dcdee3;

@@ -12,25 +12,74 @@
 @if(isset($translations[$language]))<link rel="alternate" hreflang="{{ $language }}" href="{{ route('site.show',[$language,$kind,$translations[$language]->slug]) }}">@endif
 @else<link rel="alternate" hreflang="{{ $language }}" href="{{ url(preg_replace('#^/(id|en)(/|$)#','/'.$language.'$2',request()->getPathInfo())) }}">@endif
 @endforeach
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Montserrat:wght@600;700;800&display=swap" rel="stylesheet">
 @vite(['resources/css/app.css','resources/js/app.js'])
 <style>:root{--brand:{{ preg_match('/^#[0-9a-fA-F]{6}$/',$site->get('public_primary_color','#2d4282'))?$site->get('public_primary_color','#2d4282'):'#2d4282' }};}</style>
 </head>
-<body>
+<body class="public-site">
 <a class="skip-link" href="#main">{{ __('site.skip') }}</a>
-<header class="site-header"><div class="container nav-wrap">
-<a class="brand" href="{{ route('site.home',app()->getLocale()) }}"><img src="{{ $site->get('logo') ? asset('storage/'.$site->get('logo')) : asset('brand/logo.svg') }}" alt="Gavreka" width="166" height="40"></a>
-<button class="menu-toggle" type="button" aria-expanded="false" aria-controls="navigation" data-menu-toggle>☰ <span>Menu</span></button>
-<nav id="navigation" aria-label="Main"><div class="nav-links">
-@foreach(['home','about','blog','projects','contact'] as $nav)
-@php($href=match($nav){'home'=>route('site.home',app()->getLocale()),'about'=>route('site.page',[app()->getLocale(),'about']),'contact'=>route('site.contact',app()->getLocale()),default=>route('site.index',[app()->getLocale(),$nav])})
-<a href="{{ $href }}" @class(['nav-link','active'=>url()->current()===$href])>{{ __('site.'.$nav) }}</a>
-@endforeach
-</div><div class="locale-switch">
-@foreach(['id','en'] as $language)
-@if(isset($translations) && ! isset($translations[$language]))<span title="{{ __('site.unavailable') }}" class="muted">{{ strtoupper($language) }}</span>
-@else<a lang="{{ $language }}" @class(['selected'=>$language===app()->getLocale()]) href="{{ isset($translations)?route('site.show',[$language,$kind,$translations[$language]->slug]):url(preg_replace('#^/(id|en)(/|$)#','/'.$language.'$2',request()->getPathInfo())) }}">{{ strtoupper($language) }}</a>@endif
-@endforeach
-</div></nav></div></header>
-<main id="main">@yield('content')</main>
-<footer class="site-footer"><div class="container footer-grid"><div><a href="{{ route('site.home',app()->getLocale()) }}"><img src="{{ asset('brand/logo-white.svg') }}" alt="Gavreka" width="166" height="40"></a><p>{{ __('site.footer') }}</p></div><div class="footer-links"><a href="{{ route('site.page',[app()->getLocale(),'privacy']) }}">{{ __('site.privacy') }}</a><a href="{{ route('site.contact',app()->getLocale()) }}">{{ __('site.contact') }}</a>@foreach(['github','instagram','linkedin'] as $social)@if($site->get('social_'.$social))<a href="{{ $site->get('social_'.$social) }}" rel="noopener noreferrer">{{ ucfirst($social) }}</a>@endif @endforeach</div></div><div class="container footer-bottom">© {{ date('Y') }} Gavreka. {{ __('site.rights') }}</div></footer>
-</body></html>
+<header class="site-header">
+    <div class="container nav-wrap">
+        <a class="brand" href="{{ route('site.home', app()->getLocale()) }}"><img src="{{ $site->get('logo') ? asset('storage/'.$site->get('logo')) : asset('brand/logo.svg') }}" alt="{{ $site->get('site_name', 'Gavreka') }}" width="166" height="40"></a>
+        <button class="menu-toggle" type="button" aria-expanded="false" aria-controls="navigation" data-menu-toggle>
+            <x-site.icon name="menu" class="menu-open-icon" /><x-site.icon name="close" class="menu-close-icon" /><span>{{ __('site.menu') }}</span>
+        </button>
+        <nav id="navigation" aria-label="{{ __('site.navigation') }}">
+            <div class="nav-links">
+                @foreach(['home', 'about', 'projects', 'blog'] as $nav)
+                    @php
+                        $href = match($nav) {
+                            'home' => route('site.home', app()->getLocale()),
+                            'about' => route('site.page', [app()->getLocale(), 'about']),
+                            default => route('site.index', [app()->getLocale(), $nav]),
+                        };
+                        $active = url()->current() === $href || ($nav !== 'home' && str_starts_with(url()->current(), $href.'/'));
+                    @endphp
+                    <a href="{{ $href }}" @class(['nav-link', 'active' => $active]) @if($active) aria-current="page" @endif>{{ __('site.'.$nav) }}</a>
+                @endforeach
+            </div>
+            <div class="nav-tools">
+                <div class="locale-switch" role="group" aria-label="{{ __('site.language') }}">
+
+                    @foreach(['id', 'en'] as $language)
+                        @if(isset($translations) && !isset($translations[$language]))
+                            <span tabindex="0" aria-disabled="true" title="{{ __('site.unavailable') }}" aria-label="{{ strtoupper($language).' — '.__('site.unavailable') }}" class="locale-option muted"><x-site.flag :locale="$language" /><span>{{ strtoupper($language) }}</span></span>
+                        @else
+                            <a lang="{{ $language }}" hreflang="{{ $language }}" @class(['locale-option', 'selected' => $language === app()->getLocale()]) @if($language === app()->getLocale()) aria-current="true" @endif href="{{ isset($translations) ? route('site.show', [$language, $kind, $translations[$language]->slug]) : url(preg_replace('#^/(id|en)(/|$)#', '/'.$language.'$2', request()->getPathInfo())) }}"><x-site.flag :locale="$language" /><span>{{ strtoupper($language) }}</span></a>
+                        @endif
+                    @endforeach
+                </div>
+                <a class="button button-small" href="{{ route('site.contact', app()->getLocale()) }}">{{ __('site.contact') }}<x-site.icon name="arrow-up-right" /></a>
+            </div>
+        </nav>
+    </div>
+</header>
+<main id="main" tabindex="-1">@yield('content')</main>
+<footer class="site-footer">
+    <div class="container footer-grid">
+        <div class="footer-brand">
+            <a @class(['brand', 'brand-custom' => $site->get('logo')]) href="{{ route('site.home', app()->getLocale()) }}"><img src="{{ $site->get('logo') ? asset('storage/'.$site->get('logo')) : asset('brand/logo-white.svg') }}" alt="{{ $site->get('site_name', 'Gavreka') }}" width="166" height="40"></a>
+            <p>{{ $site->get('tagline_'.app()->getLocale(), __('site.tagline')) }}</p>
+            <span class="footer-caption">{{ __('site.footer') }}</span>
+        </div>
+        <div class="footer-column">
+            <p class="footer-label">{{ __('site.explore_label') }}</p>
+            <a href="{{ route('site.page', [app()->getLocale(), 'about']) }}">{{ __('site.about') }}</a>
+            <a href="{{ route('site.index', [app()->getLocale(), 'projects']) }}">{{ __('site.projects') }}</a>
+            <a href="{{ route('site.index', [app()->getLocale(), 'blog']) }}">{{ __('site.blog') }}</a>
+        </div>
+        <div class="footer-column">
+            <p class="footer-label">{{ __('site.connect') }}</p>
+            <a href="{{ route('site.contact', app()->getLocale()) }}">{{ __('site.contact') }}<x-site.icon /></a>
+            @foreach(['github', 'instagram', 'linkedin'] as $social)
+                @if($site->get('social_'.$social))<a href="{{ $site->get('social_'.$social) }}" rel="noopener noreferrer">{{ ucfirst($social) }}<x-site.icon /></a>@endif
+            @endforeach
+        </div>
+    </div>
+    <div class="container footer-bottom"><span>© {{ date('Y') }} {{ $site->get('site_name', 'Gavreka') }}. {{ __('site.rights') }}</span><a href="{{ route('site.page', [app()->getLocale(), 'privacy']) }}">{{ __('site.privacy') }}</a></div>
+</footer>
+@include('website.lightbox')
+</body>
+</html>

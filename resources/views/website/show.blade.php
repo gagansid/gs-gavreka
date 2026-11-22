@@ -1,6 +1,34 @@
 @extends('website.layout')
 @section('title',($item->seo_title ?: $item->title).' — Gavreka')
 @section('description',(string)($item->seo_description ?: $item->excerpt))
-@section('content')<article class="container article"><a class="text-link" href="{{ route('site.index',[app()->getLocale(),$kind]) }}">← {{ __('site.'.$kind) }}</a><p class="eyebrow article-category">{{ $item->content->category?->label ?? __('site.'.$kind) }}</p><h1>{{ $item->title }}</h1><p class="article-excerpt">{{ $item->excerpt }}</p><div class="article-meta"><a href="{{ route('site.author',[app()->getLocale(),$item->content->author_id]) }}">{{ __('site.by') }} {{ $item->content->author?->name }}</a><time>{{ $item->published_at->timezone($site->get('timezone','Asia/Jakarta'))->translatedFormat($site->get('date_format','d M Y')) }}</time></div>@if($item->content->cover_image)<img class="article-cover" src="{{ asset('storage/'.$item->content->cover_image) }}" alt="{{ $item->title }}">@endif<div class="prose">{!! \App\Services\ContentRenderer::render($item->body) !!}</div>
-@if($kind==='projects')@if($item->content->gallery)<div class="project-gallery">@foreach($item->content->gallery as $image)<a href="{{ asset('storage/'.$image) }}"><img loading="lazy" src="{{ asset('storage/'.$image) }}" alt="{{ $item->title }} — {{ $loop->iteration }}"></a>@endforeach</div>@endif<aside class="project-details"><h2>{{ __('site.projects') }}</h2><p><span class="badge">{{ $item->content->status?->label }}</span></p>@if($item->content->technologies)<h3>{{ __('site.technologies') }}</h3><p>{{ implode(' · ',$item->content->technologies) }}</p>@endif<div class="hero-actions">@if($item->content->demo_url)<a class="button" href="{{ $item->content->demo_url }}" rel="noopener noreferrer">{{ __('site.demo') }} ↗</a>@endif @if($item->content->repository_url)<a class="text-link" href="{{ $item->content->repository_url }}" rel="noopener noreferrer">{{ __('site.repository') }} ↗</a>@endif</div>@if($item->content->members->isNotEmpty())<h3>{{ __('site.team') }}</h3>@foreach($item->content->members as $member)<a class="badge" href="{{ route('site.author',[app()->getLocale(),$member->id]) }}">{{ $member->name }}</a>@endforeach @endif</aside>@endif
-<div class="tags">@foreach($item->content->tags as $tag)<a class="badge" href="{{ route('site.tag',[app()->getLocale(),$tag->slug]) }}">#{{ $tag->label }}</a>@endforeach</div></article>@endsection
+@section('content')
+@if($preview ?? false)<div class="container notice" role="status">{{ __('editor.preview_notice') }}</div>@endif
+<div @class(['container project-page' => $kind === 'projects'])>
+<article @class(['article', 'container' => $kind !== 'projects', 'project-main' => $kind === 'projects'])><a class="text-link" href="{{ route('site.index',[app()->getLocale(),$kind]) }}"><x-site.icon name="arrow-left" /> {{ __('site.'.$kind) }}</a><p class="eyebrow article-category">{{ $item->content->category?->label ?? __('site.'.$kind) }}</p><h1 class="page-title">{{ $item->title }}</h1><p class="article-excerpt">{{ $item->excerpt }}</p><div class="article-meta"><a href="{{ route('site.author',[app()->getLocale(),$item->content->author_id]) }}">{{ __('site.by') }} {{ $item->content->author?->name }}</a><time>{{ $item->published_at?->timezone($site->get('timezone','Asia/Jakarta'))?->translatedFormat($site->get('date_format','d M Y')) }}</time></div>@if($item->content->cover_image)<button class="image-trigger cover-trigger" type="button" data-gallery-src="{{ asset('storage/'.$item->content->cover_image) }}" aria-label="{{ __('site.open_image') }}"><img class="article-cover" src="{{ asset('storage/'.$item->content->cover_image) }}" alt="{{ $item->title }}"></button>@endif<div class="prose">{!! \App\Services\ContentRenderer::render($item->body) !!}</div>
+@if($kind==='projects')@if($item->content->gallery)<div class="project-gallery">@foreach($item->content->gallery as $image)<button class="image-trigger" type="button" data-gallery-src="{{ asset('storage/'.$image) }}" aria-label="{{ __('site.open_image') }} {{ $loop->iteration }}"><img loading="lazy" src="{{ asset('storage/'.$image) }}" alt="{{ $item->title }} — {{ $loop->iteration }}"></button>@endforeach</div>@endif@endif
+<div class="tags">@foreach($item->content->tags as $tag)<a class="badge" href="{{ route('site.tag',[app()->getLocale(),$tag->slug]) }}">#{{ $tag->label }}</a>@endforeach</div></article>
+@if($kind === 'projects')
+<aside class="project-sidebar">
+    @include('website.project-facts')
+    @if($relatedProjects->isNotEmpty())
+    <section class="related-projects" aria-labelledby="related-projects-title">
+        <p class="eyebrow">{{ __('site.keep_exploring') }}</p>
+        <h2 id="related-projects-title">{{ __('site.other_projects') }}</h2>
+        @foreach($relatedProjects as $related)
+        <a class="related-project" href="{{ route('site.show', [app()->getLocale(), 'projects', $related->slug]) }}">
+            @if($related->content->cover_image)
+            <img src="{{ asset('storage/'.$related->content->cover_image) }}" alt="" width="120" height="90" loading="lazy">
+            @else
+            <span class="related-art"><x-site.icon name="layers" /></span>
+            @endif
+            <span><small>{{ $related->content->category?->label ?? __('site.projects') }}</small><strong>{{ $related->title }}</strong></span>
+            <x-site.icon name="arrow-up-right" />
+        </a>
+        @endforeach
+        <a class="text-link" href="{{ route('site.index', [app()->getLocale(), 'projects']) }}">{{ __('site.all_projects') }}<x-site.icon name="arrow-right" /></a>
+    </section>
+    @endif
+</aside>
+@endif
+</div>
+@endsection
