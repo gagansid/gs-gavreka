@@ -12,31 +12,56 @@ use App\Models\ProjectTranslation;
 use App\Models\Tag;
 use App\Models\User;
 use App\Services\ContactProtection;
+use App\Services\PublicProfiles;
 use App\Services\SiteSettings;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
 class SiteController extends Controller
 {
-    private function query(string $kind, string $locale)
+    /** Latest items per section on the home page. */
+    public const HOME_ITEMS = 3;
+
+    /** Other projects suggested beside a project detail page. */
+    public const RELATED_PROJECTS = 3;
+
+    public static function query(string $kind, string $locale)
     {
         $class = $kind === 'blog' ? PostTranslation::class : ProjectTranslation::class;
+        // Eager loads cover everything cards and detail pages read, avoiding per-card queries.
+        $relations = $kind === 'blog' ? ['content.author', 'content.category', 'content.tags'] : ['content.author', 'content.category', 'content.tags', 'content.status', 'content.members'];
 
-        return $class::published()->where('locale', $locale)->with(['content.author', 'content.category', 'content.tags']);
+        return $class::published()->where('locale', $locale)->with($relations)->orderByDesc('first_published_at')->orderByDesc('published_at');
+    }
+
+    public static function perPage(): int
+    {
+        return min(50, max(1, (int) app(SiteSettings::class)->get('posts_per_page', 9)));
+    }
+
+    /** Portable LIKE: escapes the wildcard characters with an explicit ESCAPE clause (SQLite has no default escape). */
+    public static function whereLike($query, array $columns, string $term): void
+    {
+        $pattern = '%'.str_replace(['!', '%', '_'], ['!!', '!%', '!_'], $term).'%';
+        $query->where(function ($q) use ($columns, $pattern) {
+            foreach ($columns as $column) {
+                $q->orWhereRaw($q->getQuery()->getGrammar()->wrap($column)." LIKE ? ESCAPE '!'", [$pattern]);
+            }
+        });
     }
 
     public function home(string $locale)
     {
-        return view('website.home', ['posts' => $this->query('blog', $locale)->latest('published_at')->limit(3)->get(), 'projects' => $this->query('projects', $locale)->latest('published_at')->limit(3)->get()]);
+        return view('website.home', ['posts' => self::query('blog', $locale)->limit(self::HOME_ITEMS)->get(), 'projects' => self::query('projects', $locale)->limit(self::HOME_ITEMS)->get()]);
     }
 
     public function index(Request $request, string $locale, string $kind)
     {
         abort_unless(in_array($kind, ['blog', 'projects']), 404);
-        $q = $this->query($kind, $locale);
+        $q = self::query($kind, $locale);
         $search = $request->validate(['q' => 'nullable|string|max:150', 'category' => 'nullable|string|max:150', 'tag' => 'nullable|string|max:150']);
         if ($term = $search['q'] ?? null) {
-            $q->where(fn ($x) => $x->where('title', 'like', '%'.addcslashes($term, '%_\\').'%')->orWhere('excerpt', 'like', '%'.addcslashes($term, '%_\\').'%'));
+            self::whereLike($q, ['title', 'excerpt'], $term);
         }
         if ($slug = $search['category'] ?? null) {
             $q->whereHas('content.category', fn ($x) => $x->where('slug', $slug));
@@ -44,18 +69,17 @@ class SiteController extends Controller
         if ($slug = $search['tag'] ?? null) {
             $q->whereHas('content.tags', fn ($x) => $x->where('slug', $slug));
         }
-        $size = min(50, max(1, (int) app(SiteSettings::class)->get('posts_per_page', 9)));
 
-        return view('website.index', ['items' => $q->latest('published_at')->paginate($size)->withQueryString(), 'kind' => $kind, 'categories' => Category::where('type', $kind === 'blog' ? 'post' : 'project')->get()]);
+        return view('website.index', ['items' => $q->paginate(self::perPage())->withQueryString(), 'kind' => $kind, 'categories' => Category::where('type', $kind === 'blog' ? 'post' : 'project')->get()]);
     }
 
     public function show(string $locale, string $kind, string $slug)
     {
         abort_unless(in_array($kind, ['blog', 'projects']), 404);
-        $item = $this->query($kind, $locale)->where('slug', $slug)->first();
+        $item = self::query($kind, $locale)->where('slug', $slug)->first();
         if (! $item) {
             $alias = DB::table('content_slug_aliases')->where('content_type', $kind === 'blog' ? 'post' : 'project')->where('locale', $locale)->where('slug', $slug)->first();
-            $target = $alias ? $this->query($kind, $locale)->whereKey($alias->translation_id)->first() : null;
+            $target = $alias ? self::query($kind, $locale)->whereKey($alias->translation_id)->first() : null;
             abort_unless($target, 404);
 
             return redirect()->route('site.show', [$locale, $kind, $target->slug], 301)->header('Cache-Control', 'no-store');
@@ -64,7 +88,7 @@ class SiteController extends Controller
         $translations = $item->content->translations()->published()->get()->keyBy('locale');
 
         $relatedProjects = $kind === 'projects'
-            ? $this->query('projects', $locale)->where('id', '!=', $item->id)->latest('published_at')->limit(3)->get()
+            ? self::query('projects', $locale)->where('id', '!=', $item->id)->limit(self::RELATED_PROJECTS)->get()
             : collect();
 
         return view('website.show', compact('item', 'kind', 'translations', 'relatedProjects'));
@@ -80,9 +104,11 @@ class SiteController extends Controller
 
     public function author(string $locale, User $user)
     {
-        abort_unless($user->is_active, 404);
+        abort_unless(PublicProfiles::available([$user->id], $locale), 404);
+        $posts = self::query('blog', $locale)->whereHas('content', fn ($q) => $q->where('author_id', $user->id));
+        $projects = self::query('projects', $locale)->whereHas('content', fn ($q) => $q->where(fn ($w) => $w->where('author_id', $user->id)->orWhereHas('members', fn ($m) => $m->whereKey($user->id))));
 
-        return view('website.author', ['author' => $user, 'posts' => $this->query('blog', $locale)->whereHas('content', fn ($q) => $q->where('author_id', $user->id))->latest('published_at')->get(), 'projects' => $this->query('projects', $locale)->whereHas('content', fn ($q) => $q->where('author_id', $user->id)->orWhereHas('members', fn ($m) => $m->whereKey($user->id)))->get()]);
+        return view('website.author', ['author' => $user, 'posts' => $posts->paginate(self::perPage(), ['*'], 'posts_page')->withQueryString(), 'projects' => $projects->paginate(self::perPage(), ['*'], 'projects_page')->withQueryString()]);
     }
 
     public function contact(string $locale)
@@ -101,6 +127,9 @@ class SiteController extends Controller
 
     public function tag(string $locale, Tag $tag)
     {
-        return view('website.tag', ['tag' => $tag, 'posts' => $this->query('blog', $locale)->whereHas('content.tags', fn ($q) => $q->whereKey($tag->id))->get(), 'projects' => $this->query('projects', $locale)->whereHas('content.tags', fn ($q) => $q->whereKey($tag->id))->get()]);
+        $posts = self::query('blog', $locale)->whereHas('content.tags', fn ($q) => $q->whereKey($tag->id));
+        $projects = self::query('projects', $locale)->whereHas('content.tags', fn ($q) => $q->whereKey($tag->id));
+
+        return view('website.tag', ['tag' => $tag, 'posts' => $posts->paginate(self::perPage(), ['*'], 'posts_page')->withQueryString(), 'projects' => $projects->paginate(self::perPage(), ['*'], 'projects_page')->withQueryString()]);
     }
 }

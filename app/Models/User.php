@@ -59,6 +59,21 @@ class User extends Authenticatable implements FilamentUser, HasAppAuthentication
         return $this->hasRole('Owner') && ! static::role('Owner')->where('is_active', true)->whereKeyNot($this->getKey())->exists();
     }
 
+    public function authoredPosts()
+    {
+        return $this->hasMany(Post::class, 'author_id');
+    }
+
+    public function authoredProjects()
+    {
+        return $this->hasMany(Project::class, 'author_id');
+    }
+
+    public function memberProjects()
+    {
+        return $this->belongsToMany(Project::class);
+    }
+
     public function getAppAuthenticationSecret(): ?string
     {
         return $this->app_authentication_secret;

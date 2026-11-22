@@ -8,7 +8,7 @@
             <div class="project-fact"><dt>{{ __('site.project_links') }}</dt><dd class="project-links">@if($item->content->demo_url)<a class="button" href="{{ $item->content->demo_url }}" rel="noopener noreferrer">{{ __('site.demo') }}<x-site.icon /></a>@endif @if($item->content->repository_url)<a class="text-link" href="{{ $item->content->repository_url }}" rel="noopener noreferrer">{{ __('site.repository') }}<x-site.icon /></a>@endif</dd></div>
         @endif
         @if($item->content->members->isNotEmpty())
-            <div class="project-fact"><dt>{{ __('site.team') }}</dt><dd>@foreach($item->content->members as $member)<a class="project-member" href="{{ route('site.author', [app()->getLocale(), $member->id]) }}"><span class="member-initial" aria-hidden="true">{{ Str::upper(Str::substr($member->name, 0, 1)) }}</span>{{ $member->name }}</a>@endforeach</dd></div>
+            <div class="project-fact"><dt>{{ __('site.team') }}</dt><dd>@foreach($item->content->members as $member)@if(in_array((string) $member->id, $profiles ?? [], true))<a class="project-member" href="{{ route('site.author', [app()->getLocale(), $member->id]) }}"><span class="member-initial" aria-hidden="true">{{ Str::upper(Str::substr($member->name, 0, 1)) }}</span>{{ $member->name }}</a>@else<span class="project-member"><span class="member-initial" aria-hidden="true">{{ Str::upper(Str::substr($member->name, 0, 1)) }}</span>{{ $member->name }}</span>@endif @endforeach</dd></div>
         @endif
     </dl>
 </section>

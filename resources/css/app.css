@@ -222,7 +222,8 @@ input:disabled, select:disabled, textarea:disabled { opacity: .65; background-co
 .project-fact dd { margin: 0; display: flex; align-items: center; flex-wrap: wrap; gap: var(--public-space-2); min-width: 0; }
 .technology-chip { background: var(--paper); border-radius: 4px; padding: 4px 8px; font-size: 12px; line-height: 1.5; overflow-wrap: anywhere; }
 .project-member { display: inline-flex; align-items: center; gap: var(--public-space-2); min-height: 32px; font-size: var(--public-text-label); color: var(--brand); overflow-wrap: anywhere; }
-.project-member:hover { text-decoration: underline; text-underline-offset: 4px; }
+a.project-member:hover { text-decoration: underline; text-underline-offset: 4px; }
+span.project-member { color: inherit; }
 .member-initial { display: grid; place-items: center; width: 28px; height: 28px; flex: none; border-radius: 50%; background: var(--brand-tint); font-size: 12px; }
 .badge { display: inline-flex; align-items: center; background: var(--brand-tint); color: var(--brand); font-size: 12px; line-height: 1.5; border-radius: 4px; padding: 4px 8px; overflow-wrap: anywhere; }
 .tags { margin-top: var(--public-space-6); display: flex; flex-wrap: wrap; gap: var(--public-space-2); }

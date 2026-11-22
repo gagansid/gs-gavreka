@@ -8,10 +8,16 @@ use Illuminate\Support\Facades\Schema;
 
 class SiteSettings
 {
+    /** Once the table exists it stays; avoids a schema query on every get() call during rendering. */
+    private static bool $tableReady = false;
+
     public function all(): array
     {
-        if (! Schema::hasTable('settings')) {
-            return [];
+        if (! self::$tableReady) {
+            if (! Schema::hasTable('settings')) {
+                return [];
+            }
+            self::$tableReady = true;
         }
 
         return Cache::remember('gavreka.settings', 300, fn () => Setting::where('is_secret', false)->get()->pluck('value', 'key')->all());

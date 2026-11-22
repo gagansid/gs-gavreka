@@ -9,7 +9,7 @@
                 @endif
             </a>
             <div class="card-body">
-                <div class="card-meta"><span>{{ $item->content->category?->label ?? __('site.'.$kind) }}</span><time datetime="{{ $item->published_at->toAtomString() }}">{{ $item->published_at->timezone($site->get('timezone', 'Asia/Jakarta'))->translatedFormat($site->get('date_format', 'd M Y')) }}</time></div>
+                <div class="card-meta"><span>{{ $item->content->category?->label ?? __('site.'.$kind) }}</span><time datetime="{{ $item->publicDate()?->toAtomString() }}">{{ $item->publicDate()?->timezone($site->get('timezone', 'Asia/Jakarta'))->translatedFormat($site->get('date_format', 'd M Y')) }}</time></div>
                 <h3><a href="{{ route('site.show', [app()->getLocale(), $kind, $item->slug]) }}">{{ $item->title }}</a></h3>
                 <p>{{ Str::limit($item->excerpt, 150) }}</p>
                 <div class="card-bottom"><span>{{ $item->content->author?->name }}</span><a class="card-read" aria-label="{{ __('site.view_content', ['title' => $item->title]) }}" href="{{ route('site.show', [app()->getLocale(), $kind, $item->slug]) }}"><x-site.icon /></a></div>
