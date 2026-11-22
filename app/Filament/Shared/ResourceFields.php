@@ -17,6 +17,7 @@ use App\Services\MediaLibrary;
 use App\Services\SiteSettings;
 use App\Support\Locales;
 use App\Support\UploadLimits;
+use App\Support\VideoEmbed;
 use Filament\Forms\Components\CheckboxList;
 use Filament\Forms\Components\DateTimePicker;
 use Filament\Forms\Components\FileUpload;
@@ -140,6 +141,12 @@ class ResourceFields
                         ->default(fn () => ProjectStatus::where('code', 'in_development')->value('id'))->required(),
                     TextInput::make('demo_url')->label(__('admin.demo_url'))->url()->rules(['url:http,https'])->maxLength(255)->prefixIcon(Heroicon::OutlinedGlobeAlt),
                     TextInput::make('repository_url')->label(__('admin.repository_url'))->url()->rules(['url:http,https'])->maxLength(255)->prefixIcon(Heroicon::OutlinedCodeBracket),
+                    TextInput::make('video_url')->label(__('admin.video_url'))->helperText(__('admin.video_url_help'))->url()->maxLength(255)->prefixIcon(Heroicon::OutlinedPlayCircle)
+                        ->rule(fn () => function (string $attribute, mixed $value, \Closure $fail) {
+                            if (filled($value) && ! VideoEmbed::valid((string) $value)) {
+                                $fail(__('admin.video_url_invalid'));
+                            }
+                        }),
                     self::image('gallery')->multiple()->maxFiles(MediaLibrary::GALLERY_MAX)->reorderable(),
                     Select::make('gallery_media_ids')->label(__('fields.gallery_from_library'))->options(fn () => MediaLibrary::options())->multiple()->searchable()
                         ->visible(fn () => auth()->user()->can('media.view')),

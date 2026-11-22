@@ -103,5 +103,6 @@
 </footer>
 <button class="back-to-top" type="button" data-back-to-top aria-label="{{ __('site.back_to_top') }}" title="{{ __('site.back_to_top') }}"><x-site.icon name="arrow-up" /></button>
 <div class="toast-region" data-toast-region role="status" aria-live="polite"></div>
+@include('website.media-viewer')
 </body>
 </html>

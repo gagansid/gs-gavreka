@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Models\Concerns\HasPresentation;
 use App\Services\TrashedSlugs;
+use App\Support\VideoEmbed;
 use Illuminate\Validation\ValidationException;
 
 class Project extends BusinessModel
@@ -38,6 +39,10 @@ class Project extends BusinessModel
         static::saving(function ($m) {
             if ($m->category_id && ! Category::whereKey($m->category_id)->where('type', 'project')->exists()) {
                 throw ValidationException::withMessages(['category_id' => __('workflow.category_type')]);
+            }
+            // Only whitelisted YouTube/Vimeo links: the public page rebuilds the embed URL from the validated id.
+            if (filled($m->video_url) && ! VideoEmbed::valid($m->video_url)) {
+                throw ValidationException::withMessages(['video_url' => __('admin.video_url_invalid')]);
             }
         });
     }
