@@ -9,7 +9,7 @@
     @if($surface === 'login')
         <x-filament::button type="button" color="gray" size="sm" data-turnstile-retry hidden>{{ __('turnstile.retry') }}</x-filament::button>
     @else
-        <button type="button" class="button button-outline" data-turnstile-retry hidden>{{ __('turnstile.retry') }}</button>
+        <button type="button" class="btn btn-secondary" data-turnstile-retry hidden>{{ __('turnstile.retry') }}</button>
     @endif
     <noscript>{{ __('turnstile.no_script') }}</noscript>
 </div>
