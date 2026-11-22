@@ -19,6 +19,7 @@
             'label' => __('permissions.'.$action),
             'locked' => $disabled || $field->isOptionDisabled($id, $name),
             'sort' => ($index = array_search($action, $actionOrder, true)) === false ? 100 : $index,
+            'col' => \App\Filament\Shared\PermissionCatalog::column($name),
         ];
     }
     $position = fn (string $module) => ($index = array_search($module, $moduleOrder, true)) === false ? 99 : $index;
@@ -89,7 +90,7 @@
                     </header>
                     <div class="gv-permission-options">
                         <template x-for="item in group.items" x-bind:key="item.id">
-                            <label class="gv-permission-check" x-show="itemVisible(group, item)"
+                            <label class="gv-permission-check" x-show="itemVisible(group, item)" x-bind:style="{ '--col': item.col || 'auto' }"
                                 x-bind:class="{ 'gv-locked': item.locked }" x-bind:title="item.locked ? @js(__('admin.permission_locked')) : item.name">
                                 <input type="checkbox" class="fi-checkbox-input" x-bind:value="item.id" x-model="state" x-bind:disabled="item.locked">
                                 <span x-text="item.label"></span>

@@ -9,6 +9,18 @@ final class PermissionCatalog
 
     public const ACTIONS = ['access', 'view', 'view_all', 'create', 'update', 'delete', 'restore', 'force_delete', 'submit', 'review', 'publish', 'reply'];
 
+    /**
+     * Column (1–7) per action so the same action lines up vertically in every module: CRUD actions fill a
+     * fixed row; workflow actions start the next row. Unknown actions flow into the next free cell.
+     */
+    public const COLUMNS = ['access' => 1, 'view' => 1, 'view_all' => 2, 'create' => 3, 'update' => 4, 'delete' => 5, 'restore' => 6, 'force_delete' => 7,
+        'submit' => 1, 'review' => 2, 'publish' => 3, 'reply' => 1];
+
+    public static function column(string $name): ?int
+    {
+        return self::COLUMNS[self::action($name)] ?? null;
+    }
+
     public static function module(string $name): string
     {
         return explode('.', $name)[0];

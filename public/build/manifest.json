@@ -13,7 +13,7 @@
     ]
   },
   "resources/css/filament/admin/theme.css": {
-    "file": "assets/theme--l7eoOvw.css",
+    "file": "assets/theme-fxqb0GN9.css",
     "src": "resources/css/filament/admin/theme.css",
     "isEntry": true,
     "name": "theme",
@@ -22,7 +22,7 @@
     ]
   },
   "resources/js/admin.js": {
-    "file": "assets/admin-KY0QBbo2.js",
+    "file": "assets/admin-ycNgXe6b.js",
     "name": "admin",
     "src": "resources/js/admin.js",
     "isEntry": true,

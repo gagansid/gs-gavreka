@@ -1268,11 +1268,11 @@
     height: 16px;
 }
 
-/* ---------- Tombol aksi baris: 32px seperti kontrol lain (L6), ikon garis 14px, abu ---------- */
+/* ---------- Tombol aksi baris: kotak 28px di tengah sel (hover tidak memenuhi sel), ikon garis 14px, abu ---------- */
 .fi-ta-cell .fi-ta-actions .fi-icon-btn,
 .fi-ta-cell .fi-ta-actions .fi-dropdown-trigger .fi-icon-btn {
-    width: var(--control-h);
-    height: var(--control-h);
+    width: 28px;
+    height: 28px;
     margin: 0;
     border-radius: var(--radius);
     color: var(--text-muted);
@@ -1310,7 +1310,8 @@
 
 .fi-ta-cell:has(> .fi-ta-actions),
 .fi-ta-actions-cell {
-    padding-block: 0;
+    padding-block: 6px;
+    vertical-align: middle;
 }
 
 /* Semantic action tint, shared by pointer hover and keyboard focus. */
@@ -1654,6 +1655,8 @@ select.fi-select-input {
 .fi-select-input .fi-select-input-ctn-multiple .fi-select-input-value-ctn {
     min-height: var(--control-h);
     align-items: center;
+    /* One row of 22px chips fits the 32px control; extra rows still grow the field. */
+    padding-block: 2px;
 }
 
 .fi-select-input .fi-select-input-value-ctn,

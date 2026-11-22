@@ -1,4 +1,17 @@
 @import '../../shared/controls.css';
+
+/* Admin uses the small control size for every button and field (32px, icon 16px). Touch screens keep a
+   slightly taller target and 16px text so iOS does not zoom into focused fields. Public site is unaffected. */
+:root {
+    --control-height: 32px;
+    --control-icon: 16px;
+}
+@media (max-width: 700px), (pointer: coarse) {
+    :root {
+        --control-height: 36px;
+        --control-font: 16px;
+    }
+}
 /*
  * Design tokens — sumber: docs/standards/ui/design-tokens.md (turunan gs-task-tracker:
  * public/assets/css/gentelella.css + brand.css). Nilai baru WAJIB ditambahkan ke dokumen tersebut lebih dulu.

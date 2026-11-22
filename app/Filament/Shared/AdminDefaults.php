@@ -17,6 +17,8 @@ use Filament\Notifications\Notification;
 use Filament\Pages\BasePage;
 use Filament\Schemas\Components\Form;
 use Filament\Support\Enums\Alignment;
+use Filament\Support\Enums\IconPosition;
+use Filament\Support\Enums\Size;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Enums\FiltersLayout;
 use Filament\Tables\Enums\FiltersResetActionPosition;
@@ -32,6 +34,20 @@ use Illuminate\Validation\ValidationException;
 final class AdminDefaults
 {
     public const PAGE_OPTIONS = [5, 10, 25, 50, 100];
+
+    /** Default start-edge icon per action name (form, modal, page header and table actions). */
+    public const ACTION_ICONS = [
+        'create' => Heroicon::OutlinedPlus, 'save' => Heroicon::OutlinedCheck, 'submit' => Heroicon::OutlinedCheck,
+        'cancel' => Heroicon::OutlinedXMark, 'close' => Heroicon::OutlinedXMark, 'edit' => Heroicon::OutlinedPencilSquare,
+        'view' => Heroicon::OutlinedEye, 'delete' => Heroicon::OutlinedTrash, 'forceDelete' => Heroicon::OutlinedTrash,
+        'restore' => Heroicon::OutlinedArrowUturnLeft, 'reset' => Heroicon::OutlinedArrowPath, 'resetFilters' => Heroicon::OutlinedArrowPath,
+        'applyFilters' => Heroicon::OutlinedFunnel, 'filter' => Heroicon::OutlinedFunnel, 'markRead' => Heroicon::OutlinedCheck,
+        'test_email' => Heroicon::OutlinedPaperAirplane, 'reply' => Heroicon::OutlinedPaperAirplane, 'authenticate' => Heroicon::OutlinedArrowRightEndOnRectangle,
+        'request' => Heroicon::OutlinedPaperAirplane, 'resetPassword' => Heroicon::OutlinedKey, 'logout' => Heroicon::OutlinedArrowLeftStartOnRectangle,
+        'saveWorkingCopy' => Heroicon::OutlinedDocumentDuplicate, 'recoverWorkingCopy' => Heroicon::OutlinedArrowUturnLeft, 'discardWorkingCopy' => Heroicon::OutlinedTrash,
+        'viewWorkingCopy' => Heroicon::OutlinedEye, 'enable' => Heroicon::OutlinedShieldCheck, 'disable' => Heroicon::OutlinedShieldExclamation,
+        'regenerateRecoveryCodes' => Heroicon::OutlinedArrowPath, 'confirm' => Heroicon::OutlinedCheck, 'back' => Heroicon::OutlinedArrowLeft,
+    ];
 
     public static function apply(): void
     {
@@ -69,9 +85,15 @@ final class AdminDefaults
             ->falseLabel(__('admin.trash_only'))
             ->native(false));
 
-        Action::configureUsing(fn (Action $action) => $action
-            ->modalAlignment(Alignment::Start)
-            ->modalFooterActionsAlignment(Alignment::End));
+        // Every admin button is small with an icon on the start edge; an explicit icon set later still wins.
+        Action::configureUsing(function (Action $action) {
+            $action->size(Size::Small)->iconPosition(IconPosition::Before)
+                ->modalAlignment(Alignment::Start)
+                ->modalFooterActionsAlignment(Alignment::End);
+            if (blank($action->getIcon()) && ($icon = self::ACTION_ICONS[$action->getName()] ?? null)) {
+                $action->icon($icon);
+            }
+        });
 
         CreateAction::configureUsing(fn (CreateAction $action) => $action
             ->label(__('ui.add'))
@@ -99,7 +121,7 @@ final class AdminDefaults
             ->modalDescription(fn (DeleteAction $action) => __('admin.delete_question', ['label' => self::singular($action->getModel())]))
             ->modalIconColor('danger')
             // The row icon is gray; the confirming button is always destructive.
-            ->modalSubmitAction(fn (Action $action) => $action->color('danger'))
+            ->modalSubmitAction(fn (Action $action) => $action->color('danger')->icon(Heroicon::OutlinedTrash))
             ->modalSubmitActionLabel(__('admin.delete')));
 
         RestoreAction::configureUsing(fn (RestoreAction $action) => $action
@@ -107,7 +129,7 @@ final class AdminDefaults
             ->icon(Heroicon::OutlinedArrowUturnLeft)
             ->modalIcon(Heroicon::OutlinedArrowUturnLeft)
             ->modalDescription(fn (RestoreAction $action) => __('admin.restore_question', ['label' => self::singular($action->getModel())]))
-            ->modalSubmitAction(fn (Action $action) => $action->color('primary'))
+            ->modalSubmitAction(fn (Action $action) => $action->color('primary')->icon(Heroicon::OutlinedArrowUturnLeft))
             ->modalSubmitActionLabel(__('admin.restore')));
 
         ForceDeleteAction::configureUsing(fn (ForceDeleteAction $action) => $action
@@ -116,7 +138,7 @@ final class AdminDefaults
             ->modalIcon(Heroicon::OutlinedExclamationTriangle)
             ->modalDescription(fn (ForceDeleteAction $action) => __('admin.force_delete_question', ['label' => self::singular($action->getModel())]))
             ->modalIconColor('danger')
-            ->modalSubmitAction(fn (Action $action) => $action->color('danger'))
+            ->modalSubmitAction(fn (Action $action) => $action->color('danger')->icon(Heroicon::OutlinedTrash))
             ->modalSubmitActionLabel(__('admin.force_delete'))
             // Model guards (records in use, referenced users) explain why the record stays.
             ->using(function (Model $record, ForceDeleteAction $action) {

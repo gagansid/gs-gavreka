@@ -174,3 +174,11 @@ Pembaruan pagination: nomor halaman dibatasi maksimal tiga di sekitar halaman ak
 - Dibangun dengan `gv-card` + `gv-mini-table` + badge bersama; tanpa action yang mengubah data. Perintah CLI ditampilkan sebagai teks bantuan (`gv-cli`).
 - Tabel lebar dibungkus `gv-table-scroll` (position relative + scroll horizontal di dalam kartu, bukan halaman); kolom pertama matriks sticky.
 - Urutan modul/aksi permission berasal dari `PermissionCatalog` (dipakai juga oleh pemilih permission di form Role).
+
+### Ukuran kecil dan ikon aksi (23 November 2026)
+
+- Semua tombol dan field admin memakai ukuran kecil: `--control-height` 32px (ikon 16px) dari `tokens.css`; layar sentuh/≤700px 36px dengan teks 16px agar iOS tidak memperbesar field. Website publik tidak terpengaruh.
+- Setiap action berukuran `Size::Small` dengan ikon di kiri. Ikon bawaan per nama action ada di `AdminDefaults::ACTION_ICONS` (Simpan ✓, Batal ×, Tambah +, Hapus, Pulihkan, Terapkan filter, Kirim, dst.); ikon eksplisit pada action tetap menang. Tombol konfirmasi modal Hapus/Pulihkan/Hapus permanen memakai ikon aksinya.
+- Aksi baris tabel: kotak 28px di tengah sel dengan sel berpadding 6px, sehingga sorotan hover tidak memenuhi sel.
+- Pemilih permission: tujuh kolom tetap di layar lebar (`PermissionCatalog::COLUMNS`) sehingga aksi yang sama sejajar vertikal di setiap modul; aksi workflow memulai baris berikutnya. Label dan checkbox rata tengah vertikal.
+- Kalender: klik ikon kalender membuka panel tanggal (`resources/js/datepicker.js`), sama seperti klik isi field.
