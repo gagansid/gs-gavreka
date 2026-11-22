@@ -91,7 +91,7 @@ class SiteController extends Controller
     /** Site-wide search over published articles and projects in the active locale (title, excerpt, body). */
     public function search(Request $request, string $locale)
     {
-        $term = trim((string) ($request->validate(['q' => 'nullable|string|max:150'])['q'] ?? ''));
+        $term = trim((string) ($request->validate(['q' => 'nullable|string|max:150'], [], ['q' => __('site.search_label')])['q'] ?? ''));
         $results = null;
         if (mb_strlen($term) >= 2) {
             $ids = function (string $kind) use ($locale, $term) {

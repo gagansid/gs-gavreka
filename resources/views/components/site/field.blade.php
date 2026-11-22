@@ -5,7 +5,7 @@
 @props(['name', 'label', 'type' => 'text', 'multiline' => false, 'autocomplete' => 'off', 'inputmode' => null, 'minlength' => null, 'maxlength' => null, 'rules' => 'required', 'hint' => null, 'counter' => null, 'wide' => false])
 @php
     $error = $errors->first($name);
-    $attribute = \Illuminate\Support\Str::lower($label);
+    $attribute = $label;
     $messages = array_filter([
         'required' => __('validation.required', ['attribute' => $attribute]),
         'email' => str_contains($rules, 'email') ? __('validation.email', ['attribute' => $attribute]) : null,

@@ -37,4 +37,10 @@ class ContactRequest extends FormRequest
     {
         return ['form_token.required' => __('site.contact_expired')];
     }
+
+    /** Field names in the page language, so server messages read exactly like the client-side ones. */
+    public function attributes(): array
+    {
+        return ['name' => __('site.name'), 'email' => __('site.email'), 'subject' => __('site.subject'), 'message' => __('site.message')];
+    }
 }

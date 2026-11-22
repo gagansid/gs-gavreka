@@ -52,7 +52,7 @@
                         <x-site.field name="name" :label="__('site.name')" autocomplete="name" maxlength="150" />
                         <x-site.field name="email" type="email" :label="__('site.email')" autocomplete="email" inputmode="email" maxlength="254" rules="required|email" />
                         <x-site.field name="subject" :label="__('site.subject')" maxlength="200" wide />
-                        <x-site.field name="message" :label="__('site.message')" multiline minlength="10" maxlength="10000" counter="10000" rules="required|links" wide />
+                        <x-site.field name="message" :label="__('site.message')" multiline minlength="10" maxlength="10000" counter="10000" rules="required|min|links" wide />
                     </div>
                     <div class="honeypot" aria-hidden="true" inert><label>{{ __('site.honeypot_label') }}<input type="text" name="website" tabindex="-1" autocomplete="off"></label></div>
                     @if(app(\App\Services\Turnstile::class)->enabled('contact'))

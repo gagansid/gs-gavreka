@@ -1,5 +1,6 @@
 import './turnstile';
 import { initBackToTop } from './public/back-to-top';
+import { initForms } from './public/forms';
 import { initHeader } from './public/header';
 import { initImageFallbacks } from './public/images';
 import { initMenu } from './public/menu';
@@ -13,6 +14,7 @@ initHeader();
 initMenu();
 initImageFallbacks();
 initSearchClear();
+initForms();
 initCopyButtons();
 initBackToTop();
 initToc();
