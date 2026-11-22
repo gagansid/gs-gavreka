@@ -264,6 +264,36 @@
     height: 18px;
 }
 
+/* Notification count: a small solid pill on the bell's top-right corner;
+   the button keeps extra end margin so the pill never overlaps the neighbouring theme/user controls. */
+.fi-topbar .fi-topbar-database-notifications-btn {
+    margin-inline-end: 8px;
+}
+
+.fi-topbar .fi-icon-btn .fi-icon-btn-badge-ctn {
+    top: 1px;
+    inset-inline-start: auto;
+    inset-inline-end: -6px;
+    --tw-translate-x: 0;
+    --tw-translate-y: 0;
+    translate: none;
+    background: transparent;
+    pointer-events: none;
+}
+
+.fi-topbar .fi-icon-btn .fi-icon-btn-badge-ctn .fi-badge {
+    min-width: 16px;
+    height: 16px;
+    padding: 0 4px;
+    border-radius: 8px;
+    background: var(--primary-btn);
+    box-shadow: 0 0 0 2px var(--bg-surface);
+    color: #fff;
+    font-size: 10px;
+    font-weight: 600;
+    line-height: 16px;
+}
+
 /* Pencarian rata kiri, selebar 300px (HP: mengisi ruang kosong) */
 .fi-topbar-end {
     flex: 1;
