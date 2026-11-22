@@ -349,6 +349,7 @@ class GavrekaTest extends TestCase
 
     public function test_inactive_account_is_denied_and_mfa_secret_is_encrypted(): void
     {
+        $this->user(); // keeps an active recovery Owner; the last one cannot be deactivated
         $u = $this->user();
         $u->saveAppAuthenticationSecret('abcdefghijklmnop');
         $this->assertSame('abcdefghijklmnop', $u->fresh()->getAppAuthenticationSecret());

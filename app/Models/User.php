@@ -33,7 +33,15 @@ class User extends Authenticatable implements FilamentUser, HasAppAuthentication
 
     protected static function booted(): void
     {
+        static::updating(function ($user) {
+            if ($user->isDirty('is_active') && ! $user->is_active && $user->isLastActiveOwner()) {
+                throw ValidationException::withMessages(['data.is_active' => __('workflow.owner_required')]);
+            }
+        });
         static::deleting(function ($user) {
+            if ($user->getRawOriginal('is_active') && $user->isLastActiveOwner()) {
+                throw ValidationException::withMessages(['user' => __('workflow.owner_required')]);
+            }
             if (! $user->isForceDeleting()) {
                 return;
             }
@@ -43,6 +51,12 @@ class User extends Authenticatable implements FilamentUser, HasAppAuthentication
             // Private per-account working copies cannot be opened by anyone else; remove them explicitly.
             EditorDraft::where('user_id', $user->id)->delete();
         });
+    }
+
+    /** The recovery Owner cannot be deactivated, deleted or lose the role (see RoleAssignments). */
+    public function isLastActiveOwner(): bool
+    {
+        return $this->hasRole('Owner') && ! static::role('Owner')->where('is_active', true)->whereKeyNot($this->getKey())->exists();
     }
 
     public function getAppAuthenticationSecret(): ?string

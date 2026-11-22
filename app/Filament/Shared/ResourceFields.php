@@ -213,7 +213,13 @@ class ResourceFields
                     ->helperText(fn ($operation) => $operation === 'edit' ? __('fields.password_keep') : __('fields.password_rule')),
                 $locale(),
                 Select::make('roles')->label(__('admin.roles'))->relationship('roles', 'name')->multiple()->preload()->required()
-                    ->disabled(fn () => ! auth()->user()->can('access.update'))->dehydrated(fn () => auth()->user()->can('access.update')),
+                    ->disabled(fn () => ! auth()->user()->can('access.update'))->dehydrated(fn () => auth()->user()->can('access.update'))
+                    ->rule(fn ($record) => function (string $attribute, $value, \Closure $fail) use ($record) {
+                        if ($locked = RoleAssignments::lockedChanges($record, (array) $value)) {
+                            $fail(__('workflow.role_assign_denied', ['roles' => implode(', ', $locked)]));
+                        }
+                    })
+                    ->saveRelationshipsUsing(fn ($record, ?array $state) => RoleAssignments::sync($record, $state ?? [])),
                 Toggle::make('is_active')->label(__('admin.active'))->default(true)->disabled(fn ($record) => $record?->id === auth()->id()),
             ];
         }

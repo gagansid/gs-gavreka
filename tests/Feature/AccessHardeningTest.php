@@ -3,7 +3,10 @@
 namespace Tests\Feature;
 
 use App\Filament\Resources\PublicationStatusTransitionHandlers\CreateRecord as CreateTransition;
+use App\Filament\Resources\UserHandlers\EditRecord;
 use App\Filament\Resources\UserHandlers\ListRecords;
+use App\Filament\Shared\RoleAssignments;
+use App\Models\Activity;
 use App\Models\ContactMessage;
 use App\Models\EditorDraft;
 use App\Models\Media;
@@ -13,6 +16,7 @@ use App\Models\Project;
 use App\Models\ProjectStatus;
 use App\Models\PublicationStatus;
 use App\Models\PublicationStatusTransition;
+use App\Models\Role;
 use App\Models\Tag;
 use App\Models\User;
 use App\Services\UserReferences;
@@ -184,5 +188,63 @@ class AccessHardeningTest extends TestCase
             ->callTableAction(ForceDeleteAction::class, User::withTrashed()->find($user->id))
             ->assertNotified(__('admin.force_delete_blocked'));
         $this->assertNotNull(User::withTrashed()->find($user->id));
+    }
+
+    private function roleId(string $name): string
+    {
+        return Role::where('name', $name)->value('id');
+    }
+
+    public function test_non_owner_access_manager_cannot_grant_or_revoke_owner_or_escalate(): void
+    {
+        $manager = Role::create(['name' => 'Access Manager', 'guard_name' => 'web']);
+        $manager->syncPermissions(['dashboard.access', 'access.update', 'access.view', 'users.view', 'users.view_all', 'users.update', 'publication.submit', 'media.view', 'media.create', 'media.update', 'media.delete', 'media.restore', 'posts.view', 'posts.create', 'posts.update', 'posts.delete', 'posts.restore']);
+        $actor = $this->user('Access Manager');
+        $target = $this->user('Creator');
+        $owner = $this->user();
+        $this->actingAs($actor);
+        $edit = EditRecord::class;
+
+        Livewire::test($edit, ['record' => $target->id])->fillForm(['roles' => [$this->roleId('Creator'), $this->roleId('Owner')]])->call('save')->assertHasFormErrors(['roles']);
+        Livewire::test($edit, ['record' => $target->id])->fillForm(['roles' => [$this->roleId('Admin')]])->call('save')->assertHasFormErrors(['roles']);
+        $this->assertFalse($target->fresh()->hasRole('Owner'));
+        Livewire::test($edit, ['record' => $owner->id])->fillForm(['roles' => [$this->roleId('Content Writer')]])->call('save')->assertHasFormErrors(['roles']);
+        $this->assertTrue($owner->fresh()->hasRole('Owner'));
+
+        // Roles whose permissions the actor fully holds stay assignable; locked roles are kept untouched.
+        $writer = $this->user('Content Writer');
+        Livewire::test($edit, ['record' => $writer->id])->fillForm(['roles' => [$this->roleId('Content Writer'), $this->roleId('Access Manager')]])->call('save')->assertHasNoFormErrors();
+        $this->assertTrue($writer->fresh()->hasRole('Access Manager'));
+
+        $this->expectException(ValidationException::class);
+        RoleAssignments::sync($target->fresh(), [$this->roleId('Owner')]);
+    }
+
+    public function test_owner_can_grant_owner_and_last_active_owner_is_protected(): void
+    {
+        $owner = $this->user();
+        $this->actingAs($owner);
+        $edit = EditRecord::class;
+
+        Livewire::test($edit, ['record' => $owner->id])->fillForm(['roles' => [$this->roleId('Admin')]])->call('save')->assertHasErrors(['data.roles']);
+        $this->assertTrue($owner->fresh()->hasRole('Owner'));
+
+        foreach ([fn () => $owner->fresh()->update(['is_active' => false]), fn () => $owner->fresh()->delete()] as $attempt) {
+            try {
+                $attempt();
+                $this->fail('The last active Owner must be protected.');
+            } catch (ValidationException $e) {
+                $this->assertSame(__('workflow.owner_required'), collect($e->errors())->flatten()->first());
+            }
+        }
+        $this->assertTrue($owner->fresh()->is_active);
+        $this->assertNull($owner->fresh()->deleted_at);
+
+        $second = $this->user('Editor');
+        Livewire::test($edit, ['record' => $second->id])->fillForm(['roles' => [$this->roleId('Owner')]])->call('save')->assertHasNoFormErrors();
+        $this->assertTrue($second->fresh()->hasRole('Owner'));
+        Livewire::test($edit, ['record' => $owner->id])->fillForm(['roles' => [$this->roleId('Admin')]])->call('save')->assertHasNoFormErrors();
+        $this->assertFalse($owner->fresh()->hasRole('Owner'));
+        $this->assertTrue(Activity::where('event', 'relations_updated')->where('subject_id', $owner->id)->exists());
     }
 }

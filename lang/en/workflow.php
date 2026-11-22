@@ -15,6 +15,7 @@ return [
     'owner_rename' => 'The Owner role cannot be renamed.',
     'owner_required' => 'At least one active Owner is required.',
     'publish_permission_required' => 'Transitions to Published or Scheduled must use the publication.publish permission.',
+    'role_assign_denied' => 'You cannot grant or revoke these roles: :roles. The Owner role can only be managed by an Owner, and other roles only by users who hold all of their permissions.',
     'user_referenced' => 'This user cannot be permanently deleted because they are still referenced by: :references. Deactivate the account or reassign those references first.',
     'user_references' => [
         'content' => 'articles/projects as author',
