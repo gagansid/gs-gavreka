@@ -51,3 +51,16 @@ Cloudflare Turnstile opsional: verifikasi server wajib saat aktif, key privat te
 ## Perangkat editorial (8 November 2026)
 
 Artikel/proyek menyediakan salinan teks privat terenkripsi, perlindungan konflik editor, preview tersimpan berizin, alias slug per bahasa, serta snapshot teks dan pemulihan sebagai Draft. Pesan kontak menyediakan status tindak lanjut dari master, penanggung jawab berizin, catatan internal, filter, dan notifikasi admin setelah commit. Detail cakupan, alur, dan batas di [EDITORIAL-TOOLS.md](EDITORIAL-TOOLS.md).
+
+## Tindak lanjut audit (22 November 2026)
+
+- Transisi ke `published`/`scheduled` selalu memerlukan `publication.publish`, apa pun permission baris transisinya; form dan model transisi menolak kombinasi lain.
+- `first_published_at` (UTC) menyimpan tanggal terbit pertama dan dipertahankan saat diarsipkan/terbit ulang atau dipulihkan dari Sampah. Tanggal publik dan urutan daftar memakai `first_published_at`, visibilitas tetap `published` + `published_at <= now UTC` + parent aktif. Cron memakai `scheduled_at` sebagai `published_at` bila diproses ≤ 60 menit setelah jadwal; lewat dari itu memakai waktu proses.
+- Slug unik per bahasa hanya di antara terjemahan aktif. Terjemahan di Sampah atau dengan parent di Sampah melepas slug-nya; saat dipulihkan, slug yang sudah dipakai diberi akhiran `-2`, `-3`, dst. dan dicatat audit `slug_renamed_on_restore` tanpa membuat alias. Alias milik konten lain tetap tidak dapat diambil.
+- Hapus permanen pengguna diblokir selama masih direferensikan: konten sebagai penulis, media, keanggotaan proyek, penanggung jawab pesan, riwayat versi, atau kolom audit `created_by/updated_by/deleted_by` pada tabel bisnis. Akun seperti itu dinonaktifkan. Salinan kerja privat (`editor_drafts`) ikut terhapus.
+- Role Owner hanya dapat diberi/dicabut oleh pemegang Owner; role lain hanya oleh pengguna yang memiliki seluruh permission role tersebut. Owner aktif terakhir tidak dapat dinonaktifkan, dihapus, atau kehilangan role.
+- Master yang dipakai (tag, kategori, status) dilindungi dari soft delete maupun hapus permanen; status kontak inti `new/in_progress/resolved` tidak dapat dihapus atau diubah kodenya.
+- Profil kontributor publik hanya untuk akun aktif yang memiliki artikel/proyek terbit (penulis atau anggota) pada bahasa tersebut; selain itu 404 dan nama tampil tanpa tautan.
+- SEO publik: Open Graph/Twitter, JSON-LD Organization/WebSite/BlogPosting/CreativeWork/BreadcrumbList, `hreflang` + `x-default` ke bahasa bawaan, sitemap dengan `lastmod`, alternatif bahasa, tag dan penulis berkonten terbit; sitemap kosong bila indexing dimatikan.
+- Feed RSS per bahasa `/{locale}/feed.xml` (20 artikel terbit terbaru) dan pencarian `/{locale}/search` atas judul/ringkasan/isi artikel dan proyek terbit (minimal 2 karakter, throttle 30/menit, `noindex`).
+- Retensi Sampah dan audit diterapkan manual: `gavreka:prune-trash` dan `gavreka:prune-audit` (pratinjau bawaan, `--force` untuk eksekusi, 0 hari = nonaktif), tidak dijadwalkan.

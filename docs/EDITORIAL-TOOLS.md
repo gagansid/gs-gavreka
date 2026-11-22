@@ -19,6 +19,8 @@ Tombol **Preview tersimpan ID/EN** membuka desain publik untuk versi yang sudah 
 
 Perubahan slug menyimpan alias per jenis konten/bahasa. URL lama mengarah 301 langsung ke slug terkini hanya jika terjemahan masih terbit dan parent tidak terhapus. Rantai perubahan tidak menghasilkan rantai redirect; slug lama milik konten lain tidak dapat diambil. URL bahasa lain, draft, dan konten terhapus tetap 404. Respons redirect memakai no-store agar perubahan status tidak dipertahankan cache aplikasi.
 
+Sejak 22 November 2026 slug di Sampah (atau dengan parent di Sampah) tidak lagi memblokir slug baru. Pemulihan yang bertabrakan memberi akhiran angka, dicatat audit `slug_renamed_on_restore`, dan tidak menambah alias karena slug lama sudah milik konten lain.
+
 ## 10. Tindak lanjut kontak
 
 Pesan Masuk memiliki status Baru/Diproses/Selesai dari master database, penanggung jawab, catatan internal, serta filter status. Waktu penyelesaian otomatis diisi/dikosongkan ketika status berubah. Penanggung jawab harus aktif dan memiliki izin dashboard, melihat pesan, serta mengubah pesan. Form memakai gaya Filament yang sudah ada dan perubahan tercatat dalam audit bisnis.

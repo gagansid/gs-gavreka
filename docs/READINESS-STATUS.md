@@ -1,4 +1,6 @@
-# Status kesiapan Gavreka — 8 November 2026
+# Status kesiapan Gavreka — 8 November 2026 (pembaruan 22 November 2026)
+
+> **Perhatian 22 November 2026:** kode tindak lanjut audit menambah tiga migrasi aditif (`2026_11_22_000001`–`000003`) yang **belum** diterapkan pada database instalasi. Sampai pemilik menyetujui backup → migrasi → perbandingan jumlah record, halaman publik instalasi yang berjalan dengan kode terbaru akan gagal membaca kolom baru dan health melaporkan migrasi tertunda. Lihat PROGRESS.md bagian 22 November 2026.
 
 **Siap dipakai lokal.** Tidak ada pekerjaan implementasi inti yang masih terbuka dalam cakupan yang telah disepakati. Status ini tidak sama dengan kesiapan layanan publik produksi.
 
@@ -21,6 +23,8 @@
 | Backup luar perangkat | Proyek dan folder dev berada pada filesystem/perangkat yang sama | Disk eksternal atau layanan penyimpanan tujuan yang ditentukan pemilik |
 | MFA | Ditunda pemilik | Tidak diaktifkan; sakelar tersedia di Pengaturan → Keamanan |
 | Hosting/domain/TLS/cron produksi | Ditunda pemilik | Konfigurasi dan uji di lingkungan tujuan setelah diberi akses/otorisasi |
+| Migrasi 2026_11_22 pada database instalasi | Menunggu persetujuan pemilik (aturan: backup dan perbandingan record sebelum migrasi) | `php artisan gavreka:backup`, catat jumlah record, `php artisan migrate`, bandingkan jumlah record |
+| Push/deploy | Belum diotorisasi | Instruksi pemilik |
 
 WARN MFA pada health report sesuai keputusan penundaan. WARN debug sesuai lingkungan local; tidak dimatikan diam-diam. Tidak ada klaim monitoring eksternal 24/7: agent membutuhkan pengguna macOS login dan mesin terjaga. SMTP nyata, kepemilikan email, dan salinan beda perangkat tidak dapat diselesaikan dengan berpura-pura menggunakan folder lain di disk yang sama.
 

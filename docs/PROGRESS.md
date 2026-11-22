@@ -171,3 +171,20 @@ Composer strict/Pint/build/diff-check, 102 test aplikasi/895 assertion dan 3 tes
 Pagination tabel admin kini memakai jendela maksimal tiga nomor, tanpa nomor jauh/ellipsis. Halaman 4 menampilkan 3 [4] 5; batas awal 1 2 3, batas akhir n-2 n-1 n. Tombol awal/sebelumnya/berikutnya/akhir tetap sesuai perilaku existing dan state tetap Livewire. Berlaku pada Histori Kunjungan serta seluruh tabel admin yang memakai komponen bersama; pagination website publik tidak diubah.
 
 Browser fixture in-memory 100 record membuktikan navigasi 1→3→4, nomor 3/4/5 dan aria-current page pada 4. Test awal/tengah/akhir lulus; keseluruhan 103 test/898 assertion, Composer strict/Pint/build/diff-check lulus. Bukti pagination-qa/page-four.png. Tidak menambah record ke instalasi asli.
+
+### Tindak lanjut audit — 22 November 2026
+
+Pekerjaan yang belum di-commit diamankan dalam delapan commit logis (tanpa push). Semua 18 poin audit ditangani dengan test, satu commit per poin/kelompok:
+
+- **Akses:** transisi ke Published/Scheduled wajib `publication.publish` (persistence + form + model transisi); penugasan role Owner hanya oleh Owner, role lain hanya bila pemberi memiliki seluruh permission-nya, Owner aktif terakhir terlindungi; hapus permanen pengguna diblokir oleh keanggotaan proyek, penanggung jawab pesan, riwayat versi, dan kolom audit (keputusan: blokir, bukan set null; `editor_drafts` ikut dihapus). Tombol hapus permanen menampilkan alasan penolakan.
+- **Konten:** `first_published_at` bertahan saat arsip/terbit ulang, cron memakai `scheduled_at` (toleransi 60 menit); slug di Sampah tidak memblokir slug baru (kolom `trashed_key`, restore memberi akhiran + audit); master terpakai dan status kontak inti terlindungi.
+- **Publik:** profil kontributor hanya untuk akun aktif berkonten terbit pada bahasa itu, nama tanpa tautan bila tidak tersedia; pagination halaman penulis/tag; eager load + test jumlah query; LIKE dengan `ESCAPE` eksplisit; favicon dengan MIME sesuai file (website dan panel); locale dari konfigurasi; label honeypot bilingual.
+- **Fitur baru:** Open Graph/Twitter/JSON-LD, hreflang `x-default`, sitemap dengan lastmod/alternatif/tag/penulis; RSS `/{locale}/feed.xml`; pencarian `/{locale}/search` (noindex, throttle); `gavreka:prune-trash` dan `gavreka:prune-audit` manual dengan pratinjau bawaan.
+- **Operasional:** lock scheduler 5/5/10/120 menit, health `scheduled_publishing` (WARN bila jadwal lewat > 10 menit) dan informasi `retention`; pesan pemeliharaan dari pengaturan tampil di halaman 503.
+- **i18n:** `lang/id/validation.php` lengkap; test paritas kunci id/en untuk semua file bahasa.
+
+Poin 13 (CSS tema admin 760 KB / 82 KB gzip): analisis menunjukkan `@source` hanya menyumbang ±2 KB dan duplikasi ±5 KB; sisanya CSS inti Filament (stok `app.css` Filament 689 KB). Tidak ada pengurangan aman tanpa mengubah tampilan, sehingga tidak diubah.
+
+Verifikasi: Composer strict, Pint, `git diff --check`, 142 test aplikasi / 1353 assertion (sebelumnya 103/898), 3 test JS, dan build Vite lulus. Browser pada database QA sementara di scratchpad (bukan instalasi): pencarian ID/EN, hasil kosong, input terlalu pendek, detail proyek ID/EN, profil penulis ID/EN, beranda, dan kontak pada 390/768/1280/1440 px — 40 kombinasi tanpa overflow horizontal; screenshot pencarian desktop dan mobile diperiksa. Panel admin tidak diperiksa visual.
+
+Migrasi aditif `2026_11_22_000001`–`000003` **belum** dijalankan pada database instalasi; menunggu persetujuan pemilik untuk backup → migrasi → perbandingan jumlah record. Tidak ada migrate:fresh, db:wipe, penggantian APP_KEY, push, atau deploy.

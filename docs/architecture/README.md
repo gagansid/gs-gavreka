@@ -75,3 +75,10 @@ Monolit ini dapat dijalankan oleh PHP + database. Build Node dilakukan lokal/CI,
 ## Operasional lokal
 
 `LocalBackup` membuat snapshot SQLite + media + key recovery di storage/backups (0700/0600), memverifikasi hash dan restore ke :memory: termasuk dekripsi data. `OperationalHealth` menyediakan check agregat tanpa secret; `gavreka:health --store` menyimpan report privat dan log operations harian. Scheduler mempunyai heartbeat/health/backup; tidak menambah daemon wajib selain scheduler Laravel yang sudah dipakai. `gavreka:secure-accounts --enforce` mengaktifkan required MFA hanya jika semua admin aktif sudah enrolled dan Owner pemulihan ada. Lihat [LOCAL-OPERATIONS.md](../LOCAL-OPERATIONS.md).
+
+## Tindak lanjut audit (22 November 2026)
+
+- `Support/Locales` membaca `config('gavreka.locales')` untuk route, switcher, hreflang, dan error publik. `Support/Favicon` menentukan URL/MIME favicon (website dan panel). `Support/Seo` menyusun meta, alternates, dan JSON-LD.
+- `Services/PublicProfiles` menentukan profil kontributor yang boleh tampil. `Services/TrashedSlugs` mengelola kolom `trashed_key` (indeks unik `locale, slug, trashed_key`). `Services/UserReferences` memeriksa referensi sebelum hapus permanen pengguna. `Filament/Shared/RoleAssignments` menjaga penugasan role/Owner.
+- `Services/Retention` + perintah `gavreka:prune-trash`/`gavreka:prune-audit` (manual). `OperationalHealth` menambah check `scheduled_publishing` dan informasi `retention`.
+- Migrasi aditif: `2026_11_22_000001_add_first_published_at_to_translations`, `2026_11_22_000002_scope_translation_slugs_to_active_records`, `2026_11_22_000003_add_public_query_indexes`.
