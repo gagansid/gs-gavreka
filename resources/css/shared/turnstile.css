@@ -1,0 +1,3 @@
+.gv-turnstile { min-width: 0; max-width: 100%; }
+.gv-turnstile-status { margin: 8px 0; font-size: 13px; line-height: 1.5; color: inherit; }
+.gv-turnstile [hidden] { display: none; }
