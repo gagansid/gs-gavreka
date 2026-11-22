@@ -13,6 +13,7 @@ use App\Observers\PublishingObserver;
 use App\Policies\RecordPolicy;
 use App\Policies\WebsiteVisitPolicy;
 use App\Services\Analytics\VisitRecorder;
+use App\Services\NavigationMenu;
 use App\Services\SiteSettings;
 use Filament\Support\Facades\FilamentIcon;
 use Illuminate\Cache\RateLimiting\Limit;
@@ -27,6 +28,7 @@ class AppServiceProvider extends ServiceProvider
     {
         // One settings service per application/request so table and value lookups are memoized.
         $this->app->scoped(SiteSettings::class);
+        $this->app->scoped(NavigationMenu::class);
     }
 
     public function boot(): void

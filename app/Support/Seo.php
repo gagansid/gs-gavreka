@@ -115,7 +115,7 @@ final class Seo
             'headline' => Str::limit($item->title, 110, ''),
             'name' => $item->title,
             'description' => $item->seo_description ?: $item->excerpt,
-            'image' => [$image],
+            'image' => [array_filter(['@type' => 'ImageObject', 'url' => $image, 'caption' => $item->content->cover_image ? $item->content->coverAlt($locale) : null])],
             'url' => $url,
             'mainEntityOfPage' => $url,
             'inLanguage' => $locale,

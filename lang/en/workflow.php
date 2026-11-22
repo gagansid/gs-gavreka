@@ -15,6 +15,7 @@ return [
     'owner_rename' => 'The Owner role cannot be renamed.',
     'owner_required' => 'At least one active Owner is required.',
     'publish_permission_required' => 'Transitions to Published or Scheduled must use the publication.publish permission.',
+    'media_used' => 'This media is still used as a content cover or gallery image. Replace it first.',
     'page_slug_reserved' => 'This slug is used by another part of the site and cannot be used for a page.',
     'page_system' => 'System pages (About, Privacy) cannot be deleted and their codes cannot be changed.',
     'role_assign_denied' => 'You cannot grant or revoke these roles: :roles. The Owner role can only be managed by an Owner, and other roles only by users who hold all of their permissions.',

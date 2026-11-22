@@ -7,6 +7,7 @@ use App\Filament\Shared\Concerns\HasWorkingCopy;
 use App\Models\EditorDraft;
 use App\Models\Post;
 use App\Models\Project;
+use App\Services\MediaLibrary;
 use App\Services\RelationAudit;
 use Filament\Schemas\Components\Component;
 
@@ -53,6 +54,9 @@ class CreateRecord extends \Filament\Resources\Pages\CreateRecord
                 $model = $key === 'post_id' ? Post::class : Project::class;
                 abort_unless(auth()->user()->can('view', $model::findOrFail($data[$key])), 403);
             }
+        }
+        if (in_array(class_basename($class), ['Post', 'Project'], true)) {
+            $data = MediaLibrary::apply($data);
         }
         if (class_basename($class) === 'Role') {
             $data['guard_name'] = 'web';

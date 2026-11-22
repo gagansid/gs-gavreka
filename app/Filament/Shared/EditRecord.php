@@ -11,6 +11,7 @@ use App\Models\Project;
 use App\Models\Role;
 use App\Models\User;
 use App\Services\ContentHistory;
+use App\Services\MediaLibrary;
 use App\Services\RelationAudit;
 use App\Services\SiteSettings;
 use Filament\Actions\Action;
@@ -75,6 +76,9 @@ class EditRecord extends \Filament\Resources\Pages\EditRecord
         }
         if ($this->record instanceof User && $this->record->id === auth()->id()) {
             $data['is_active'] = true;
+        }
+        if ($this->record instanceof Post || $this->record instanceof Project) {
+            $data = MediaLibrary::apply($data);
         }
 
         return $data;

@@ -26,6 +26,7 @@ class RecordResource extends Resource
             'Role' => Heroicon::OutlinedShieldCheck,
             'Media' => Heroicon::OutlinedPhoto,
             'Page','PageTranslation' => Heroicon::OutlinedRectangleStack,
+            'NavigationItem' => Heroicon::OutlinedBars3,
             'ContactMessage' => Heroicon::OutlinedEnvelope,
             'ContactStatus' => Heroicon::OutlinedInboxStack,
             'PublicationStatusTransition' => Heroicon::OutlinedArrowsRightLeft,
@@ -108,7 +109,7 @@ class RecordResource extends Resource
 
     public static function getNavigationSort(): ?int
     {
-        return array_search(class_basename(static::getModel()), ['Post', 'Project', 'Page', 'Media', 'Category', 'Tag', 'PublicationStatus', 'PublicationStatusTransition', 'ProjectStatus', 'ContactStatus', 'ContactMessage', 'User', 'Role'], true) ?: 0;
+        return array_search(class_basename(static::getModel()), ['Post', 'Project', 'Page', 'NavigationItem', 'Media', 'Category', 'Tag', 'PublicationStatus', 'PublicationStatusTransition', 'ProjectStatus', 'ContactStatus', 'ContactMessage', 'User', 'Role'], true) ?: 0;
     }
 
     public static function getModelLabel(): string

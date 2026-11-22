@@ -2,11 +2,14 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\HasPresentation;
 use App\Services\TrashedSlugs;
 use Illuminate\Validation\ValidationException;
 
 class Project extends BusinessModel
 {
+    use HasPresentation;
+
     protected static function booted(): void
     {
         static::restoring(function ($content) {

@@ -8,7 +8,9 @@ use App\Models\Category;
 use App\Models\ContactMessage;
 use App\Models\Page;
 use App\Models\PageTranslation;
+use App\Models\Post;
 use App\Models\PostTranslation;
+use App\Models\Project;
 use App\Models\ProjectTranslation;
 use App\Models\Tag;
 use App\Models\User;
@@ -54,7 +56,18 @@ class SiteController extends Controller
 
     public function home(string $locale)
     {
-        return view('website.home', ['posts' => self::query('blog', $locale)->limit(self::HOME_ITEMS)->get(), 'projects' => self::query('projects', $locale)->limit(self::HOME_ITEMS)->get()]);
+        return view('website.home', ['posts' => self::homeItems('blog', $locale), 'projects' => self::homeItems('projects', $locale)]);
+    }
+
+    /** Featured items published in this locale, in manual order; the latest items when none are featured. */
+    private static function homeItems(string $kind, string $locale)
+    {
+        $parent = $kind === 'blog' ? Post::class : Project::class;
+        [$parents, $translations, $key] = $kind === 'blog' ? ['posts', 'post_translations', 'post_id'] : ['projects', 'project_translations', 'project_id'];
+        $featured = self::query($kind, $locale)->whereHas('content', fn ($q) => $q->whereNotNull('featured_order'))
+            ->reorder()->orderBy($parent::select('featured_order')->whereColumn($parents.'.id', $translations.'.'.$key))->limit(self::HOME_ITEMS)->get();
+
+        return $featured->isNotEmpty() ? $featured : self::query($kind, $locale)->limit(self::HOME_ITEMS)->get();
     }
 
     public function index(Request $request, string $locale, string $kind)

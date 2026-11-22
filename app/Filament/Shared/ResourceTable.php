@@ -5,6 +5,7 @@ namespace App\Filament\Shared;
 use App\Models\Category;
 use App\Models\ContactMessage;
 use App\Models\ContactStatus;
+use App\Models\NavigationItem;
 use App\Models\ProjectStatus;
 use App\Models\PublicationStatus;
 use App\Models\User;
@@ -168,6 +169,15 @@ class ResourceTable
                 $locale(),
                 $status('publicationStatus', __('admin.status')),
             ],
+            'NavigationItem' => [
+                $primary('label_text')->label(__('navigation.label')),
+                BadgeColumn::make('location')->label(__('navigation.location'))->color('primary')->badgeLabel(fn ($state) => __('navigation.locations.'.$state)),
+                $muted('target', __('navigation.target'))->state(fn (Model $record) => match ($record->link_type) {
+                    'route' => NavigationItem::routeLabel($record->route_name), 'page' => $record->page?->code ?? '—', default => $record->url,
+                }),
+                BadgeColumn::make('is_active')->label(__('admin.active'))->color(fn ($state) => $state ? 'success' : 'gray')->badgeLabel(fn ($state) => $state ? __('admin.yes') : __('admin.no')),
+                TextColumn::make('sort_order')->label(__('admin.sort_order'))->numeric()->alignEnd()->sortable(),
+            ],
             'Category' => [
                 $label(),
                 $muted('slug', __('admin.fields.slug'))->fontFamily('mono'),
@@ -256,6 +266,9 @@ class ResourceTable
         if ($name === 'PageTranslation') {
             $filters[] = $select('publication_status_id', __('admin.status'))->options($statuses);
             $filters[] = $select('locale', __('admin.language'))->options($locales);
+        }
+        if ($name === 'NavigationItem') {
+            $filters[] = $select('location', __('navigation.location'))->options(collect(NavigationItem::LOCATIONS)->mapWithKeys(fn ($l) => [$l => __('navigation.locations.'.$l)]));
         }
         if ($name === 'Category') {
             $filters[] = $select('type', __('admin.category_type'))->options(['post' => __('admin.type_post'), 'project' => __('admin.type_project')]);

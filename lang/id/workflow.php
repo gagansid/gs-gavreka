@@ -15,6 +15,7 @@ return [
     'owner_rename' => 'Nama role Owner tidak dapat diubah.',
     'owner_required' => 'Harus ada minimal satu Owner aktif.',
     'publish_permission_required' => 'Transisi menuju Published atau Scheduled wajib memakai izin publication.publish.',
+    'media_used' => 'Media masih dipakai sebagai cover atau galeri konten. Ganti gambarnya terlebih dahulu.',
     'page_slug_reserved' => 'Slug ini dipakai oleh bagian lain situs dan tidak dapat digunakan untuk halaman.',
     'page_system' => 'Halaman sistem (Tentang, Privasi) tidak dapat dihapus dan kodenya tidak dapat diubah.',
     'role_assign_denied' => 'Anda tidak dapat memberi atau mencabut role berikut: :roles. Role Owner hanya dapat dikelola oleh Owner, dan role lain hanya oleh pengguna yang memiliki seluruh izinnya.',

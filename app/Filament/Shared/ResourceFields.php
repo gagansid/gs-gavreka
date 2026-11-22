@@ -4,12 +4,16 @@ namespace App\Filament\Shared;
 
 use App\Models\Category;
 use App\Models\ContactStatus;
+use App\Models\NavigationItem;
+use App\Models\Page;
 use App\Models\PageTranslation;
 use App\Models\Permission;
+use App\Models\Post;
 use App\Models\ProjectStatus;
 use App\Models\PublicationStatus;
 use App\Models\PublicationStatusTransition;
 use App\Models\User;
+use App\Services\MediaLibrary;
 use App\Services\SiteSettings;
 use App\Support\Locales;
 use Filament\Forms\Components\CheckboxList;
@@ -111,6 +115,13 @@ class ResourceFields
                     ->disabled(fn () => ! auth()->user()->can('users.update'))->dehydrated(),
                 Select::make('category_id')->label(__('admin.category'))->options(fn () => Category::where('type', strtolower($name))->get()->pluck('label', 'id')),
                 self::image(),
+                Select::make('cover_media_id')->label(__('fields.cover_from_library'))->options(fn () => MediaLibrary::options())->searchable()
+                    ->helperText(__('fields.cover_from_library_help'))->visible(fn () => auth()->user()->can('media.view')),
+                TextInput::make('cover_alt.id')->label(__('fields.cover_alt_id'))->maxLength(255)->helperText(__('fields.alt_help')),
+                TextInput::make('cover_alt.en')->label(__('fields.cover_alt_en'))->maxLength(255),
+                Select::make('featured_order')->label(__('fields.featured_order'))->placeholder(__('fields.not_featured'))
+                    ->options(array_combine(range(1, Post::FEATURED_MAX), range(1, Post::FEATURED_MAX)))->helperText(__('fields.featured_help'))
+                    ->disabled(fn () => ! auth()->user()->can('publication.publish'))->dehydrated(fn () => auth()->user()->can('publication.publish')),
                 Select::make('tags')->label(__('admin.tags'))->relationship('tags', 'slug')
                     ->getOptionLabelFromRecordUsing(fn ($record) => $record->label)->multiple()->preload()->searchable(),
             ];
@@ -121,7 +132,13 @@ class ResourceFields
                         ->default(fn () => ProjectStatus::where('code', 'in_development')->value('id'))->required(),
                     TextInput::make('demo_url')->label(__('admin.demo_url'))->url()->rules(['url:http,https'])->maxLength(255)->prefixIcon(Heroicon::OutlinedGlobeAlt),
                     TextInput::make('repository_url')->label(__('admin.repository_url'))->url()->rules(['url:http,https'])->maxLength(255)->prefixIcon(Heroicon::OutlinedCodeBracket),
-                    self::image('gallery')->multiple()->maxFiles(8)->reorderable(),
+                    self::image('gallery')->multiple()->maxFiles(MediaLibrary::GALLERY_MAX)->reorderable(),
+                    Select::make('gallery_media_ids')->label(__('fields.gallery_from_library'))->options(fn () => MediaLibrary::options())->multiple()->searchable()
+                        ->visible(fn () => auth()->user()->can('media.view')),
+                    Repeater::make('gallery_alt')->label(__('fields.gallery_alt'))->helperText(__('fields.gallery_alt_help'))
+                        ->schema([TextInput::make('id')->label(__('fields.alt_id'))->maxLength(255), TextInput::make('en')->label(__('fields.alt_en'))->maxLength(255)])
+                        ->columns(2)->maxItems(MediaLibrary::GALLERY_MAX)->defaultItems(0)->reorderable(false)->addActionLabel(__('fields.add_gallery_alt'))
+                        ->itemLabel(fn (array $state, $component) => __('fields.image_number', ['number' => array_search($state, array_values($component->getState() ?? []), true) + 1]))->columnSpanFull(),
                     TagsInput::make('technologies')->label(__('admin.technologies')),
                     Select::make('members')->label(__('admin.members'))->relationship('members', 'name')->multiple()->preload()->searchable(),
                 ]);
@@ -195,6 +212,24 @@ class ResourceFields
                             $fail(__('workflow.publish_permission_required'));
                         }
                     }),
+            ];
+        }
+        if ($name === 'NavigationItem') {
+            $type = fn (string $value) => fn (Get $get) => $get('link_type') === $value;
+
+            return [
+                Select::make('location')->label(__('navigation.location'))->options(collect(NavigationItem::LOCATIONS)->mapWithKeys(fn ($l) => [$l => __('navigation.locations.'.$l)]))->required()->default('header'),
+                Select::make('link_type')->label(__('navigation.link_type'))->options(collect(NavigationItem::TYPES)->mapWithKeys(fn ($t) => [$t => __('navigation.types.'.$t)]))->required()->default('route')->live(),
+                Select::make('route_name')->label(__('navigation.route_name'))->options(collect(NavigationItem::ROUTES)->mapWithKeys(fn ($r) => [$r => NavigationItem::routeLabel($r)]))
+                    ->visible($type('route'))->required($type('route'))->in(NavigationItem::ROUTES),
+                Select::make('page_id')->label(__('admin.models.Page'))->options(fn () => Page::with('translations')->orderBy('code')->get()->mapWithKeys(fn ($p) => [$p->id => ($p->translations->firstWhere('locale', app()->getLocale())?->title ?? $p->code).' ('.$p->code.')']))
+                    ->visible($type('page'))->required($type('page'))->searchable()->helperText(__('navigation.page_help')),
+                TextInput::make('url')->label('URL')->url()->rules(['url:http,https'])->maxLength(255)->prefixIcon(Heroicon::OutlinedGlobeAlt)->visible($type('url'))->required($type('url')),
+                TextInput::make('label.id')->label(__('navigation.label_id'))->maxLength(80)->helperText(__('navigation.label_help')),
+                TextInput::make('label.en')->label(__('navigation.label_en'))->maxLength(80),
+                TextInput::make('sort_order')->label(__('admin.sort_order'))->numeric()->minValue(0)->default(10)->required(),
+                Toggle::make('is_active')->label(__('admin.active'))->default(true),
+                Toggle::make('new_tab')->label(__('navigation.new_tab')),
             ];
         }
         if (in_array($name, ['Page', 'PageTranslation'], true)) {
