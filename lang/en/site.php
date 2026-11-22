@@ -101,4 +101,5 @@ It grows into something real.',
     'analytics_privacy_title' => 'Website visit data',
     'analytics_privacy' => 'To understand website usage and maintain the service, we record visit time and page, IP address, browser and device information, language and referring domain. Approximate country/city is resolved locally when a GeoIP database is available. IP addresses are encrypted at rest, and only authorized administrators can view visit history. Form content, URL queries, cookies and tokens are not included in this history.',
     'analytics_retention' => 'History retention is set to :days days; deletion is applied during maintenance by an administrator. Content view totals without visitor identities are retained. Unique visitors are estimates based on IP address and browser.',
+    'honeypot_label' => 'Leave this field empty',
 ];

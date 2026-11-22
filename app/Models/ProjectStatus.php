@@ -23,16 +23,11 @@ class ProjectStatus extends BusinessModel
                 throw ValidationException::withMessages(['code' => __('workflow.status_locked')]);
             }
         });
-        static::deleting(function ($model) {
-            if ($model->is_system) {
+        static::deleting(function (self $status) {
+            if ($status->is_system) {
                 throw ValidationException::withMessages(['status' => __('workflow.status_delete')]);
             }
-            if (class_basename($model) === 'PublicationStatus') {
-                $used = PostTranslation::withTrashed()->where('publication_status_id', $model->id)->exists() || ProjectTranslation::withTrashed()->where('publication_status_id', $model->id)->exists() || PublicationStatusTransition::withTrashed()->where(fn ($q) => $q->where('from_status_id', $model->id)->orWhere('to_status_id', $model->id))->exists();
-            } else {
-                $used = Project::withTrashed()->where('project_status_id', $model->id)->exists();
-            }
-            if ($used) {
+            if (Project::withTrashed()->where('project_status_id', $status->id)->exists()) {
                 throw ValidationException::withMessages(['status' => __('workflow.status_used')]);
             }
         });

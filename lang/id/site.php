@@ -101,4 +101,5 @@ Berujung pada karya.',
     'analytics_privacy_title' => 'Data kunjungan website',
     'analytics_privacy' => 'Untuk memahami penggunaan website dan menjaga layanan, kami mencatat waktu dan halaman yang dibuka, alamat IP, informasi browser dan perangkat, bahasa, serta domain sumber kunjungan. Perkiraan negara/kota diproses secara lokal jika database GeoIP tersedia. IP disimpan terenkripsi dan hanya pengelola berizin yang dapat melihat histori. Kami tidak mencatat isi formulir, query URL, cookie, atau token dalam histori kunjungan.',
     'analytics_retention' => 'Periode retensi histori diatur :days hari; penghapusan diterapkan melalui proses pemeliharaan oleh pengelola. Total baca konten tanpa identitas tetap disimpan. Perhitungan pengunjung unik merupakan perkiraan berdasarkan IP dan browser.',
+    'honeypot_label' => 'Biarkan kolom ini kosong',
 ];

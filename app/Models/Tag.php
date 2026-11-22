@@ -17,11 +17,11 @@ class Tag extends BusinessModel
         return $this->name[app()->getLocale()] ?? $this->name['id'] ?? $this->slug;
     }
 
+    /** Used tags are protected from both soft and permanent deletion (SPEC: master in use). */
     protected static function booted(): void
     {
-        static::deleting(function ($record) {
-            $used = class_basename($record) === 'Category' ? Post::withTrashed()->where('category_id', $record->id)->exists() || Project::withTrashed()->where('category_id', $record->id)->exists() : DB::table('taggables')->where('tag_id', $record->id)->exists();
-            if ($used) {
+        static::deleting(function (self $tag) {
+            if (DB::table('taggables')->where('tag_id', $tag->id)->exists()) {
                 throw ValidationException::withMessages(['record' => __('workflow.record_used')]);
             }
         });

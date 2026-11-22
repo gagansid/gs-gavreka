@@ -31,7 +31,7 @@
             </div>
         @endforeach
         </div>
-        <div class="honeypot" aria-hidden="true"><label>Website<input name="website" tabindex="-1" autocomplete="off"></label></div>
+        <div class="honeypot" aria-hidden="true" inert><label>{{ __('site.honeypot_label') }}<input name="website" tabindex="-1" autocomplete="off"></label></div>
         @if(app(\App\Services\Turnstile::class)->enabled('contact'))
             <x-turnstile surface="contact" />
             @error('cf-turnstile-response')<p class="field-error" role="alert">{{ $message }}</p>@enderror
