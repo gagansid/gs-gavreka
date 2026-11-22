@@ -1,45 +1,73 @@
 @extends('website.layout')
 @section('content')
-@php($featured = $projects->first())
-<section class="hero-section">
-    @if($featured?->content->cover_image)
-        <img class="hero-backdrop" src="{{ asset('storage/'.$featured->content->cover_image) }}" alt="" width="1920" height="1080" fetchpriority="high">
-    @else
-        <div class="hero-backdrop hero-brand-art" aria-hidden="true"><img src="{{ asset('brand/mark-white.svg') }}" alt="" width="360" height="360"></div>
-    @endif
-    <div class="site-container hero">
+@php
+    $locale = app()->getLocale();
+    $featured = $projects->first();
+    $cover = $featured?->content->cover_image ? asset('storage/'.$featured->content->cover_image) : null;
+@endphp
+<section class="hero on-dark" aria-labelledby="hero-title">
+    <div class="site-container hero-inner">
         <div class="hero-copy">
-            <p class="eyebrow"><span class="eyebrow-line"></span>{{ __('site.hero_label') }}</p>
-            <h1>{!! nl2br(e($site->get('hero_title_'.app()->getLocale(), __('site.hero_title')))) !!}</h1>
-            <p class="hero-desc">{{ $site->get('hero_desc_'.app()->getLocale(), __('site.hero_desc')) }}</p>
+            <p class="eyebrow"><span class="eyebrow-line" aria-hidden="true"></span>{{ __('site.hero_label') }}</p>
+            <h1 id="hero-title">{!! nl2br(e($site->get('hero_title_'.$locale, __('site.hero_title')))) !!}</h1>
+            <p class="hero-lead">{{ $site->get('hero_desc_'.$locale, __('site.hero_desc')) }}</p>
             <div class="hero-actions">
-                <a class="button" href="{{ route('site.index', [app()->getLocale(), 'projects']) }}">{{ __('site.explore') }}<x-site.icon name="arrow-right" /></a>
-                <a class="button button-outline" href="{{ route('site.contact', app()->getLocale()) }}">{{ __('site.start_conversation') }}<x-site.icon name="arrow-up-right" /></a>
+                <x-site.button :href="route('site.index', [$locale, 'projects'])" variant="inverse" icon="arrow-right">{{ __('site.explore') }}</x-site.button>
+                <x-site.button :href="route('site.contact', $locale)" variant="inverse-outline" icon="arrow-up-right">{{ __('site.start_conversation') }}</x-site.button>
             </div>
-            <p class="hero-note"><span class="note-line"></span>{{ $site->get('tagline_'.app()->getLocale(), __('site.tagline')) }}</p>
+            <p class="hero-note"><span class="eyebrow-line" aria-hidden="true"></span>{{ $site->get('tagline_'.$locale, __('site.tagline')) }}</p>
         </div>
+        <div class="hero-media">
+            @if($featured)
+                <a class="spotlight" href="{{ route('site.show', [$locale, 'projects', $featured->slug]) }}">
+                    <x-site.media-frame :src="$cover" dark priority />
+                    <span class="spotlight-caption"><span class="spotlight-label">{{ __('site.work_spotlight') }}</span><span class="spotlight-title">{{ $featured->title }}</span><x-site.icon name="arrow-right" /></span>
+                </a>
+            @else
+                <div class="hero-art" aria-hidden="true"><img src="{{ asset('brand/mark-white.svg') }}" alt="" width="200" height="200"></div>
+            @endif
+        </div>
+    </div>
+</section>
 
+<section class="discovery" aria-label="{{ __('site.explore_label') }}">
+    <div class="site-container tile-grid">
+        <x-site.tile :href="route('site.index', [$locale, 'projects'])" icon="layers" :title="__('site.discover_projects')" :description="__('site.discover_projects_desc')" />
+        <x-site.tile :href="route('site.index', [$locale, 'blog'])" icon="book" :title="__('site.discover_blog')" :description="__('site.discover_blog_desc')" />
+        <x-site.tile :href="route('site.page', [$locale, 'about'])" icon="message" :title="__('site.discover_about')" :description="__('site.discover_about_desc')" />
     </div>
 </section>
-<section class="discovery-section" aria-label="{{ __('site.explore_label') }}">
-    <div class="site-container discovery-grid">
-        @foreach([['projects', 'layers', route('site.index', [app()->getLocale(), 'projects'])], ['blog', 'book', route('site.index', [app()->getLocale(), 'blog'])], ['about', 'message', route('site.page', [app()->getLocale(), 'about'])]] as [$key, $icon, $url])
-            <a class="discovery-item" href="{{ $url }}"><span class="icon-box"><x-site.icon :name="$icon" /></span><span><strong>{{ __('site.discover_'.$key) }}</strong><span>{{ __('site.discover_'.$key.'_desc') }}</span></span><x-site.icon class="discovery-arrow" /></a>
-        @endforeach
-    </div>
-</section>
-<section class="section section-tinted">
+
+<section class="section section-tinted" aria-labelledby="home-projects">
     <div class="site-container">
-        <div class="section-heading"><div><p class="eyebrow">{{ __('site.projects') }}</p><h2>{{ __('site.latest_projects') }}</h2><p class="section-desc">{{ __('site.projects_intro') }}</p></div><a class="text-link" href="{{ route('site.index', [app()->getLocale(), 'projects']) }}">{{ __('site.all_projects') }}<x-site.icon name="arrow-right" /></a></div>
-        @include('website.cards', ['items' => $projects, 'kind' => 'projects'])
+        <x-site.section-heading id="home-projects" :eyebrow="__('site.projects')" :title="__('site.latest_projects')" :description="__('site.projects_intro')" :link="route('site.index', [$locale, 'projects'])" :link-label="__('site.all_projects')" />
+        @if($projects->isNotEmpty())
+            <x-site.card-grid :items="$projects" kind="projects" />
+        @else
+            <x-site.empty-state icon="layers" heading="h3" :title="__('site.empty_projects')" :description="__('site.empty_desc')" />
+        @endif
     </div>
 </section>
-<section class="section site-container">
-    <div class="section-heading"><div><p class="eyebrow">{{ __('site.blog') }}</p><h2>{{ __('site.latest_posts') }}</h2><p class="section-desc">{{ __('site.posts_intro') }}</p></div><a class="text-link" href="{{ route('site.index', [app()->getLocale(), 'blog']) }}">{{ __('site.all_posts') }}<x-site.icon name="arrow-right" /></a></div>
-    @include('website.cards', ['items' => $posts, 'kind' => 'blog'])
+
+@if($posts->isNotEmpty())
+<section class="section" aria-labelledby="home-posts">
+    <div class="site-container">
+        <x-site.section-heading id="home-posts" :eyebrow="__('site.blog')" :title="__('site.latest_posts')" :description="__('site.posts_intro')" :link="route('site.index', [$locale, 'blog'])" :link-label="__('site.all_posts')" />
+        <x-site.card-grid :items="$posts" kind="blog" />
+    </div>
 </section>
-<section class="site-container cta">
-    <div class="cta-copy"><p class="eyebrow">{{ __('site.cta_label') }}</p><h2>{{ __('site.contact_heading') }}</h2><p>{{ __('site.contact_desc') }}</p></div>
-    <a class="button" href="{{ route('site.contact', app()->getLocale()) }}">{{ __('site.start_conversation') }}<x-site.icon /></a>
+@endif
+
+<section @class(['section', 'section-tight' => $posts->isNotEmpty()]) aria-labelledby="home-cta">
+    <div class="site-container">
+        <div class="cta-band on-dark">
+            <div>
+                <p class="eyebrow">{{ __('site.cta_label') }}</p>
+                <h2 id="home-cta">{{ __('site.contact_heading') }}</h2>
+                <p>{{ __('site.contact_desc') }}</p>
+            </div>
+            <x-site.button :href="route('site.contact', $locale)" variant="inverse" icon="arrow-up-right">{{ __('site.start_conversation') }}</x-site.button>
+        </div>
+    </div>
 </section>
 @endsection

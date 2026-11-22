@@ -1,0 +1,158 @@
+/*
+ * Public design tokens. Standard: docs/standards/ui/public-design-tokens.md.
+ * --brand comes from Settings > Public theme (public_primary_color); the whole navy scale is derived from it,
+ * so the default value lands exactly on the brand navy (#2D4282 action / #1B2A55 identity).
+ */
+:root {
+    --brand: #2d4282;
+    --navy-50: color-mix(in srgb, var(--brand) 7%, white);
+    --navy-100: color-mix(in srgb, var(--brand) 14%, white);
+    --navy-200: color-mix(in srgb, var(--brand) 28%, white);
+    --navy-300: color-mix(in srgb, var(--brand) 45%, white);
+    --navy-400: color-mix(in srgb, var(--brand) 70%, white);
+    --navy-500: color-mix(in srgb, var(--brand) 85%, white);
+    --navy-600: var(--brand);
+    --navy-700: color-mix(in srgb, var(--brand) 80%, black);
+    --navy-800: color-mix(in srgb, var(--brand) 62%, black);
+    --navy-900: color-mix(in srgb, var(--brand) 45%, black);
+    --navy-950: color-mix(in srgb, var(--brand) 28%, black);
+    --accent-green: #7e9d43;
+    --accent-lime: #d6ef9c;
+
+    --text-strong: #0f1a33;
+    --text: #1e2633;
+    --text-secondary: #475467;
+    --text-muted: #5b6678;
+    --text-disabled: #98a2b3;
+    --text-inverse: #fff;
+    --text-inverse-muted: #c3cad9;
+    --surface: #fff;
+    --surface-subtle: #f6f8fc;
+    --surface-muted: #eef2f8;
+    --border: #e3e8ef;
+    --border-strong: #cdd5e0;
+    --border-input: #8a94a6;
+    --border-input-hover: #6c778a;
+    --success-text: #067647;
+    --success-bg: #ecfdf3;
+    --success-border: #abefc6;
+    --error-text: #b42318;
+    --error-bg: #fef3f2;
+    --error-border: #fecdca;
+    --warning-text: #b54708;
+    --warning-bg: #fffaeb;
+    --warning-border: #fedf89;
+    --info-text: var(--navy-700);
+    --info-bg: var(--navy-50);
+    --info-border: var(--navy-200);
+
+    --font-heading: 'Montserrat', ui-sans-serif, system-ui, sans-serif;
+    --font-body: 'Inter', ui-sans-serif, system-ui, sans-serif;
+    --font-mono: ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace;
+    --text-hero: 48px;
+    --text-page: 40px;
+    --text-section: 30px;
+    --text-card: 18px;
+    --text-panel: 16px;
+    --text-lead: 18px;
+    --text-body: 16px;
+    --text-prose: 17px;
+    --text-prose-h2: 26px;
+    --text-prose-h3: 20px;
+    --text-prose-h4: 17px;
+    --text-label: 14px;
+    --text-button: 14px;
+    --text-input: 14px;
+    --text-meta: 13px;
+    --text-eyebrow: 12px;
+
+    --container: 1280px;
+    --gutter: 40px;
+    --measure: 68ch;
+    --container-narrow: 760px;
+    --grid-gap: 24px;
+    --grid-row-gap: 32px;
+    --section-space: 96px;
+    --band-top: 56px;
+    --band-bottom: 48px;
+    --header-h: 80px;
+
+    --radius-xs: 4px;
+    --radius-sm: 6px;
+    --radius-md: 8px;
+    --radius-lg: 12px;
+    --radius-xl: 16px;
+    --shadow-xs: 0 1px 2px rgb(16 24 40 / 5%);
+    --shadow-sm: 0 1px 3px rgb(16 24 40 / 8%), 0 1px 2px rgb(16 24 40 / 4%);
+    --shadow-md: 0 12px 24px -8px rgb(16 24 40 / 12%), 0 2px 4px rgb(16 24 40 / 4%);
+    --shadow-lg: 0 24px 48px -12px rgb(16 24 40 / 20%);
+    --ring: 0 0 0 3px color-mix(in srgb, var(--brand) 28%, transparent);
+    --ring-error: 0 0 0 3px color-mix(in srgb, #b42318 20%, transparent);
+
+    --z-header: 100;
+    --z-dropdown: 200;
+    --z-overlay: 300;
+    --z-toast: 400;
+    --duration-fast: 120ms;
+    --duration-base: 200ms;
+    --ease: cubic-bezier(.2, 0, 0, 1);
+
+    /* One control height: 40px with a mouse, 44px on touch and small screens (same values as the admin tokens). */
+    --control-h: 40px;
+    --control-px: 16px;
+    --control-px-icon: 14px;
+    --field-px: 12px;
+    --segment-h: 32px;
+    --chip-h: 28px;
+    --thumb-w: 64px;
+    --thumb-h: 40px;
+}
+
+@media (max-width: 1024px) {
+    :root {
+        --text-hero: 42px;
+        --text-page: 34px;
+        --text-section: 28px;
+        --text-prose-h2: 24px;
+        --text-prose-h3: 19px;
+        --gutter: 32px;
+        --section-space: 72px;
+        --band-top: 48px;
+        --band-bottom: 40px;
+    }
+}
+
+@media (max-width: 700px) {
+    :root {
+        --text-hero: 32px;
+        --text-page: 30px;
+        --text-section: 24px;
+        --text-card: 17px;
+        --text-lead: 17px;
+        --text-prose: 16px;
+        --text-prose-h2: 22px;
+        --text-prose-h3: 18px;
+        --text-prose-h4: 16px;
+        --gutter: 20px;
+        --grid-gap: 16px;
+        --grid-row-gap: 24px;
+        --section-space: 56px;
+        --band-top: 36px;
+        --band-bottom: 32px;
+        --header-h: 72px;
+    }
+}
+
+@media (max-width: 700px), (pointer: coarse) {
+    :root {
+        --control-h: 44px;
+        --control-px: 20px;
+        --control-px-icon: 16px;
+        --field-px: 14px;
+        --segment-h: 36px;
+        --chip-h: 32px;
+        --text-input: 16px;
+        --thumb-w: 70px;
+        --thumb-h: 44px;
+    }
+}

@@ -155,7 +155,7 @@ class BacklogPresentationTest extends TestCase
             'cover_alt' => ['id' => 'Tampilan dasbor', 'en' => 'Dashboard view'], 'gallery_alt' => [['id' => 'Layar kasir', 'en' => 'Cashier screen'], ['id' => '', 'en' => '']]]);
         $project->translations()->create(['locale' => 'en', 'title' => 'Gallery project', 'slug' => 'gallery', 'body' => 'Body', 'publication_status_id' => $this->statusId('published')]);
 
-        $this->get('/id/projects/galeri')->assertSee('alt="Tampilan dasbor"', false)->assertSee('alt="Layar kasir"', false)->assertSee('alt="Proyek galeri — 2"', false)
+        $this->get('/id/projects/galeri')->assertSee('alt="Tampilan dasbor"', false)->assertSee('alt="Layar kasir"', false)->assertSee('alt="Proyek galeri — Gambar 3"', false)
             ->assertSee('"caption":"Tampilan dasbor"', false);
         $this->get('/en/projects/gallery')->assertSee('alt="Dashboard view"', false)->assertSee('alt="Cashier screen"', false);
         $project->update(['cover_alt' => null]);

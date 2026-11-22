@@ -4,7 +4,7 @@
     "name": "turnstile"
   },
   "resources/css/app.css": {
-    "file": "assets/app-C5dgUip8.css",
+    "file": "assets/app-DOSpIaqj.css",
     "src": "resources/css/app.css",
     "isEntry": true,
     "name": "app",
@@ -31,7 +31,7 @@
     ]
   },
   "resources/js/app.js": {
-    "file": "assets/app-MjtrPrGC.js",
+    "file": "assets/app-CQKMUMsf.js",
     "name": "app",
     "src": "resources/js/app.js",
     "isEntry": true,

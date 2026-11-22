@@ -1,0 +1,91 @@
+/* Form controls without native browser validation styling. Errors come from aria-invalid only. */
+.public-site :where(input[type='text'], input[type='email'], input[type='search'], input[type='url'], input[type='tel'], select, textarea) {
+    width: 100%;
+    min-width: 0;
+    height: var(--control-h);
+    padding: 0 var(--field-px);
+    border: 1px solid var(--border-input);
+    border-radius: var(--radius-md);
+    background-color: var(--surface);
+    color: var(--text);
+    font-family: var(--font-body);
+    font-size: var(--text-input);
+    line-height: 20px;
+    appearance: none;
+    transition: border-color var(--duration-fast) var(--ease), box-shadow var(--duration-fast) var(--ease);
+}
+.public-site textarea { height: 132px; min-height: 112px; padding: 12px 14px; line-height: 1.6; resize: vertical; }
+.public-site select {
+    padding-right: calc(var(--field-px) + 26px);
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='18' height='18' viewBox='0 0 24 24' fill='none' stroke='%235b6678' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+    background-position: right 12px center;
+    background-repeat: no-repeat;
+    background-size: 18px;
+    cursor: pointer;
+}
+.public-site :where(input, textarea)::placeholder { color: var(--text-muted); opacity: 1; }
+.public-site :where(input, select, textarea):hover { border-color: var(--border-input-hover); }
+.public-site :where(input, select, textarea):focus { outline: none; border-color: var(--navy-600); box-shadow: var(--ring); }
+.public-site :where(input, select, textarea)[aria-invalid='true'] { border-color: var(--error-text); }
+.public-site :where(input, select, textarea)[aria-invalid='true']:focus { box-shadow: var(--ring-error); }
+.public-site :where(input, select, textarea):disabled { background-color: var(--surface-muted); color: var(--text-disabled); cursor: not-allowed; }
+/* Native constraint styling is never shown; validation state is expressed with aria-invalid. */
+.public-site :where(input, select, textarea):invalid:not(:focus) { box-shadow: none; }
+.public-site :where(input, select, textarea):user-invalid:not(:focus) { box-shadow: none; }
+.public-site input[type='search']::-webkit-search-decoration,
+.public-site input[type='search']::-webkit-search-cancel-button,
+.public-site input[type='search']::-webkit-search-results-button { display: none; -webkit-appearance: none; }
+.public-site input:-webkit-autofill,
+.public-site textarea:-webkit-autofill { -webkit-text-fill-color: var(--text); box-shadow: 0 0 0 1000px var(--surface) inset; caret-color: var(--text); }
+.public-site input:-webkit-autofill:focus { box-shadow: 0 0 0 1000px var(--surface) inset, var(--ring); }
+
+.field { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.field-wide { grid-column: 1 / -1; }
+.field-label { font-size: var(--text-label); font-weight: 500; line-height: 20px; color: var(--text-strong); }
+.field-hint { margin: -4px 0 0; font-size: var(--text-meta); line-height: 1.5; color: var(--text-muted); }
+.field-error { display: flex; align-items: flex-start; gap: 6px; margin: 0; font-size: var(--text-meta); line-height: 1.5; color: var(--error-text); }
+.field-error[hidden] { display: none; }
+.field-error .site-icon { width: 16px; height: 16px; margin-top: 2px; }
+.field-counter { margin: -2px 0 0; font-size: 12px; line-height: 1.5; color: var(--text-muted); text-align: right; font-variant-numeric: tabular-nums; }
+.field-counter.is-warning { color: var(--warning-text); }
+.form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px 16px; }
+.form-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 16px; margin-top: 24px; }
+.honeypot { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+
+.error-summary { margin-bottom: 24px; padding: 16px; border: 1px solid var(--error-border); border-radius: var(--radius-md); background: var(--error-bg); color: var(--error-text); }
+.error-summary:focus { outline: 2px solid var(--error-text); outline-offset: 2px; }
+.error-summary[hidden] { display: none; }
+.error-summary-title { display: flex; align-items: center; gap: 8px; margin: 0 0 8px; font-size: 14px; font-weight: 600; }
+.error-summary ul { display: grid; gap: 4px; margin: 0; padding-left: 26px; font-size: 14px; list-style: disc; }
+.error-summary a { color: var(--error-text); text-decoration: underline; text-underline-offset: 3px; }
+
+.search-field { position: relative; display: flex; flex: 1 1 auto; align-items: center; min-width: 0; }
+.search-field > .site-icon { position: absolute; left: calc((var(--control-h) - 18px) / 2); color: var(--text-muted); pointer-events: none; }
+.public-site .search-field input { padding-right: var(--control-h); padding-left: var(--control-h); }
+.search-clear { position: absolute; top: 0; right: 0; display: grid; place-items: center; width: var(--control-h); height: var(--control-h); border: 0; border-radius: var(--radius-md); background: transparent; color: var(--text-muted); }
+.search-clear:hover { color: var(--text-strong); }
+.search-clear[hidden] { display: none; }
+
+.toolbar { display: flex; align-items: flex-end; gap: 16px; padding: 16px; border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--surface); box-shadow: var(--shadow-xs); }
+.toolbar-search { display: grid; flex: 1 1 auto; gap: 8px; min-width: 0; }
+.toolbar-select { display: grid; flex: 0 1 260px; gap: 8px; min-width: 0; }
+.results-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 24px; margin: 24px 0; }
+.results-count { margin: 0; font-size: 14px; font-weight: 600; color: var(--text-strong); }
+.active-filters { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.filter-chip { display: inline-flex; align-items: center; gap: 6px; height: var(--chip-h); padding: 0 4px 0 12px; border: 1px solid var(--navy-200); border-radius: 999px; background: var(--navy-50); font-size: 13px; font-weight: 500; color: var(--navy-800); }
+.filter-chip a { position: relative; display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; color: var(--navy-700); }
+.filter-chip a::before { content: ''; position: absolute; inset: -8px; }
+.filter-chip a:hover { background: var(--navy-100); }
+.filter-chip .site-icon { width: 14px; height: 14px; }
+
+.gv-turnstile { margin-top: 20px; }
+.gv-turnstile-status { color: var(--text-muted); }
+
+@media (max-width: 700px) {
+    .form-grid { grid-template-columns: minmax(0, 1fr); }
+    .form-actions .btn { width: 100%; }
+    .toolbar { flex-wrap: wrap; }
+    .toolbar-search { flex-basis: 100%; }
+    .toolbar-select { flex: 1 1 0; }
+    .results-bar { margin: 20px 0; }
+}

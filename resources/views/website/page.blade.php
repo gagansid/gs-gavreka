@@ -1,39 +1,81 @@
 @extends('website.layout')
 @section('title', \App\Support\Seo::title($page->seo_title ?: $page->title))
 @section('description', (string) ($page->seo_description ?: \App\Support\Seo::description()))
-@php($seo = ($preview ?? false) ? [] : \App\Support\Seo::page($page))
+@php $seo = ($preview ?? false) ? [] : \App\Support\Seo::page($page); @endphp
 @section('content')
-@if($preview ?? false)<div class="site-container notice" role="status">{{ __('editor.preview_notice') }}</div>@endif
-<section @class(['site-container section information-page', 'about-page' => $code === 'about'])>
-    <header class="information-heading">
-        <p class="eyebrow">{{ $site->get('site_name', 'Gavreka') }}@if($code === 'about') / {{ __('site.about') }}@endif</p>
-        <h1 class="page-title">{{ $page->title }}</h1>
-        @if($code === 'about')<p class="about-lead">{{ $site->get('tagline_'.app()->getLocale(), __('site.tagline')) }}</p>@endif
-    </header>
-    <div class="information-layout">
-        <div class="prose information-copy">@if($page->body){!! \App\Services\ContentRenderer::render($page->body) !!}@else<p>{{ __('site.page_empty') }}</p>@endif
-            @if($code === 'privacy' && config('analytics.enabled'))
-                <h2>{{ __('site.analytics_privacy_title') }}</h2>
-                <p>{{ __('site.analytics_privacy') }}</p>
-                <p>{{ __('site.analytics_retention', ['days' => max(1, min(3650, (int) $site->get('analytics_retention_days', 90)))]) }}</p>
-            @endif
-            @if($code === 'privacy' && (app(\App\Services\Turnstile::class)->enabled('contact') || app(\App\Services\Turnstile::class)->enabled('login')))
-                <h2>{{ __('turnstile.privacy_title') }}</h2>
-                <p>{{ __('turnstile.privacy') }}</p>
-            @endif
+@php
+    $locale = app()->getLocale();
+    $siteName = $site->get('site_name', 'Gavreka');
+    $doc = \App\Services\ContentRenderer::document($page->body);
+    $turnstile = app(\App\Services\Turnstile::class);
+@endphp
+@if($preview ?? false)<x-site.preview-banner />@endif
+<x-site.page-header :breadcrumbs="[[$siteName, route('site.home', $locale)], [$page->title, null]]" :eyebrow="$code === 'about' ? $siteName.' / '.__('site.about') : $siteName" :title="$page->title" :lead="$code === 'about' ? $site->get('tagline_'.$locale, __('site.tagline')) : null" />
+<section class="section section-tight">
+    <div class="site-container">
+        <div class="split">
+            <div class="split-main">
+                <x-site.toc :items="$doc['toc']" variant="details" />
+                @if($doc['html'] !== '' || $code === 'privacy')
+                    <div class="prose" data-media-scope>
+                        @if($doc['html'] === '')<p>{{ __('site.page_empty') }}</p>@endif
+                        {!! $doc['html'] !!}
+                        @if($code === 'privacy' && config('analytics.enabled'))
+                            <h2>{{ __('site.analytics_privacy_title') }}</h2>
+                            <p>{{ __('site.analytics_privacy') }}</p>
+                            <p>{{ __('site.analytics_retention', ['days' => max(1, min(3650, (int) $site->get('analytics_retention_days', 90)))]) }}</p>
+                        @endif
+                        @if($code === 'privacy' && ($turnstile->enabled('contact') || $turnstile->enabled('login')))
+                            <h2>{{ __('turnstile.privacy_title') }}</h2>
+                            <p>{{ __('turnstile.privacy') }}</p>
+                        @endif
+                        @if($code === 'privacy')
+                            <h2>{{ __('site.video_privacy_title') }}</h2>
+                            <p>{{ __('site.video_privacy') }}</p>
+                        @endif
+                    </div>
+                @else
+                    <x-site.empty-state icon="book" :title="__('site.page_empty')" :description="__('site.page_empty_desc')">
+                        <x-site.button :href="route('site.home', $locale)" variant="secondary" icon-start="arrow-left">{{ __('site.back_home') }}</x-site.button>
+                    </x-site.empty-state>
+                @endif
+            </div>
+            <aside class="split-aside" aria-label="{{ __('site.explore_label') }}">
+                <div class="sticky-aside">
+                    @if($code === 'about')
+                        <div class="identity-card on-dark" aria-hidden="true">
+                            <img src="{{ asset('brand/mark-white.svg') }}" alt="" width="96" height="96">
+                            <span class="identity-name">{{ $siteName }}</span>
+                            <p class="identity-tagline">{{ $site->get('tagline_'.$locale, __('site.tagline')) }}</p>
+                        </div>
+                    @else
+                        <x-site.toc :items="$doc['toc']" />
+                        <nav class="aside-card" aria-labelledby="aside-explore-title">
+                            <h2 class="aside-card-title" id="aside-explore-title">{{ __('site.explore_label') }}</h2>
+                            <ul class="aside-links">
+                                <li><a class="aside-link" href="{{ route('site.page', [$locale, 'about']) }}"><x-site.icon name="message" />{{ __('site.about') }}<x-site.icon name="chevron-right" /></a></li>
+                                <li><a class="aside-link" href="{{ route('site.index', [$locale, 'projects']) }}"><x-site.icon name="layers" />{{ __('site.projects') }}<x-site.icon name="chevron-right" /></a></li>
+                                <li><a class="aside-link" href="{{ route('site.index', [$locale, 'blog']) }}"><x-site.icon name="book" />{{ __('site.blog') }}<x-site.icon name="chevron-right" /></a></li>
+                                <li><a class="aside-link" href="{{ route('site.contact', $locale) }}"><x-site.icon name="mail" />{{ __('site.contact') }}<x-site.icon name="chevron-right" /></a></li>
+                            </ul>
+                        </nav>
+                        <div class="cta-card">
+                            <h2 class="cta-card-title">{{ __('site.cta_label') }}</h2>
+                            <p>{{ __('site.contact_desc') }}</p>
+                            <x-site.button :href="route('site.contact', $locale)" icon="arrow-up-right" block>{{ __('site.start_conversation') }}</x-site.button>
+                        </div>
+                    @endif
+                </div>
+            </aside>
         </div>
         @if($code === 'about')
-            <div class="about-identity" aria-hidden="true"><img src="{{ asset('brand/mark-white.svg') }}" alt="" width="112" height="112"><span>{{ $site->get('site_name', 'Gavreka') }}</span></div>
-        @else
-            <aside class="information-aside"><h2>{{ __('site.explore_label') }}</h2><a class="text-link" href="{{ route('site.page', [app()->getLocale(), 'about']) }}">{{ __('site.about') }}<x-site.icon name="arrow-right" /></a><a class="text-link" href="{{ route('site.contact', app()->getLocale()) }}">{{ __('site.contact') }}<x-site.icon /></a></aside>
+            <div class="page-tiles">
+                <div class="tile-grid">
+                    <x-site.tile :href="route('site.index', [$locale, 'projects'])" icon="layers" :title="__('site.discover_projects')" :description="__('site.discover_projects_desc')" />
+                    <x-site.tile :href="route('site.index', [$locale, 'blog'])" icon="book" :title="__('site.discover_blog')" :description="__('site.discover_blog_desc')" />
+                </div>
+            </div>
         @endif
     </div>
-    @if($code === 'about')
-    <div class="about-paths">
-        @foreach(['projects' => 'layers', 'blog' => 'book'] as $destination => $icon)
-        <a href="{{ route('site.index', [app()->getLocale(), $destination]) }}"><span class="icon-box"><x-site.icon :name="$icon" /></span><div><h2>{{ __('site.discover_'.$destination) }}</h2><p>{{ __('site.discover_'.$destination.'_desc') }}</p></div><x-site.icon name="arrow-up-right" /></a>
-        @endforeach
-    </div>
-    @endif
 </section>
 @endsection

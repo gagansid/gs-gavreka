@@ -57,6 +57,10 @@ class VisitorAndContactTest extends TestCase
     private function payload(): array
     {
         $response = $this->get('/id/contact')->assertOk();
+        if (! str_contains($response->getContent(), 'name="form_token"')) {
+            // After a successful send the page shows the confirmation panel once; the next visit has the form again.
+            $response = $this->get('/id/contact')->assertOk();
+        }
         $this->withCookie(config('session.cookie'), session()->getId());
         $html = $response->getContent();
         preg_match('/name="form_token" value="([^"]+)"/', $html, $match);

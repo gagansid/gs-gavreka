@@ -1,0 +1,12 @@
+/* Print: content only, readable black on white, link targets after prose links. */
+@media print {
+    .site-header, .mobile-menu, .footer-top, .back-to-top, .toast-region, .media-viewer, .share, .toolbar, .breadcrumbs, .article-rail, .toc-details, .skip-link, .pagination, .preview-banner, .media-zoom, .cta-band, .discovery, .split-aside, .project-aside { display: none; }
+    .public-site { background: #fff; color: #000; }
+    .hero { background: none; color: #000; }
+    .hero h1, .hero-lead, .hero-note { color: #000; }
+    .site-footer { background: none; color: #000; border-top: 1px solid #ccc; }
+    .page-header, .project-header { background: none; }
+    .prose a[href^='http']::after { content: ' (' attr(href) ')'; font-size: .85em; color: #444; word-break: break-all; }
+    .prose :is(img, pre, table, figure, blockquote) { break-inside: avoid; }
+    .split, .project-layout, .article-layout { display: block; }
+}
