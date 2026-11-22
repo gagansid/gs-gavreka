@@ -34,16 +34,8 @@
         </button>
         <nav id="navigation" aria-label="{{ __('site.navigation') }}">
             <div class="nav-links">
-                @foreach(['home', 'about', 'projects', 'blog'] as $nav)
-                    @php
-                        $href = match($nav) {
-                            'home' => route('site.home', app()->getLocale()),
-                            'about' => route('site.page', [app()->getLocale(), 'about']),
-                            default => route('site.index', [app()->getLocale(), $nav]),
-                        };
-                        $active = url()->current() === $href || ($nav !== 'home' && str_starts_with(url()->current(), $href.'/'));
-                    @endphp
-                    <a href="{{ $href }}" @class(['nav-link', 'active' => $active]) @if($active) aria-current="page" @endif>{{ __('site.'.$nav) }}</a>
+                @foreach(app(\App\Services\NavigationMenu::class)->items('header') as $link)
+                    <a href="{{ $link->href }}" @class(['nav-link', 'active' => $link->active]) @if($link->active) aria-current="page" @endif @if($link->new_tab) target="_blank" @endif @if($link->external) rel="noopener noreferrer" @endif>{{ $link->label }}</a>
                 @endforeach
             </div>
             <div class="nav-tools">
@@ -72,11 +64,9 @@
         </div>
         <div class="footer-column">
             <p class="footer-label">{{ __('site.explore_label') }}</p>
-            <a href="{{ route('site.page', [app()->getLocale(), 'about']) }}">{{ __('site.about') }}</a>
-            <a href="{{ route('site.index', [app()->getLocale(), 'projects']) }}">{{ __('site.projects') }}</a>
-            <a href="{{ route('site.index', [app()->getLocale(), 'blog']) }}">{{ __('site.blog') }}</a>
-            <a href="{{ route('site.search', app()->getLocale()) }}">{{ __('site.search_page') }}</a>
-            <a href="{{ route('site.feed', app()->getLocale()) }}">RSS</a>
+            @foreach(app(\App\Services\NavigationMenu::class)->items('footer') as $link)
+                <a href="{{ $link->href }}" @if($link->new_tab) target="_blank" @endif @if($link->external) rel="noopener noreferrer" @endif>{{ $link->label }}@if($link->external)<x-site.icon />@endif</a>
+            @endforeach
         </div>
         <div class="footer-column">
             <p class="footer-label">{{ __('site.connect') }}</p>
