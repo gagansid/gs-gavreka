@@ -4,6 +4,7 @@ namespace App\Filament\Shared;
 
 use App\Models\Category;
 use App\Models\ContactMessage;
+use App\Models\ContactStatus;
 use App\Models\ProjectStatus;
 use App\Models\PublicationStatus;
 use App\Models\User;
@@ -32,6 +33,7 @@ use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 
 /**
  * Table definition per module: columns, search, filters, and row actions. Shared behaviour
@@ -46,7 +48,12 @@ class ResourceTable
 
         return $table
             ->heading(view('filament.table-heading', ['icon' => $resource::getNavigationIcon(), 'label' => $resource::getPluralModelLabel()]))
-            ->modifyQueryUsing(fn (Builder $query) => $query->with(self::eagerLoads($name)))
+            ->modifyQueryUsing(function (Builder $query) use ($name) {
+                $query->with(self::eagerLoads($name));
+                if (in_array($name, ['Post', 'Project'])) {
+                    $query->withCount(['visits as unique_visitors' => fn ($q) => $q->select(DB::raw('count(distinct visitor_hash)'))->where('is_bot', false)]);
+                }
+            })
             ->columns(self::columns($name, $resource))
             ->filters(self::filters($name, $resource))
             ->recordActions(self::actions($name, $resource))
@@ -130,6 +137,8 @@ class ResourceTable
         $columns = match ($name) {
             'Post', 'Project' => array_filter([
                 $primary('title')->state(fn (Model $record) => self::contentTitle($record)),
+                TextColumn::make('view_count')->label(__('analytics.total_views'))->numeric()->sortable()->tooltip(__('analytics.total_help')),
+                TextColumn::make('unique_visitors')->label(__('analytics.unique'))->numeric()->sortable()->tooltip(__('analytics.unique_help'))->toggleable(isToggledHiddenByDefault: true),
                 $muted('category_label', __('admin.category'))->state(fn (Model $record) => $record->category?->label),
                 BadgeColumn::make('locales')->label(__('admin.language'))->color('primary')
                     ->state(fn (Model $record) => $record->translations->pluck('locale')->map(fn ($l) => strtoupper($l))->all()),
@@ -194,6 +203,8 @@ class ResourceTable
                 TextColumn::make('owner.name')->label(__('fields.owner'))->color('gray'),
             ],
             'ContactMessage' => [
+                TextColumn::make('status.label')->label(__('editor.contact_status')),
+                TextColumn::make('assignee.name')->label(__('editor.assignee'))->placeholder('—'),
                 $primary('subject'),
                 $muted('name', __('admin.sender'))->state(fn (Model $record) => $record->name.' · '.$record->email),
                 BadgeColumn::make('read_state')->label(__('admin.read_state'))->state(fn (Model $record) => $record->read_at ? 'read' : 'unread')
@@ -261,6 +272,7 @@ class ResourceTable
             $filters[] = $select('owner_id', __('fields.owner'))->options(fn () => User::orderBy('name')->pluck('name', 'id'))->searchable()->visible($canViewAll);
         }
         if ($name === 'ContactMessage') {
+            $filters[] = SelectFilter::make('contact_status_id')->label(__('editor.contact_status'))->options(fn () => ContactStatus::all()->pluck('label', 'id'));
             $filters[] = TernaryFilter::make('read_at')->label(__('admin.read_state'))->nullable()->placeholder(__('admin.all'))
                 ->trueLabel(__('admin.read'))->falseLabel(__('admin.unread'))->native(false);
         }
@@ -303,7 +315,8 @@ class ResourceTable
 
         if ($name === 'ContactMessage') {
             $actions = [
-                $icon(ViewAction::make()->color('gray'))
+                $icon(EditAction::make('followUp')->label(__('editor.follow_up'))->color('primary'))->url(fn ($record) => $resource::getUrl('edit', ['record' => $record]))->visible(fn ($record) => $resource::canEdit($record)),
+                $icon(ViewAction::make()->color('info'))
                     ->modalHeading(fn (ContactMessage $record) => $record->subject)
                     ->schema([Grid::make(2)->schema([
                         TextEntry::make('name')->label(__('admin.sender'))->state(fn (ContactMessage $record) => $record->name.' <'.$record->email.'>'),
@@ -322,12 +335,12 @@ class ResourceTable
             ];
         } else {
             // Trashed rows offer Pulihkan / Hapus permanen only; editing happens after restore.
-            $actions = [$icon(EditAction::make()->color('gray'))->hidden(fn (Model $record) => method_exists($record, 'trashed') && $record->trashed())];
+            $actions = [$icon(EditAction::make()->color('primary'))->hidden(fn (Model $record) => method_exists($record, 'trashed') && $record->trashed())];
         }
 
         return array_merge($actions, [
-            $icon(DeleteAction::make()->color('gray')),
-            $icon(RestoreAction::make()->color('gray')),
+            $icon(DeleteAction::make()->color('danger')),
+            $icon(RestoreAction::make()->color('success')),
             ActionGroup::make([ForceDeleteAction::make()])
                 ->icon(Heroicon::OutlinedEllipsisHorizontal)->iconButton()->color('gray')
                 ->label(__('ui.more_actions'))->tooltip(__('ui.more_actions')),

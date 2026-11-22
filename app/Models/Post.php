@@ -29,6 +29,11 @@ class Post extends BusinessModel
         });
     }
 
+    public function visits()
+    {
+        return $this->hasMany(WebsiteVisit::class, 'content_id')->where('content_type', 'post');
+    }
+
     public function author()
     {
         return $this->belongsTo(User::class, 'author_id');

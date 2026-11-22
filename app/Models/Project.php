@@ -30,6 +30,11 @@ class Project extends BusinessModel
         });
     }
 
+    public function visits()
+    {
+        return $this->hasMany(WebsiteVisit::class, 'content_id')->where('content_type', 'project');
+    }
+
     public function author()
     {
         return $this->belongsTo(User::class, 'author_id');

@@ -3,6 +3,8 @@
 namespace App\Filament\Shared;
 
 use App\Filament\Shared\Concerns\HasIconBreadcrumbs;
+use App\Filament\Shared\Concerns\HasWorkingCopy;
+use App\Models\EditorDraft;
 use App\Models\Post;
 use App\Models\Project;
 use App\Services\RelationAudit;
@@ -11,10 +13,13 @@ use Filament\Schemas\Components\Component;
 class CreateRecord extends \Filament\Resources\Pages\CreateRecord
 {
     use HasIconBreadcrumbs;
+    use HasWorkingCopy;
+
+    protected ?bool $hasUnsavedDataChangesAlert = true;
 
     public function getFormContentComponent(): Component
     {
-        return parent::getFormContentComponent()->extraAttributes(['class' => 'gv-record-form', 'novalidate' => true]);
+        return parent::getFormContentComponent()->extraAttributes(array_merge(['class' => 'gv-record-form', 'novalidate' => true], $this->supportsWorkingCopy() ? ['wire:poll.30s' => 'saveWorkingCopy'] : []));
     }
 
     protected static bool $canCreateAnother = false;
@@ -56,9 +61,22 @@ class CreateRecord extends \Filament\Resources\Pages\CreateRecord
         return $data;
     }
 
+    protected function afterFill(): void
+    {
+        $this->initializeWorkingCopy();
+    }
+
+    protected function getHeaderActions(): array
+    {
+        return $this->workingCopyActions();
+    }
+
     protected function afterCreate(): void
     {
         RelationAudit::record($this->record, []);
+        if ($this->supportsWorkingCopy()) {
+            EditorDraft::where('user_id', auth()->id())->where('content_type', $this->record instanceof Post ? 'post' : 'project')->where('record_key', 'new')->delete();
+        }
     }
 
     protected function getRedirectUrl(): string

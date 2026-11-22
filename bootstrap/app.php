@@ -1,6 +1,8 @@
 <?php
 
+use App\Http\Middleware\RecordWebsiteVisit;
 use App\Http\Middleware\WebsiteContext;
+use App\Http\Responses\PublicError;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
@@ -12,8 +14,9 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
-        $middleware->web(append: [WebsiteContext::class]);
+        $middleware->web(append: [WebsiteContext::class, RecordWebsiteVisit::class]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
-        //
+        $exceptions->respond(fn ($response, $exception, $request) => app(PublicError::class)($response, $request));
+        $exceptions->dontFlash(['form_token', 'website', 'cf-turnstile-response', 'turnstileToken', 'turnstile_secret_key', 'data.turnstile_secret_key']);
     })->create();

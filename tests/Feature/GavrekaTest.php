@@ -58,6 +58,29 @@ class GavrekaTest extends TestCase
         return PostTranslation::create(array_merge(['post_id' => $p->id, 'locale' => $locale, 'title' => 'A useful title', 'slug' => 'useful-title', 'body' => '# Hello', 'publication_status_id' => PublicationStatus::where('code', $code)->value('id')], $extra));
     }
 
+    public function test_project_sidebar_only_recommends_other_published_projects_in_current_locale(): void
+    {
+        $user = $this->user();
+        $this->actingAs($user);
+        $translations = [];
+        foreach (['current', 'visible', 'draft', 'scheduled', 'deleted', 'english'] as $name) {
+            $project = Project::create(['author_id' => $user->id, 'project_status_id' => ProjectStatus::where('code', 'in_development')->value('id')]);
+            $status = in_array($name, ['draft', 'scheduled']) ? $name : 'published';
+            $translations[$name] = $project->translations()->create([
+                'locale' => $name === 'english' ? 'en' : 'id',
+                'title' => 'Project '.$name, 'slug' => $name, 'body' => 'Project content',
+                'publication_status_id' => PublicationStatus::where('code', $status)->value('id'),
+                'scheduled_at' => $status === 'scheduled' ? now()->addDay() : null,
+            ]);
+            if ($name === 'deleted') {
+                $project->delete();
+            }
+        }
+        $this->get('/id/projects/current')->assertOk()->assertViewHas('relatedProjects', function ($projects) use ($translations) {
+            return $projects->modelKeys() === [$translations['visible']->id];
+        });
+    }
+
     public function test_public_pages_and_locale_validation(): void
     {
         $this->get('/')->assertRedirect('/id');
@@ -67,6 +90,29 @@ class GavrekaTest extends TestCase
         $this->get('/fr/blog')->assertNotFound();
         $this->get('/id')->assertSee('Berangkat dari ide');
         $this->get('/en')->assertSee('It starts with an idea');
+    }
+
+    public function test_public_pagination_preserves_filters_and_translates_navigation(): void
+    {
+        $user = $this->user();
+        $this->actingAs($user);
+        app(SiteSettings::class)->put('posts_per_page', 1);
+
+        foreach (['id', 'en'] as $locale) {
+            foreach (['first', 'second'] as $slug) {
+                $this->translation($this->makePost($user), 'published', $locale, [
+                    'title' => 'Editorial '.$slug, 'slug' => $locale.'-'.$slug,
+                ]);
+            }
+
+            $response = $this->get('/'.$locale.'/blog?q=Editorial');
+            $response->assertOk()
+                ->assertSee('aria-label="'.($locale === 'id' ? 'Navigasi halaman' : 'Pagination').'"', false)
+                ->assertSee('aria-current="page"', false)
+                ->assertSee('/'.$locale.'/blog?q=Editorial&amp;page=2', false);
+            $this->get('/'.$locale.'/blog?q=Editorial&page=2')
+                ->assertOk()->assertSee('rel="prev"', false)->assertDontSee('rel="next"', false);
+        }
     }
 
     public function test_drafts_scheduled_and_deleted_parents_are_private(): void
@@ -184,7 +230,11 @@ class GavrekaTest extends TestCase
     public function test_contact_validation_and_persistence(): void
     {
         $this->post('/id/contact', [])->assertSessionHasErrors(['name', 'email', 'subject', 'message']);
-        $this->post('/en/contact', ['name' => 'Visitor', 'email' => 'visitor@example.com', 'subject' => 'Hello', 'message' => 'A project idea', 'website' => ''])->assertRedirect();
+        $html = $this->get('/en/contact')->getContent();
+        $this->withCookie(config('session.cookie'), session()->getId());
+        preg_match('/name="form_token" value="([^"]+)"/', $html, $matches);
+        $this->travel(4)->seconds();
+        $this->post('/en/contact', ['form_token' => html_entity_decode($matches[1]), 'name' => 'Visitor', 'email' => 'visitor@example.com', 'subject' => 'Hello', 'message' => 'A project idea', 'website' => ''])->assertRedirect();
         $this->assertDatabaseHas('contact_messages', ['email' => 'visitor@example.com']);
     }
 

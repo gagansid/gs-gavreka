@@ -5,6 +5,7 @@ namespace App\Filament\Pages;
 use App\Filament\Shared\Concerns\HasIconBreadcrumbs;
 use App\Filament\Shared\ResourceFields;
 use App\Services\SiteSettings as Settings;
+use App\Services\Turnstile;
 use Filament\Actions\Action;
 use Filament\Forms\Components\ColorPicker;
 use Filament\Forms\Components\Select;
@@ -24,6 +25,7 @@ use Filament\Schemas\Schema;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Lang;
 use Illuminate\Support\Facades\Mail;
+use Illuminate\Validation\ValidationException;
 
 class SiteSettings extends Page implements HasForms
 {
@@ -40,8 +42,8 @@ class SiteSettings extends Page implements HasForms
 
     private const GROUPS = [
         'appearance' => ['primary_color', 'sidebar_color', 'accent_color', 'public_primary_color', 'logo', 'favicon', 'theme_mode'],
-        'general' => ['site_name', 'tagline_id', 'tagline_en', 'hero_title_id', 'hero_title_en', 'hero_desc_id', 'hero_desc_en', 'contact_email', 'social_github', 'social_instagram', 'social_linkedin', 'timezone', 'posts_per_page', 'upload_max_kb', 'media_types', 'image_max_dimension', 'date_format', 'time_format', 'seo_description_id', 'seo_description_en', 'share_image', 'search_indexing', 'maintenance', 'maintenance_message_id', 'maintenance_message_en', 'trash_retention_days', 'audit_retention_days'],
-        'security' => ['require_2fa'],
+        'general' => ['site_name', 'tagline_id', 'tagline_en', 'hero_title_id', 'hero_title_en', 'hero_desc_id', 'hero_desc_en', 'contact_email', 'social_github', 'social_instagram', 'social_linkedin', 'timezone', 'posts_per_page', 'upload_max_kb', 'media_types', 'image_max_dimension', 'date_format', 'time_format', 'seo_description_id', 'seo_description_en', 'share_image', 'search_indexing', 'maintenance', 'maintenance_message_id', 'maintenance_message_en', 'trash_retention_days', 'audit_retention_days', 'analytics_retention_days'],
+        'security' => ['require_2fa', 'turnstile_login_enabled', 'turnstile_contact_enabled', 'turnstile_site_key', 'turnstile_secret_key', 'turnstile_hostnames'],
         'email' => ['mail_from_name', 'mail_from_address', 'smtp_host', 'smtp_port', 'smtp_username', 'smtp_password', 'smtp_scheme', 'notify_in_review', 'notify_needs_revision', 'notify_scheduled', 'notify_published'],
     ];
 
@@ -67,8 +69,10 @@ class SiteSettings extends Page implements HasForms
 
     public function mount(): void
     {
-        $this->form->fill(app(Settings::class)->all());
+        $this->form->fill(array_replace(['media_types' => ['image/jpeg', 'image/png', 'image/webp']], app(Settings::class)->all()));
         $this->data['smtp_password'] = null;
+        $this->data['turnstile_secret_key'] = null;
+        $this->data['analytics_retention_days'] ??= 90;
     }
 
     public function form(Schema $schema): Schema
@@ -111,6 +115,7 @@ class SiteSettings extends Page implements HasForms
                     $text('maintenance_message_id', 500), $text('maintenance_message_en', 500),
                 ]),
                 $section('retention', [
+                    TextInput::make('analytics_retention_days')->label(__('analytics.retention'))->numeric()->required()->minValue(1)->maxValue(3650)->default(90)->helperText(__('analytics.retention_help')),
                     TextInput::make('trash_retention_days')->label(__('fields.trash_retention_days'))->numeric()->minValue(0)->maxValue(3650)->helperText(__('fields.trash_retention_help')),
                     TextInput::make('audit_retention_days')->label(__('fields.audit_retention_days'))->numeric()->minValue(0)->maxValue(3650)->helperText(__('fields.audit_retention_help')),
                 ]),
@@ -138,6 +143,22 @@ class SiteSettings extends Page implements HasForms
             ]),
             $tab('security', 'heroicon-o-shield-check', [
                 $section('mfa', [Toggle::make('require_2fa')->label(__('fields.require_2fa'))->helperText(__('fields.require_2fa_help'))->columnSpanFull()]),
+                Section::make(__('turnstile.title'))->description(__('turnstile.description'))
+                    ->icon('heroicon-o-shield-check')->columns(2)->columnSpanFull()->schema([
+                        Toggle::make('turnstile_login_enabled')->label(__('turnstile.login'))->default(false),
+                        Toggle::make('turnstile_contact_enabled')->label(__('turnstile.contact'))->default(false),
+                        TextInput::make('turnstile_site_key')->label('Site Key')->maxLength(255)->regex('/^[a-zA-Z0-9_-]+$/')->helperText(__('turnstile.site_help')),
+                        TextInput::make('turnstile_secret_key')->label('Secret Key')->password()->revealable()->maxLength(255)->regex('/^[a-zA-Z0-9_-]+$/')->helperText(__('turnstile.secret_help')),
+                        Textarea::make('turnstile_hostnames')->label(__('turnstile.hostnames'))->rows(2)->maxLength(2000)->columnSpanFull()->helperText(__('turnstile.hostnames_help'))
+                            ->rules([fn () => function ($attribute, $value, $fail) {
+                                foreach (Turnstile::hostnames((string) $value) as $host) {
+                                    if (! filter_var($host, FILTER_VALIDATE_DOMAIN, FILTER_FLAG_HOSTNAME)) {
+                                        $fail(__('turnstile.invalid_hostname'));
+                                        break;
+                                    }
+                                }
+                            }]),
+                    ]),
             ]),
             $tab('email', 'heroicon-o-envelope', [
                 $section('sender', [$input('mail_from_name'), $input('mail_from_address')->email()]),
@@ -158,15 +179,30 @@ class SiteSettings extends Page implements HasForms
     {
         abort_unless(static::canAccess(), 403);
         $data = $this->form->getState();
+        if (auth()->user()->can('settings.security.update') && (($data['turnstile_login_enabled'] ?? false) || ($data['turnstile_contact_enabled'] ?? false))) {
+            $errors = [];
+            foreach (['turnstile_site_key', 'turnstile_hostnames', 'turnstile_secret_key'] as $key) {
+                $value = $data[$key] ?? null;
+                if ($key === 'turnstile_secret_key' && blank($value)) {
+                    $value = app(Settings::class)->get($key);
+                }
+                if (blank($value)) {
+                    $errors['data.'.$key] = __('turnstile.configuration_required');
+                }
+            }
+            if ($errors) {
+                throw ValidationException::withMessages($errors);
+            }
+        }
         DB::transaction(function () use ($data) {
             foreach (self::GROUPS as $group => $keys) {
                 if (! auth()->user()->can('settings.'.$group.'.update')) {
                     continue;
                 }foreach ($keys as $key) {
                     if (array_key_exists($key, $data)) {
-                        if ($key === 'smtp_password' && blank($data[$key])) {
+                        if (in_array($key, ['smtp_password', 'turnstile_secret_key'], true) && blank($data[$key])) {
                             continue;
-                        }app(Settings::class)->put($key, $data[$key], $group, $key === 'smtp_password');
+                        }app(Settings::class)->put($key, $data[$key], $group, in_array($key, ['smtp_password', 'turnstile_secret_key'], true));
                     }
                 }
             }

@@ -4,7 +4,7 @@ return [
     'period' => 'Period',
     'last_days' => 'Last :days days',
     'compare_note' => 'Compared with the previous :days days.',
-    'rules' => 'Posts and projects count parent content records (one record counts once, whatever its languages). Publication status counts language versions, because each translation owns its status.',
+    'rules' => 'Articles and projects count parent content records (one record counts once, whatever its languages). Publication status counts language versions, because each translation owns its status.',
     'snapshot' => 'current',
     'parents' => 'parent records',
     'versions' => 'language versions',

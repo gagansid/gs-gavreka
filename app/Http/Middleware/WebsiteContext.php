@@ -35,7 +35,7 @@ class WebsiteContext
             Config::set('mail.mailers.smtp.scheme', $settings->get('smtp_scheme', 'smtp'));
         }
         $response = $next($request);
-        if (! $settings->get('search_indexing', false) || $request->is('admin*')) {
+        if ((! $settings->get('search_indexing', false) || $request->is('admin*')) && ! $response->headers->has('X-Robots-Tag')) {
             $response->headers->set('X-Robots-Tag', 'noindex, nofollow');
         }
         $response->headers->set('X-Content-Type-Options', 'nosniff');

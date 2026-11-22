@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Services\ContentHistory;
 use App\Services\Publishing;
 use Illuminate\Database\Eloquent\Builder;
 
@@ -32,6 +33,9 @@ class ProjectTranslation extends BusinessModel
     protected static function booted(): void
     {
         static::saving(fn ($m) => Publishing::validate($m));
+        static::saving(fn ($m) => ContentHistory::validateSlug($m));
+        static::created(fn ($m) => ContentHistory::record($m));
+        static::updated(fn ($m) => ContentHistory::changed($m));
         static::restoring(function ($m) {
             $m->publication_status_id = PublicationStatus::where('code', 'draft')->value('id');
             $m->scheduled_at = null;

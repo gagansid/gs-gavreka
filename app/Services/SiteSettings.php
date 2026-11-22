@@ -19,7 +19,7 @@ class SiteSettings
 
     public function get(string $key, mixed $default = null): mixed
     {
-        if ($key === 'smtp_password') {
+        if (in_array($key, ['smtp_password', 'turnstile_secret_key'], true)) {
             return Setting::where('key', $key)->first()?->value ?? $default;
         }
 
@@ -28,6 +28,6 @@ class SiteSettings
 
     public function put(string $key, mixed $value, string $group = 'general', bool $secret = false): void
     {
-        Setting::updateOrCreate(['key' => $key], ['group' => $group, 'value' => $value, 'is_secret' => $secret]);
+        Setting::updateOrCreate(['key' => $key], ['group' => $group, 'value' => $value, 'is_secret' => $secret || in_array($key, ['smtp_password', 'turnstile_secret_key'], true)]);
     }
 }

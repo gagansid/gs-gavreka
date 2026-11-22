@@ -3,21 +3,38 @@
 namespace App\Filament\Shared;
 
 use App\Filament\Shared\Concerns\HasIconBreadcrumbs;
+use App\Filament\Shared\Concerns\HasWorkingCopy;
+use App\Models\ContentRevision;
+use App\Models\Post;
+use App\Models\Project;
 use App\Models\Role;
 use App\Models\User;
+use App\Services\ContentHistory;
 use App\Services\RelationAudit;
+use App\Services\SiteSettings;
+use Filament\Actions\Action;
 use Filament\Actions\DeleteAction;
+use Filament\Forms\Components\Select;
+use Filament\Notifications\Notification;
 use Filament\Schemas\Components\Component;
+use Filament\Schemas\Components\Utilities\Get;
+use Filament\Schemas\Components\View;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\ValidationException;
+use Livewire\Attributes\Locked;
 use Spatie\Permission\PermissionRegistrar;
 
 class EditRecord extends \Filament\Resources\Pages\EditRecord
 {
     use HasIconBreadcrumbs;
+    use HasWorkingCopy;
+
+    protected ?bool $hasUnsavedDataChangesAlert = true;
 
     public function getFormContentComponent(): Component
     {
-        return parent::getFormContentComponent()->extraAttributes(['class' => 'gv-record-form', 'novalidate' => true]);
+        return parent::getFormContentComponent()->extraAttributes(array_merge(['class' => 'gv-record-form', 'novalidate' => true], $this->supportsWorkingCopy() ? ['wire:poll.30s' => 'saveWorkingCopy'] : []));
     }
 
     public function getTitle(): string
@@ -60,6 +77,46 @@ class EditRecord extends \Filament\Resources\Pages\EditRecord
         return $data;
     }
 
+    #[Locked]
+    public string $editorFingerprint = '';
+
+    protected function afterFill(): void
+    {
+        $this->editorFingerprint = $this->fingerprint();
+        $this->initializeWorkingCopy();
+    }
+
+    private function fingerprint(): string
+    {
+        $record = $this->getRecord()->fresh();
+        if (! $record) {
+            return '';
+        }
+        $data = $record->getAttributes();
+        if ($record instanceof Post || $record instanceof Project) {
+            unset($data['view_count']);
+            $data['translations'] = $record->translations()->orderBy('id')->get()->map(fn ($translation) => $translation->getAttributes())->all();
+            $data['tags'] = $record->tags()->orderBy('tags.id')->pluck('tags.id')->all();
+            if ($record instanceof Project) {
+                $data['members'] = $record->members()->orderBy('users.id')->pluck('users.id')->all();
+            }
+        }
+
+        return hash('sha256', json_encode($data, JSON_THROW_ON_ERROR));
+    }
+
+    protected function beforeValidate(): void
+    {
+        if (! ($this->getRecord() instanceof Post || $this->getRecord() instanceof Project)) {
+            return;
+        }
+        // Lock before the relationship repeater writes any translations.
+        $this->getRecord()->newQuery()->whereKey($this->getRecord()->getKey())->lockForUpdate()->firstOrFail();
+        if (! hash_equals($this->editorFingerprint, $this->fingerprint())) {
+            throw ValidationException::withMessages(['data.translations' => __('editor.conflict')]);
+        }
+    }
+
     protected array $oldRelations = [];
 
     protected function beforeSave(): void
@@ -73,10 +130,48 @@ class EditRecord extends \Filament\Resources\Pages\EditRecord
             throw ValidationException::withMessages(['data.roles' => __('workflow.owner_required')]);
         }
         RelationAudit::record($this->record, $this->oldRelations);
+        $this->clearWorkingCopy();
+        $this->editorFingerprint = $this->fingerprint();
 
         if ($this->record instanceof Role) {
             app(PermissionRegistrar::class)->forgetCachedPermissions();
         }
+    }
+
+    protected function getHeaderActions(): array
+    {
+        $actions = $this->workingCopyActions();
+        if (! $this->supportsWorkingCopy()) {
+            return $actions;
+        }
+        foreach ($this->getRecord()->translations as $translation) {
+            $actions[] = Action::make('preview_'.$translation->locale)
+                ->label(__('editor.preview').' '.strtoupper($translation->locale))->icon('heroicon-o-eye')->color('gray')
+                ->url(route('editor.preview', [$translation->locale, $this->record instanceof Post ? 'blog' : 'projects', $translation->id]))->openUrlInNewTab();
+        }
+        $actions[] = Action::make('restoreRevision')->label(__('editor.versions'))->icon('heroicon-o-clock')->color('gray')
+            ->modalDescription(__('editor.restore_help'))->modalSubmitActionLabel(__('editor.restore'))
+            ->schema([Select::make('revision_id')->label(__('editor.version'))->required()->live()->native()->options(function () {
+                abort_unless(auth()->user()?->is_active && auth()->user()->can('dashboard.access'), 403);
+                Gate::authorize('view', $this->record->fresh());
+
+                return ContentRevision::where('content_type', $this->record instanceof Post ? 'post' : 'project')
+                    ->whereIn('translation_id', $this->record->translations()->pluck('id'))->with('actor')->latest('created_at')->orderByDesc('id')->get()
+                    ->mapWithKeys(fn ($r) => [$r->id => strtoupper($r->locale).' · '.$r->created_at->timezone(app(SiteSettings::class)->get('timezone', 'Asia/Jakarta'))->format('d M Y H:i:s').' · '.($r->actor?->name ?? __('editor.system')).' · '.($r->snapshot['title'] ?? '')]);
+            }), View::make('filament.revision-preview')->viewData(function (Get $get) {
+                Gate::authorize('view', $this->record->fresh());
+
+                return ['revision' => ContentRevision::where('content_type', $this->record instanceof Post ? 'post' : 'project')->whereIn('translation_id', $this->record->translations()->pluck('id'))->find($get('revision_id'))];
+            })])->action(function (array $data) {
+                DB::transaction(function () use ($data) {
+                    $this->beforeValidate();
+                    ContentHistory::restore($this->record, $data['revision_id']);
+                });
+                Notification::make()->title(__('editor.restored'))->success()->send();
+                $this->redirect(static::getResource()::getUrl('edit', ['record' => $this->record]));
+            });
+
+        return $actions;
     }
 
     protected function getRedirectUrl(): string

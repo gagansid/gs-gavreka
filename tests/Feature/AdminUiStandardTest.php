@@ -267,7 +267,7 @@ class AdminUiStandardTest extends TestCase
     public function test_form_labels_follow_the_standard(): void
     {
         $this->actingAsRole();
-        $this->get('/admin/posts/create')->assertOk()->assertSee('Tambah tulisan')->assertSee('Simpan')->assertDontSee('Buat & buat lainnya');
+        $this->get('/admin/posts/create')->assertOk()->assertSee('Tambah artikel')->assertSee('Simpan')->assertDontSee('Buat & buat lainnya');
         $category = Category::create(['name' => ['id' => 'A', 'en' => 'A'], 'slug' => 'a', 'type' => 'post']);
         Livewire::test(CategoryList::class)
             ->mountAction(TestAction::make('edit')->table($category))
@@ -295,5 +295,26 @@ class AdminUiStandardTest extends TestCase
             ->assertMountedActionModalSee(['Detail perubahan', 'Sebelum', 'Sesudah', 'Disamarkan'])
             ->assertMountedActionModalDontSee('a-new-long-password');
         Auth::logout();
+    }
+
+    public function test_pagination_only_renders_three_numbers_around_active_page(): void
+    {
+        $this->actingAsRole();
+        foreach (range(1, 100) as $i) {
+            Tag::create(['name' => ['id' => "Tag $i", 'en' => "Tag $i"], 'slug' => "window-$i"]);
+        }
+        $table = Livewire::test(TagList::class);
+        foreach ([1 => [1, 2, 3], 4 => [3, 4, 5], 10 => [8, 9, 10]] as $page => $expected) {
+            $table->call('gotoPage', $page);
+            $dom = new \DOMDocument;
+            @$dom->loadHTML('<?xml encoding="UTF-8">'.$table->html());
+            $xpath = new \DOMXPath($dom);
+            $nodes = $xpath->query('//*[contains(concat(" ", normalize-space(@class), " "), " gs-pagination-page ")]');
+            $actual = [];
+            foreach ($nodes as $node) {
+                $actual[] = (int) trim($node->textContent);
+            }
+            $this->assertSame($expected, $actual);
+        }
     }
 }

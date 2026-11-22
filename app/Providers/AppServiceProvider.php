@@ -4,12 +4,20 @@ namespace App\Providers;
 
 use App\Filament\Shared\AdminDefaults;
 use App\Filament\Shared\Icons;
+use App\Models\ContactMessage;
 use App\Models\PostTranslation;
 use App\Models\ProjectTranslation;
+use App\Models\WebsiteVisit;
+use App\Observers\ContactMessageObserver;
 use App\Observers\PublishingObserver;
 use App\Policies\RecordPolicy;
+use App\Policies\WebsiteVisitPolicy;
+use App\Services\Analytics\VisitRecorder;
 use Filament\Support\Facades\FilamentIcon;
+use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
 
 class AppServiceProvider extends ServiceProvider
@@ -20,6 +28,12 @@ class AppServiceProvider extends ServiceProvider
     {
         FilamentIcon::register(Icons::aliases());
         AdminDefaults::apply();
+        RateLimiter::for('contact', fn (Request $request) => [
+            Limit::perMinute(5)->by('minute:'.VisitRecorder::hash((string) $request->ip())),
+            Limit::perDay(20)->by('day:'.VisitRecorder::hash((string) $request->ip())),
+        ]);
+        ContactMessage::observe(ContactMessageObserver::class);
+        Gate::policy(WebsiteVisit::class, WebsiteVisitPolicy::class);
         PostTranslation::observe(PublishingObserver::class);
         ProjectTranslation::observe(PublishingObserver::class);
 

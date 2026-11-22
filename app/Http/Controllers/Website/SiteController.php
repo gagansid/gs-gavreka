@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Website;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\ContactRequest;
 use App\Models\Category;
 use App\Models\ContactMessage;
 use App\Models\PageTranslation;
@@ -10,6 +11,7 @@ use App\Models\PostTranslation;
 use App\Models\ProjectTranslation;
 use App\Models\Tag;
 use App\Models\User;
+use App\Services\ContactProtection;
 use App\Services\SiteSettings;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -50,10 +52,22 @@ class SiteController extends Controller
     public function show(string $locale, string $kind, string $slug)
     {
         abort_unless(in_array($kind, ['blog', 'projects']), 404);
-        $item = $this->query($kind, $locale)->where('slug', $slug)->firstOrFail();
+        $item = $this->query($kind, $locale)->where('slug', $slug)->first();
+        if (! $item) {
+            $alias = DB::table('content_slug_aliases')->where('content_type', $kind === 'blog' ? 'post' : 'project')->where('locale', $locale)->where('slug', $slug)->first();
+            $target = $alias ? $this->query($kind, $locale)->whereKey($alias->translation_id)->first() : null;
+            abort_unless($target, 404);
+
+            return redirect()->route('site.show', [$locale, $kind, $target->slug], 301)->header('Cache-Control', 'no-store');
+        }
+        request()->attributes->set('analytics_content', ['content_type' => $kind === 'blog' ? 'post' : 'project', 'content_id' => $item->content->id, 'translation_id' => $item->id, 'title' => $item->title]);
         $translations = $item->content->translations()->published()->get()->keyBy('locale');
 
-        return view('website.show', compact('item', 'kind', 'translations'));
+        $relatedProjects = $kind === 'projects'
+            ? $this->query('projects', $locale)->where('id', '!=', $item->id)->latest('published_at')->limit(3)->get()
+            : collect();
+
+        return view('website.show', compact('item', 'kind', 'translations', 'relatedProjects'));
     }
 
     public function page(string $locale, string $code)
@@ -61,7 +75,7 @@ class SiteController extends Controller
         abort_unless(in_array($code, ['about', 'privacy']), 404);
         $page = PageTranslation::where('locale', $locale)->whereHas('page', fn ($q) => $q->where('code', $code))->firstOrFail();
 
-        return view('website.page', compact('page'));
+        return view('website.page', compact('page', 'code'));
     }
 
     public function author(string $locale, User $user)
@@ -73,14 +87,14 @@ class SiteController extends Controller
 
     public function contact(string $locale)
     {
-        return view('website.contact');
+        return response()->view('website.contact')->header('Cache-Control', 'no-store, private');
     }
 
-    public function send(Request $request, string $locale)
+    public function send(ContactRequest $request, string $locale)
     {
-        $data = $request->validate(['name' => 'required|string|max:150', 'email' => 'required|email|max:254', 'subject' => 'required|string|max:200', 'message' => 'required|string|max:10000', 'website' => 'nullable|max:0']);
-        unset($data['website']);
-        DB::transaction(fn () => ContactMessage::create($data));
+        $data = $request->safe()->only(['name', 'email', 'subject', 'message']);
+        app(ContactProtection::class)->submit($request, $data,
+            fn () => DB::transaction(fn () => ContactMessage::create($data)));
 
         return back()->with('success', __('site.sent'));
     }

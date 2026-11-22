@@ -3,6 +3,7 @@
 namespace App\Filament\Shared;
 
 use App\Models\Category;
+use App\Models\ContactStatus;
 use App\Models\Permission;
 use App\Models\ProjectStatus;
 use App\Models\PublicationStatus;
@@ -235,6 +236,9 @@ class ResourceFields
                 TextInput::make('email')->label(__('admin.email_address'))->disabled(),
                 TextInput::make('subject')->label(__('admin.subject'))->disabled()->columnSpanFull(),
                 Textarea::make('message')->label(__('admin.message'))->disabled()->rows(6)->columnSpanFull(),
+                Select::make('contact_status_id')->label(__('editor.contact_status'))->options(fn () => ContactStatus::all()->pluck('label', 'id'))->required(),
+                Select::make('assigned_to')->label(__('editor.assignee'))->options(fn () => User::permission(['messages.update', 'messages.view', 'dashboard.access'])->where('is_active', true)->get()->filter(fn ($u) => $u->can('messages.update') && $u->can('messages.view') && $u->can('dashboard.access'))->pluck('name', 'id'))->searchable(),
+                Textarea::make('internal_notes')->label(__('editor.internal_notes'))->maxLength(10000)->rows(4)->columnSpanFull(),
                 DateTimePicker::make('read_at')->label(__('admin.read_at'))->timezone($zone)->seconds(false)->displayFormat(ResourceTable::dateTimeFormat()),
             ];
         }
