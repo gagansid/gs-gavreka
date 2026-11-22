@@ -168,3 +168,9 @@ Aturan metrik (`DashboardMetrics`):
 - Hover/fokus action baris memakai latar warna action dengan opacity 12%: edit primary, lihat info, hapus danger, pulihkan success; menu lainnya netral. Action disabled tidak diberi sorotan.
 
 Pembaruan pagination: nomor halaman dibatasi maksimal tiga di sekitar halaman aktif, tanpa ellipsis/nomor jauh. Contoh « ‹ 3 [4] 5 › »; di awal 1 2 3, di akhir tiga nomor terakhir. Tetap gunakan action Livewire dan aria-current pada halaman aktif.
+
+### Halaman baca saja (Operasional, Matriks Permission, Terjadwal)
+
+- Dibangun dengan `gv-card` + `gv-mini-table` + badge bersama; tanpa action yang mengubah data. Perintah CLI ditampilkan sebagai teks bantuan (`gv-cli`).
+- Tabel lebar dibungkus `gv-table-scroll` (position relative + scroll horizontal di dalam kartu, bukan halaman); kolom pertama matriks sticky.
+- Urutan modul/aksi permission berasal dari `PermissionCatalog` (dipakai juga oleh pemilih permission di form Role).

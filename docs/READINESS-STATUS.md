@@ -31,7 +31,7 @@ Repository publik masih hanya README saat pemeriksaan terakhir; tidak menghambat
 
 ## Backlog admin (dicatat 22 November 2026, belum dikerjakan)
 
-Ditampung atas arahan pemilik; dikerjakan setelah ada instruksi. Prompt pengerjaan terstruktur: [docs/prompts/ADMIN-BACKLOG-2026-11-22.md](prompts/ADMIN-BACKLOG-2026-11-22.md).
+**Status 23 November 2026: poin 1–12 sudah diimplementasikan di branch `codex/admin-backlog`** (lihat PROGRESS.md). Pengiriman balasan sampai inbox nyata (poin 10) tetap menunggu SMTP. Sebelumnya: ditampung atas arahan pemilik; dikerjakan setelah ada instruksi. Prompt pengerjaan terstruktur: [docs/prompts/ADMIN-BACKLOG-2026-11-22.md](prompts/ADMIN-BACKLOG-2026-11-22.md).
 
 1. **Menu Status Pesan Kontak** — kelola label/urutan status tindak lanjut (Baru/Diproses/Selesai) seperti Status Publikasi; kode inti tetap terkunci, izin `statuses.*`, string ID/EN.
 2. **Halaman Operasional (baca saja)** — tampilkan hasil health report, backup terverifikasi terakhir, dan kandidat retensi Sampah/audit. Backup dan prune tetap dijalankan lewat perintah CLI, tanpa tombol hapus massal di UI.

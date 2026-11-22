@@ -64,3 +64,19 @@ Artikel/proyek menyediakan salinan teks privat terenkripsi, perlindungan konflik
 - SEO publik: Open Graph/Twitter, JSON-LD Organization/WebSite/BlogPosting/CreativeWork/BreadcrumbList, `hreflang` + `x-default` ke bahasa bawaan, sitemap dengan `lastmod`, alternatif bahasa, tag dan penulis berkonten terbit; sitemap kosong bila indexing dimatikan.
 - Feed RSS per bahasa `/{locale}/feed.xml` (20 artikel terbit terbaru) dan pencarian `/{locale}/search` atas judul/ringkasan/isi artikel dan proyek terbit (minimal 2 karakter, throttle 30/menit, `noindex`).
 - Retensi Sampah dan audit diterapkan manual: `gavreka:prune-trash` dan `gavreka:prune-audit` (pratinjau bawaan, `--force` untuk eksekusi, 0 hari = nonaktif), tidak dijadwalkan.
+
+## Backlog admin (23 November 2026)
+
+Keputusan pemilik K1–K6 mengikuti rekomendasi:
+
+- **Halaman kustom (K1, K2):** halaman dapat diakses `/{locale}/{slug}` (slug per bahasa, unik di antara terjemahan aktif, daftar slug terlarang untuk route lain). Terjemahan halaman memakai workflow publikasi yang sama dengan artikel/proyek; halaman lama dimigrasikan sebagai Published dengan slug = kode. URL lewat kode atau slug bahasa lain dialihkan 301 ke slug terkini. Halaman sistem `about`/`privacy` tidak dapat dihapus atau diganti kodenya. Pencarian global tetap hanya artikel dan proyek.
+- **SEO halaman:** judul/deskripsi SEO per terjemahan dan gambar share per halaman, fallback ke pengaturan situs.
+- **Alias slug:** alias dapat dilepas dari editor artikel/proyek oleh pemegang izin edit + `publication.publish`, dengan audit `slug_alias_released`.
+- **Status pesan kontak:** master terkelola (label, warna, urutan, aktif) dengan izin `statuses.*`; kode inti terkunci dan selalu aktif.
+- **Operasional (K6):** halaman baca saja dengan izin baru `operations.view` (Owner, Admin); tanpa tombol backup/prune/migrasi.
+- **Matriks permission:** baca saja dengan izin `access.view`. **Terjadwal:** antrean lintas artikel/proyek mengikuti kepemilikan.
+- **Navigasi:** header dan footer "Jelajahi" dikelola dengan izin `pages.*` (rute bawaan, halaman kustom, URL http/https). Tautan halaman hanya tampil pada bahasa yang terbit. Kolom footer "Terhubung" tetap dari pengaturan kontak/sosial.
+- **Unggulan (K3):** proyek dan artikel, urutan 1–3 per jenis, memerlukan `publication.publish`; beranda memakai unggulan yang terbit pada bahasa itu, fallback ke terbaru.
+- **Teks alternatif:** cover dan galeri per bahasa, fallback ke judul.
+- **Pustaka media (K5):** cover/galeri dapat dipilih dari Media yang boleh dilihat pengguna; media yang masih dipakai konten (termasuk di Sampah) tidak dapat dihapus.
+- **Balas pesan (K4):** izin baru `messages.reply` (Owner, Admin); dikirim lewat SMTP pengaturan dengan pengirim `mail_from_address` dan reply-to `contact_email`; riwayat balasan disimpan. Tanpa SMTP, aksi nonaktif. Status pesan tidak berubah otomatis.

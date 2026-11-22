@@ -82,3 +82,11 @@ Monolit ini dapat dijalankan oleh PHP + database. Build Node dilakukan lokal/CI,
 - `Services/PublicProfiles` menentukan profil kontributor yang boleh tampil. `Services/TrashedSlugs` mengelola kolom `trashed_key` (indeks unik `locale, slug, trashed_key`). `Services/UserReferences` memeriksa referensi sebelum hapus permanen pengguna. `Filament/Shared/RoleAssignments` menjaga penugasan role/Owner.
 - `Services/Retention` + perintah `gavreka:prune-trash`/`gavreka:prune-audit` (manual). `OperationalHealth` menambah check `scheduled_publishing` dan informasi `retention`.
 - Migrasi aditif: `2026_11_22_000001_add_first_published_at_to_translations`, `2026_11_22_000002_scope_translation_slugs_to_active_records`, `2026_11_22_000003_add_public_query_indexes`.
+
+## Backlog admin (23 November 2026)
+
+- Halaman: `PageTranslation` memakai `Publishing` dan `TrashedSlugs`; route `site.page` didaftarkan terakhir di grup locale. `Support/Seo::page()` untuk meta halaman.
+- `Services/NavigationMenu` (memo per request) + model bisnis `NavigationItem`; `Services/MediaLibrary`; `Services/ContactReplies` + `Mail/ContactReplyMail` + model bisnis `ContactReply`; trait `Models/Concerns/HasPresentation` (unggulan, alt).
+- Halaman Filament baca saja: `Pages/Operations`, `Pages/PermissionMatrix`, `Pages/ScheduledContent`. `Filament/Shared/PermissionCatalog` menyatukan urutan modul/aksi untuk picker dan matriks. Resource baru: `ContactStatusResource`, `NavigationItemResource`.
+- Permission baru: `operations.view`, `messages.reply` (migrasi + `AccessSeeder`).
+- Migrasi aditif: `2026_11_23_000001_add_publishing_and_seo_to_pages`, `000002_add_management_fields_to_contact_statuses`, `000003_add_operations_permission`, `000004_create_navigation_items`, `000005_add_featured_and_alt_text_to_content`, `000006_create_contact_replies`.

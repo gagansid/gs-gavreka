@@ -190,3 +190,11 @@ Verifikasi: Composer strict, Pint, `git diff --check`, 142 test aplikasi / 1353 
 Migrasi aditif `2026_11_22_000001`–`000003` **belum** dijalankan pada database instalasi; menunggu persetujuan pemilik untuk backup → migrasi → perbandingan jumlah record. Tidak ada migrate:fresh, db:wipe, penggantian APP_KEY, push, atau deploy.
 
 Pembaruan (22 November 2026, setelah persetujuan pemilik): backup `20261122-072645-5wffa7oh` dibuat dan restore :memory: terverifikasi, lalu tiga migrasi 2026_11_22 dijalankan pada database instalasi. Jumlah record semua tabel identik sebelum/sesudah (kecuali tabel `migrations` 14 → 17); 12/12 terjemahan proyek mendapat `first_published_at` = `published_at` dan `trashed_key` kosong; integrity_check dan foreign_key_check bersih. Health: database/migrasi/Owner/storage/aset/backup/heartbeat OK; WARN MFA dan debug sesuai keputusan sebelumnya. Query publik instalasi: 6 proyek ID dan 6 EN. Server lokal 8019 sedang tidak berjalan sehingga halaman belum dibuka di browser.
+
+### Backlog admin 1–12 — 23 November 2026
+
+Branch `codex/admin-backlog` (tanpa push), keputusan K1–K6 mengikuti rekomendasi. Halaman kustom per slug dengan workflow publikasi, preview privat dan SEO per halaman; lepas alias slug dari editor; menu Status Pesan; halaman baca saja Operasional, Matriks Permission dan Terjadwal; navigasi header/footer terkelola (backfill identik dengan template lama); konten unggulan beranda; teks alternatif cover/galeri per bahasa; pemilihan cover/galeri dari pustaka media dengan perlindungan media terpakai; balas pesan kontak melalui SMTP dengan riwayat. Permission baru `operations.view` dan `messages.reply` untuk Owner/Admin.
+
+Verifikasi: Composer strict, Pint, `git diff --check`, 163 test aplikasi / 1522 assertion (sebelumnya 142/1353), 3 test JS, build Vite lulus. Browser pada database QA sementara (bukan instalasi): 9 halaman publik × 4 lebar dan 8 halaman admin baru × 4 lebar tanpa overflow horizontal setelah perbaikan `gv-table-scroll` (span sr-only di tabel matriks sempat membuat overflow 390 px). Screenshot Operasional, Matriks, dan beranda dengan tautan halaman kustom diperiksa. Kirim balasan sampai inbox nyata belum diuji (SMTP belum tersedia).
+
+Migrasi `2026_11_23_000001`–`000006` belum dijalankan pada database instalasi; menunggu persetujuan pemilik (backup → migrasi → perbandingan record).

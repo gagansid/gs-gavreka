@@ -4,7 +4,7 @@
     "name": "turnstile"
   },
   "resources/css/app.css": {
-    "file": "assets/app-CfKjhrn9.css",
+    "file": "assets/app-BR8azMJu.css",
     "src": "resources/css/app.css",
     "isEntry": true,
     "name": "app",
@@ -13,7 +13,7 @@
     ]
   },
   "resources/css/filament/admin/theme.css": {
-    "file": "assets/theme-DKVxsKXO.css",
+    "file": "assets/theme--l7eoOvw.css",
     "src": "resources/css/filament/admin/theme.css",
     "isEntry": true,
     "name": "theme",
