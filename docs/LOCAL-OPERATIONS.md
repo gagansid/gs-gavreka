@@ -104,3 +104,7 @@ Salinan dev kini menjadi bagian `gavreka:local-operations` pada LaunchAgent yang
 Putaran berikutnya tidak menggandakan salinan. Salinan yang sama diverifikasi ulang maksimal setiap jam; hilangnya verification.json memicu verifikasi segera. Kegagalan salinan menghasilkan `replica_exit: 1` pada `local-run.json`, exit code proses gagal dan peringatan pada log operations; proses mencoba kembali pada putaran berikutnya. Laporan sukses disimpan privat pada `storage/app/operations/replica.json`. Izin direktori 0700 dan file 0600. Tujuan dev tetap satu perangkat, bukan perlindungan terhadap kehilangan perangkat.
 
 Untuk menghentikan hanya salinan dev, pindahkan `replica-destination.json` keluar dari folder operations. Backup utama dan monitoring tetap berjalan. Konfigurasi file ini tidak disimpan di Git dan tidak berisi password.
+
+## Batas unggah PHP lokal (23 November 2026)
+
+PHP CLI bawaan membatasi unggahan 2 MB, sedangkan pengaturan media mengizinkan 5 MB; akibatnya galeri sempat "gagal diunggah". Server lokal (`php artisan serve` lewat konfigurasi preview) dijalankan dengan `PHP_INI_SCAN_DIR` yang menambahkan `scripts/php/local-uploads.ini` (`upload_max_filesize=16M`, `post_max_size=64M`). Hosting wajib menyetel batas setara di konfigurasi PHP-nya; health check `upload_limit` memperingatkan bila batas server di bawah pengaturan. Tanpa itu, form otomatis menurunkan batas ke batas server dan menolak berkas besar di browser dengan pesan yang jelas.

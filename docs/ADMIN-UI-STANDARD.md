@@ -182,3 +182,9 @@ Pembaruan pagination: nomor halaman dibatasi maksimal tiga di sekitar halaman ak
 - Aksi baris tabel: kotak 28px di tengah sel dengan sel berpadding 6px, sehingga sorotan hover tidak memenuhi sel.
 - Pemilih permission: tujuh kolom tetap di layar lebar (`PermissionCatalog::COLUMNS`) sehingga aksi yang sama sejajar vertikal di setiap modul; aksi workflow memulai baris berikutnya. Label dan checkbox rata tengah vertikal.
 - Kalender: klik ikon kalender membuka panel tanggal (`resources/js/datepicker.js`), sama seperti klik isi field.
+
+### Upload galeri (multi unggah)
+
+- Bilah unggah ringkas di atas, ubin seragam 4:3 berbingkai, jumlah kolom mengikuti lebar kartu (container query: 2/3/4 kolom), kursor geser untuk mengurutkan, dan penghitung "n / maks gambar" di samping label.
+- Berkas gagal/ditolak menampilkan nama, ukuran, dan alasannya di ubin. Semua field gambar artikel/proyek (unggah, pilih dari pustaka, teks alternatif) berada di kartu Gambar.
+- Batas ukuran yang ditampilkan dan diperiksa di browser = nilai terkecil dari pengaturan `upload_max_kb` dan batas PHP (`UploadLimits`), sehingga berkas terlalu besar ditolak sebelum diunggah. Health check `upload_limit` memberi WARN bila pengaturan melebihi batas PHP.

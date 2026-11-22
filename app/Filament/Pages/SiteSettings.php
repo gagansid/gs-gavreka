@@ -6,6 +6,7 @@ use App\Filament\Shared\Concerns\HasIconBreadcrumbs;
 use App\Filament\Shared\ResourceFields;
 use App\Services\SiteSettings as Settings;
 use App\Services\Turnstile;
+use App\Support\UploadLimits;
 use Filament\Actions\Action;
 use Filament\Forms\Components\ColorPicker;
 use Filament\Forms\Components\Select;
@@ -25,6 +26,7 @@ use Filament\Schemas\Schema;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Lang;
 use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Number;
 use Illuminate\Validation\ValidationException;
 
 class SiteSettings extends Page implements HasForms
@@ -105,7 +107,8 @@ class SiteSettings extends Page implements HasForms
                 $section('media', [
                     Select::make('media_types')->label(__('fields.image_types'))->options(['image/jpeg' => 'JPEG', 'image/png' => 'PNG', 'image/webp' => 'WebP'])->multiple()->minItems(1)->default(['image/jpeg', 'image/png', 'image/webp']),
                     TextInput::make('image_max_dimension')->label(__('fields.image_size_limit'))->numeric()->minValue(320)->maxValue(4096)->default(1920),
-                    TextInput::make('upload_max_kb')->label(__('fields.upload_limit'))->numeric()->minValue(100)->maxValue(10240)->required(),
+                    TextInput::make('upload_max_kb')->label(__('fields.upload_limit'))->numeric()->minValue(100)->maxValue(10240)->required()
+                        ->helperText(fn () => __('fields.upload_limit_server', ['size' => Number::fileSize(min(UploadLimits::serverKb(), 1048576) * 1024)])),
                 ]),
                 $section('seo', [
                     $text('seo_description_id', 500), $text('seo_description_en', 500),

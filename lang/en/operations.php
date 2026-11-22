@@ -18,6 +18,7 @@ return [
     'app_key' => 'Application encryption key',
     'debug' => 'Debug disabled',
     'scheduler' => 'Scheduler heartbeat',
+    'upload_limit' => 'PHP upload limit covers the media setting',
     'scheduled_publishing' => 'Scheduled publishing queue is not overdue',
     'backup' => 'Backup verified within 24 hours',
     'backup_ok' => 'Backup and in-memory restore verified: ',

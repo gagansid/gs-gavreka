@@ -129,8 +129,10 @@ class RecordResource extends Resource
             return $schema->columns(2)->components($fields);
         }
         if (in_array(class_basename(static::getModel()), ['Post', 'Project'])) {
-            $media = array_filter($fields, fn ($field) => in_array($field->getName(), ['cover_image', 'gallery']));
-            $main = array_filter($fields, fn ($field) => ! in_array($field->getName(), ['cover_image', 'gallery']));
+            // Every image field (upload, library pick, alt text) lives together in the Gambar card.
+            $imageFields = ['cover_image', 'cover_media_id', 'cover_alt.id', 'cover_alt.en', 'gallery', 'gallery_media_ids', 'gallery_alt'];
+            $media = array_filter($fields, fn ($field) => in_array($field->getName(), $imageFields, true));
+            $main = array_filter($fields, fn ($field) => ! in_array($field->getName(), $imageFields, true));
 
             return $schema->columns(['default' => 1, 'xl' => 3])->components([
                 Section::make(__('ui.information'))->icon(static::getNavigationIcon())->schema(array_values($main))->columns(2)->columnSpan(['default' => 1, 'xl' => 2]),

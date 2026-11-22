@@ -158,8 +158,31 @@
 .gv-upload-avatar .filepond--root{max-width:160px}
 .gv-upload-favicon .filepond--root{max-width:160px}
 .gv-upload-logo .filepond--root{max-width:360px}
-.gv-upload-gallery .filepond--item{width:calc(50% - .5em)}
-@media (min-width:64rem){.gv-upload-gallery .filepond--item{width:calc(33.33% - .5em)}}
+/* Gallery (multiple): compact drop bar on top, uniform 4:3 tiles, readable per-file errors, grab to reorder. */
+.gv-upload-gallery{container-type:inline-size}
+.gv-upload-gallery .filepond--root{padding:8px}
+.gv-upload-gallery .filepond--drop-label{min-height:84px}
+.gv-upload-gallery .filepond--root:has(.filepond--item) .filepond--drop-label{min-height:76px;border-bottom:1px solid var(--border-color-light)}
+.gv-upload-gallery .gs-upload-idle{flex-direction:row;flex-wrap:wrap;justify-content:center;column-gap:10px;row-gap:2px}
+.gv-upload-gallery .gs-upload-idle>svg{width:22px;height:22px;color:var(--primary)}
+.gv-upload-gallery .gs-upload-idle small{flex-basis:100%}
+.gv-upload-gallery .filepond--list{left:8px;right:8px}
+.gv-upload-gallery .filepond--item{width:calc(50% - .5em);cursor:grab}
+.gv-upload-gallery .filepond--item[data-drag-state=drag]{cursor:grabbing}
+.gv-upload-gallery .filepond--item-panel{border:1px solid var(--border-color);border-radius:var(--radius-lg);background:var(--bg-surface)}
+.gv-upload-gallery .filepond--item:hover .filepond--item-panel{border-color:var(--primary)}
+.gv-upload-gallery .filepond--image-preview-wrapper{border-radius:calc(var(--radius-lg) - 1px)}
+.gv-upload-gallery .filepond--file-action-button{width:26px;height:26px;opacity:.92}
+.gv-upload-gallery .filepond--file-action-button svg{width:16px;height:16px}
+/* Errors explain which file failed and why, instead of a silent red tile with a retry icon. */
+.gv-upload-gallery [data-filepond-item-state*=error] :is(.filepond--file-info,.filepond--file-status),
+.gv-upload-gallery [data-filepond-item-state*=invalid] :is(.filepond--file-info,.filepond--file-status){display:flex;color:#fff;text-shadow:none}
+.gv-upload-gallery [data-filepond-item-state*=error] .filepond--file-status,
+.gv-upload-gallery [data-filepond-item-state*=invalid] .filepond--file-status{position:absolute;left:8px;right:8px;bottom:8px;top:auto;align-items:flex-start;padding:6px 8px;border-radius:6px;background:rgb(15 23 42 / .72);font-size:11.5px;line-height:15px;white-space:normal}
+.gv-upload-gallery [data-filepond-item-state*=error] .filepond--file-info-sub{display:none}
+/* Column count follows the card width (the gallery sits in a narrow side card on wide screens). */
+@container (min-width:34rem){.gv-upload-gallery .filepond--item{width:calc(33.33% - .5em)}}
+@container (min-width:48rem){.gv-upload-gallery .filepond--item{width:calc(25% - .5em)}}
 
 /* ===== 7. Tables =========================================================================== */
 /* Header ~40px, single-line rows ~40–44px; long text wraps and grows the row naturally. */

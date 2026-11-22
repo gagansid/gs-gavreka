@@ -112,4 +112,6 @@ return [
     'not_featured' => 'Not featured',
     'featured_help' => 'Shown on the home page when published in that language. Requires publish permission.',
     'featured_taken' => 'Featured position :order is already used by other content.',
+    'upload_limit_server' => 'Current PHP server limit: :size. Uploads use the smaller of this setting and the server limit.',
+    'gallery_count' => ':count / :max images · drag to reorder',
 ];

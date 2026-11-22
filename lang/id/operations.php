@@ -18,6 +18,7 @@ return [
     'app_key' => 'Kunci enkripsi aplikasi',
     'debug' => 'Debug dinonaktifkan',
     'scheduler' => 'Heartbeat scheduler',
+    'upload_limit' => 'Batas unggah PHP memenuhi pengaturan media',
     'scheduled_publishing' => 'Antrean terbit terjadwal tidak tertunda',
     'backup' => 'Backup terverifikasi dalam 24 jam',
     'backup_ok' => 'Backup dan pemulihan in-memory terverifikasi: ',

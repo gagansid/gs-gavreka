@@ -112,4 +112,6 @@ return [
     'not_featured' => 'Tidak diunggulkan',
     'featured_help' => 'Tampil di beranda jika terbit pada bahasa itu. Memerlukan izin terbit.',
     'featured_taken' => 'Urutan unggulan :order sudah dipakai konten lain.',
+    'upload_limit_server' => 'Batas server PHP saat ini: :size. Unggahan memakai nilai terkecil dari pengaturan ini dan batas server.',
+    'gallery_count' => ':count / :max gambar · seret untuk mengurutkan',
 ];

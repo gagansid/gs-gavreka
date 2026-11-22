@@ -6,6 +6,7 @@ use App\Models\PostTranslation;
 use App\Models\ProjectTranslation;
 use App\Models\PublicationStatus;
 use App\Models\User;
+use App\Support\UploadLimits;
 use Illuminate\Support\Facades\DB;
 
 class OperationalHealth
@@ -50,6 +51,8 @@ class OperationalHealth
             $required = (bool) app(SiteSettings::class)->get('require_2fa', false);
             $check('mfa_policy', $required ? 'ok' : 'warn');
             $check(...$this->scheduledPublishing());
+            $check('upload_limit', UploadLimits::settingKb() <= UploadLimits::serverKb() ? 'ok' : 'warn',
+                ['setting_kb' => UploadLimits::settingKb(), 'server_kb' => min(UploadLimits::serverKb(), 1048576)]);
             // Informational only: retention is applied manually (gavreka:prune-trash / gavreka:prune-audit).
             $retention = app(Retention::class);
             $check('retention', 'ok', ['trash_retention_days' => Retention::days('trash_retention_days'), 'trash_candidates' => $retention->trashCandidates(),

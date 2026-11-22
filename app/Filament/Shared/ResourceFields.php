@@ -16,6 +16,7 @@ use App\Models\User;
 use App\Services\MediaLibrary;
 use App\Services\SiteSettings;
 use App\Support\Locales;
+use App\Support\UploadLimits;
 use Filament\Forms\Components\CheckboxList;
 use Filament\Forms\Components\DateTimePicker;
 use Filament\Forms\Components\FileUpload;
@@ -52,13 +53,13 @@ class ResourceFields
     {
         $settings = app(SiteSettings::class);
         $types = $settings->get('media_types', ['image/jpeg', 'image/png', 'image/webp']);
-        $maxKb = (int) $settings->get('upload_max_kb', 5120);
+        $maxKb = UploadLimits::effectiveKb();
         $variant ??= match ($key) {
             'avatar' => 'avatar', 'logo' => 'logo', 'favicon' => 'favicon', 'gallery' => 'gallery', default => 'cover',
         };
         $config = self::UPLOAD_VARIANTS[$variant];
 
-        return FileUpload::make($key)
+        $upload = FileUpload::make($key)
             ->label(__(self::UPLOAD_LABELS[$key] ?? 'admin.image'))
             ->image()->disk('public')->directory('images')->visibility('public')
             ->acceptedFileTypes($types)->maxSize($maxKb)
@@ -69,6 +70,12 @@ class ResourceFields
             ->panelLayout($config['layout'])->panelAspectRatio($config['ratio'])
             ->placeholder(self::uploadPlaceholder($types, $maxKb))
             ->extraAttributes(['class' => 'gv-upload gv-upload-'.$variant]);
+
+        // Gallery: uniform 4:3 tiles and a live "n / max" counter next to the label.
+        return $variant === 'gallery'
+            ? $upload->itemPanelAspectRatio(0.75)->hintIcon(Heroicon::OutlinedPhoto)
+                ->hint(fn (FileUpload $component) => __('fields.gallery_count', ['count' => count(array_filter((array) $component->getState())), 'max' => $component->getMaxFiles() ?? MediaLibrary::GALLERY_MAX]))
+            : $upload;
     }
 
     /** FilePond renders this as its idle label; the action span is FilePond's own "browse" trigger. */
@@ -106,7 +113,7 @@ class ResourceFields
         $body = fn () => MarkdownEditor::make('body')->label(__('admin.body'))->columnSpanFull()
             ->fileAttachmentsDisk('public')->fileAttachmentsDirectory('attachments')
             ->fileAttachmentsAcceptedFileTypes(['image/jpeg', 'image/png', 'image/webp'])
-            ->fileAttachmentsMaxSize((int) app(SiteSettings::class)->get('upload_max_kb', 5120));
+            ->fileAttachmentsMaxSize(UploadLimits::effectiveKb());
         $statusLabel = fn () => PublicationStatus::orderBy('sort_order')->get()->pluck('label', 'id');
 
         if (in_array($name, ['Post', 'Project'], true)) {
@@ -138,7 +145,7 @@ class ResourceFields
                         ->visible(fn () => auth()->user()->can('media.view')),
                     Repeater::make('gallery_alt')->label(__('fields.gallery_alt'))->helperText(__('fields.gallery_alt_help'))
                         ->schema([TextInput::make('id')->label(__('fields.alt_id'))->maxLength(255), TextInput::make('en')->label(__('fields.alt_en'))->maxLength(255)])
-                        ->columns(2)->maxItems(MediaLibrary::GALLERY_MAX)->defaultItems(0)->reorderable(false)->addActionLabel(__('fields.add_gallery_alt'))
+                        ->columns(1)->maxItems(MediaLibrary::GALLERY_MAX)->defaultItems(0)->reorderable(false)->addActionLabel(__('fields.add_gallery_alt'))
                         ->itemLabel(fn (array $state, $component) => __('fields.image_number', ['number' => array_search($state, array_values($component->getState() ?? []), true) + 1]))->columnSpanFull(),
                     TagsInput::make('technologies')->label(__('admin.technologies')),
                     Select::make('members')->label(__('admin.members'))->relationship('members', 'name')->multiple()->preload()->searchable(),
