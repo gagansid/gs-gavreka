@@ -352,3 +352,20 @@ polyline.gv-series-1{stroke:var(--series-1)}polyline.gv-series-2{stroke:var(--se
 }
 @media (pointer:coarse){.fi-icon-btn,.gv-theme-toggle{min-width:var(--control-h);min-height:var(--control-h)}.fi-btn{min-height:var(--control-h)}}
 @media (prefers-reduced-motion:reduce){.fi-body *{animation-duration:.01ms;transition-duration:.01ms;scroll-behavior:auto}}
+
+/* ===== Backlog pages: Operasional, Matriks, Terjadwal (read-only Blade cards) ================= */
+.gv-page-note{font-size:13px;color:var(--text-muted)}
+.gv-stack{display:grid;gap:16px;align-content:start}
+.gv-table-scroll{overflow-x:auto}
+.gv-facts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 16px;font-size:13px}
+.gv-facts dt{color:var(--text-muted)}.gv-facts dd{margin-top:2px;font-weight:500;color:var(--text)}
+.gv-cli{margin-top:14px;font-size:12.5px;color:var(--text-muted)}
+.gv-cli code{font-size:12px;padding:1px 6px;border-radius:4px;background:var(--bg-surface-secondary);color:var(--text)}
+.gv-matrix th:first-child,.gv-matrix td:first-child{position:sticky;left:0;background:var(--bg-surface)}
+.gv-matrix thead th:first-child{background:var(--bg-surface-secondary)}
+.gv-matrix .gv-matrix-module td{font-weight:600;background:var(--bg-surface-secondary)}
+.gv-matrix td.gv-matrix-cell,.gv-matrix th.gv-matrix-cell{text-align:center;white-space:nowrap}
+.gv-matrix-yes{color:var(--primary)}.gv-matrix-no{color:var(--text-muted)}
+@media (max-width:48rem){.gv-facts{grid-template-columns:1fr}}
+.gv-matrix th[scope=row]{font-weight:500}.gv-matrix th[scope=row] small{display:block;font-size:11.5px;font-weight:400;color:var(--text-muted);font-family:ui-monospace,monospace}
+.gv-icon-sm{display:inline-block;width:16px;height:16px}

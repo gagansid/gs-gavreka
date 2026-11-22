@@ -43,4 +43,11 @@ return [
     'open_inbox' => 'Buka pesan masuk',
     'open_settings' => 'Pengaturan',
     'no_access' => 'Belum ada modul konten yang dapat Anda akses.',
+    'matrix_title' => 'Matriks Permission',
+    'matrix_intro' => 'Tampilan baca saja. Ubah permission melalui menu Role.',
+    'scheduled_title' => 'Terjadwal',
+    'scheduled_intro' => 'Versi artikel dan proyek yang menunggu terbit, dalam zona waktu :zone.',
+    'scheduled_empty' => 'Tidak ada konten terjadwal.',
+    'scheduled_type' => 'Jenis',
+    'scheduled_overdue' => 'Lewat jadwal',
 ];

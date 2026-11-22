@@ -6,8 +6,8 @@
       PermissionGrants::sync() enforces the same rule on the server.
 --}}
 @php
-    $moduleOrder = ['dashboard', 'posts', 'projects', 'pages', 'media', 'taxonomy', 'statuses', 'publication', 'messages', 'users', 'access', 'audit', 'settings'];
-    $actionOrder = ['access', 'view', 'view_all', 'create', 'update', 'delete', 'restore', 'force_delete', 'submit', 'review', 'publish'];
+    $moduleOrder = \App\Filament\Shared\PermissionCatalog::MODULES;
+    $actionOrder = \App\Filament\Shared\PermissionCatalog::ACTIONS;
     $disabled = $isDisabled();
     $groups = [];
     foreach ($getOptions() as $id => $name) {

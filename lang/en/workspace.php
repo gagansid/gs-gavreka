@@ -43,4 +43,11 @@ return [
     'open_inbox' => 'Open inbox',
     'open_settings' => 'Settings',
     'no_access' => 'You do not have access to any content module yet.',
+    'matrix_title' => 'Permission Matrix',
+    'matrix_intro' => 'Read-only view. Change permissions from the Role menu.',
+    'scheduled_title' => 'Scheduled',
+    'scheduled_intro' => 'Article and project versions waiting to be published, in the :zone time zone.',
+    'scheduled_empty' => 'No scheduled content.',
+    'scheduled_type' => 'Type',
+    'scheduled_overdue' => 'Past schedule',
 ];

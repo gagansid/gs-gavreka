@@ -110,7 +110,7 @@ class ResourceTable
                 'Page' => $q->where('code', 'like', $like)->orWhereHas('translations', fn (Builder $t) => $t->where('title', 'like', $like)),
                 'PageTranslation' => $q->where('title', 'like', $like)->orWhereHas('page', fn (Builder $p) => $p->where('code', 'like', $like)),
                 'Category', 'Tag' => $label($q)->orWhere('slug', 'like', $like),
-                'PublicationStatus', 'ProjectStatus' => $label($q)->orWhere('code', 'like', $like)->orWhere('description', 'like', $like),
+                'PublicationStatus', 'ProjectStatus', 'ContactStatus' => $label($q)->orWhere('code', 'like', $like)->orWhere('description', 'like', $like),
                 'PublicationStatusTransition' => $q->where('permission', 'like', $like)
                     ->orWhereHas('fromStatus', fn (Builder $s) => $label($s)->orWhere('code', 'like', $like))
                     ->orWhereHas('toStatus', fn (Builder $s) => $label($s)->orWhere('code', 'like', $like)),
@@ -174,7 +174,7 @@ class ResourceTable
                 BadgeColumn::make('type')->label(__('admin.category_type'))->color('gray')->badgeLabel(fn ($state) => __('admin.type_'.$state)),
             ],
             'Tag' => [$label(), $muted('slug', __('admin.fields.slug'))->fontFamily('mono')],
-            'PublicationStatus', 'ProjectStatus' => [
+            'PublicationStatus', 'ProjectStatus', 'ContactStatus' => [
                 $label(),
                 TextColumn::make('code')->label(__('admin.code'))->fontFamily('mono')->color('gray')->sortable(),
                 BadgeColumn::make('color')->label(__('admin.color'))->color(fn ($state) => $state)->badgeLabel(fn ($state, Model $record) => $record->label),
@@ -205,7 +205,7 @@ class ResourceTable
                 TextColumn::make('owner.name')->label(__('fields.owner'))->color('gray'),
             ],
             'ContactMessage' => [
-                TextColumn::make('status.label')->label(__('editor.contact_status')),
+                BadgeColumn::make('status.label')->label(__('editor.contact_status'))->color(fn (Model $record) => $record->status?->color ?? 'gray'),
                 TextColumn::make('assignee.name')->label(__('editor.assignee'))->placeholder('—'),
                 $primary('subject'),
                 $muted('name', __('admin.sender'))->state(fn (Model $record) => $record->name.' · '.$record->email),
@@ -260,7 +260,7 @@ class ResourceTable
         if ($name === 'Category') {
             $filters[] = $select('type', __('admin.category_type'))->options(['post' => __('admin.type_post'), 'project' => __('admin.type_project')]);
         }
-        if (in_array($name, ['PublicationStatus', 'ProjectStatus', 'User'], true)) {
+        if (in_array($name, ['PublicationStatus', 'ProjectStatus', 'ContactStatus', 'User'], true)) {
             $filters[] = TernaryFilter::make('is_active')->label(__('admin.active'))->placeholder(__('admin.all'))->trueLabel(__('admin.yes'))->falseLabel(__('admin.no'))->native(false);
         }
         if ($name === 'PublicationStatusTransition') {
@@ -275,7 +275,7 @@ class ResourceTable
             $filters[] = $select('owner_id', __('fields.owner'))->options(fn () => User::orderBy('name')->pluck('name', 'id'))->searchable()->visible($canViewAll);
         }
         if ($name === 'ContactMessage') {
-            $filters[] = SelectFilter::make('contact_status_id')->label(__('editor.contact_status'))->options(fn () => ContactStatus::all()->pluck('label', 'id'));
+            $filters[] = SelectFilter::make('contact_status_id')->label(__('editor.contact_status'))->options(fn () => ContactStatus::orderBy('sort_order')->get()->pluck('label', 'id'));
             $filters[] = TernaryFilter::make('read_at')->label(__('admin.read_state'))->nullable()->placeholder(__('admin.all'))
                 ->trueLabel(__('admin.read'))->falseLabel(__('admin.unread'))->native(false);
         }

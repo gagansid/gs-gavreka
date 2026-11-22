@@ -1,0 +1,39 @@
+<?php
+
+namespace App\Filament\Shared;
+
+/** Display order of permission modules and actions (docs/ADMIN-UI-STANDARD.md § Role & Permission). */
+final class PermissionCatalog
+{
+    public const MODULES = ['dashboard', 'posts', 'projects', 'pages', 'media', 'taxonomy', 'statuses', 'publication', 'messages', 'users', 'access', 'audit', 'analytics', 'operations', 'settings'];
+
+    public const ACTIONS = ['access', 'view', 'view_all', 'create', 'update', 'delete', 'restore', 'force_delete', 'submit', 'review', 'publish', 'reply'];
+
+    public static function module(string $name): string
+    {
+        return explode('.', $name)[0];
+    }
+
+    public static function action(string $name): string
+    {
+        return substr($name, strlen(self::module($name)) + 1);
+    }
+
+    /**
+     * @param  iterable<int, string>  $names
+     * @return array<int, array{module: string, label: string, items: array<int, array{name: string, label: string}>}>
+     */
+    public static function groups(iterable $names): array
+    {
+        $position = fn (array $order, string $key) => ($index = array_search($key, $order, true)) === false ? 999 : $index;
+
+        return collect($names)->groupBy(fn ($name) => self::module($name))
+            ->sortBy(fn ($items, $module) => $position(self::MODULES, $module))
+            ->map(fn ($items, $module) => [
+                'module' => $module,
+                'label' => __('modules.'.$module),
+                'items' => $items->sortBy(fn ($name) => $position(self::ACTIONS, self::action($name)))
+                    ->map(fn ($name) => ['name' => $name, 'label' => __('permissions.'.self::action($name))])->values()->all(),
+            ])->values()->all();
+    }
+}

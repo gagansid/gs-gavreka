@@ -27,6 +27,7 @@ class RecordResource extends Resource
             'Media' => Heroicon::OutlinedPhoto,
             'Page','PageTranslation' => Heroicon::OutlinedRectangleStack,
             'ContactMessage' => Heroicon::OutlinedEnvelope,
+            'ContactStatus' => Heroicon::OutlinedInboxStack,
             'PublicationStatusTransition' => Heroicon::OutlinedArrowsRightLeft,
             default => Heroicon::OutlinedCheckBadge,
         };
@@ -38,7 +39,7 @@ class RecordResource extends Resource
             'Post','Project' => ['translations.title'],
             'PostTranslation','ProjectTranslation','PageTranslation' => ['title'],
             'Category','Tag' => ['slug'],
-            'Page','PublicationStatus','ProjectStatus' => ['code'],
+            'Page','PublicationStatus','ProjectStatus','ContactStatus' => ['code'],
             'User' => ['name', 'email'],
             'Role' => ['name'],
             default => [],
@@ -107,7 +108,7 @@ class RecordResource extends Resource
 
     public static function getNavigationSort(): ?int
     {
-        return array_search(class_basename(static::getModel()), ['Post', 'Project', 'Page', 'Media', 'Category', 'Tag', 'PublicationStatus', 'PublicationStatusTransition', 'ProjectStatus', 'ContactMessage', 'User', 'Role'], true) ?: 0;
+        return array_search(class_basename(static::getModel()), ['Post', 'Project', 'Page', 'Media', 'Category', 'Tag', 'PublicationStatus', 'PublicationStatusTransition', 'ProjectStatus', 'ContactStatus', 'ContactMessage', 'User', 'Role'], true) ?: 0;
     }
 
     public static function getModelLabel(): string

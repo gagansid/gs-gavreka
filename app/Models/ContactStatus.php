@@ -12,7 +12,7 @@ class ContactStatus extends BusinessModel
     protected static function booted(): void
     {
         static::updating(function (self $status) {
-            if (in_array($status->getOriginal('code'), self::CORE, true) && $status->isDirty('code')) {
+            if (in_array($status->getOriginal('code'), self::CORE, true) && ($status->isDirty('code') || ! $status->is_active)) {
                 throw ValidationException::withMessages(['code' => __('workflow.status_locked')]);
             }
         });
@@ -28,11 +28,17 @@ class ContactStatus extends BusinessModel
 
     protected function casts(): array
     {
-        return ['name' => 'array'];
+        return ['name' => 'array', 'is_active' => 'boolean'];
+    }
+
+    /** Core statuses behave like system statuses (policy blocks delete/force delete). */
+    public function getIsSystemAttribute(): bool
+    {
+        return in_array($this->getOriginal('code') ?? $this->code, self::CORE, true);
     }
 
     public function getLabelAttribute(): string
     {
-        return $this->name[app()->getLocale()] ?? $this->code;
+        return $this->name[app()->getLocale()] ?? $this->name['id'] ?? $this->code;
     }
 }
