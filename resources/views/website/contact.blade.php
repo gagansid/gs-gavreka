@@ -1,5 +1,5 @@
 @extends('website.layout')
-@section('title', __('site.contact').' — Gavreka')
+@section('title', \App\Support\Seo::title(__('site.contact')))
 @section('content')
 <section class="container section contact-grid">
     <div>

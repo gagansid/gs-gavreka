@@ -14,6 +14,7 @@ use App\Models\User;
 use App\Services\ContactProtection;
 use App\Services\PublicProfiles;
 use App\Services\SiteSettings;
+use App\Support\Locales;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
@@ -73,6 +74,28 @@ class SiteController extends Controller
         return view('website.index', ['items' => $q->paginate(self::perPage())->withQueryString(), 'kind' => $kind, 'categories' => Category::where('type', $kind === 'blog' ? 'post' : 'project')->get()]);
     }
 
+    /** Site-wide search over published articles and projects in the active locale (title, excerpt, body). */
+    public function search(Request $request, string $locale)
+    {
+        $term = trim((string) ($request->validate(['q' => 'nullable|string|max:150'])['q'] ?? ''));
+        $results = null;
+        if (mb_strlen($term) >= 2) {
+            $ids = function (string $kind) use ($locale, $term) {
+                $class = $kind === 'blog' ? PostTranslation::class : ProjectTranslation::class;
+                $query = $class::published()->where('locale', $locale);
+                self::whereLike($query, ['title', 'excerpt', 'body'], $term);
+
+                return $query->toBase()->select(['id', DB::raw("'".$kind."' as kind"), 'first_published_at', 'published_at']);
+            };
+            $results = $ids('blog')->unionAll($ids('projects'))->orderByDesc('first_published_at')->orderByDesc('published_at')->orderBy('id')
+                ->paginate(self::perPage())->withQueryString();
+            $models = collect(['blog', 'projects'])->mapWithKeys(fn ($kind) => [$kind => self::query($kind, $locale)->whereKey($results->getCollection()->where('kind', $kind)->pluck('id'))->get()->keyBy('id')]);
+            $results->setCollection($results->getCollection()->map(fn ($row) => $models[$row->kind][$row->id]?->setAttribute('search_kind', $row->kind))->filter()->values());
+        }
+
+        return response()->view('website.search', ['results' => $results, 'term' => $term])->header('X-Robots-Tag', 'noindex, follow');
+    }
+
     public function show(string $locale, string $kind, string $slug)
     {
         abort_unless(in_array($kind, ['blog', 'projects']), 404);
@@ -108,7 +131,9 @@ class SiteController extends Controller
         $posts = self::query('blog', $locale)->whereHas('content', fn ($q) => $q->where('author_id', $user->id));
         $projects = self::query('projects', $locale)->whereHas('content', fn ($q) => $q->where(fn ($w) => $w->where('author_id', $user->id)->orWhereHas('members', fn ($m) => $m->whereKey($user->id))));
 
-        return view('website.author', ['author' => $user, 'posts' => $posts->paginate(self::perPage(), ['*'], 'posts_page')->withQueryString(), 'projects' => $projects->paginate(self::perPage(), ['*'], 'projects_page')->withQueryString()]);
+        $alternateLocales = array_values(array_filter(Locales::codes(), fn ($code) => $code === $locale || PublicProfiles::available([$user->id], $code)));
+
+        return view('website.author', ['alternateLocales' => $alternateLocales, 'author' => $user, 'posts' => $posts->paginate(self::perPage(), ['*'], 'posts_page')->withQueryString(), 'projects' => $projects->paginate(self::perPage(), ['*'], 'projects_page')->withQueryString()]);
     }
 
     public function contact(string $locale)

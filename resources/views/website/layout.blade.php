@@ -2,16 +2,22 @@
 <html lang="{{ app()->getLocale() }}">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>@yield('title', $site->get('site_name','Gavreka'))</title>
-<meta name="description" content="@yield('description', $site->get('seo_description_'.app()->getLocale(), __('site.tagline')))">
-<meta property="og:title" content="@yield('title', 'Gavreka')"><meta property="og:description" content="@yield('description', __('site.tagline'))"><meta property="og:type" content="website"><meta property="og:url" content="{{ url()->current() }}">
-<meta property="og:image" content="{{ $site->get('share_image')?asset('storage/'.$site->get('share_image')):asset('brand/social-card.png') }}">
+@php
+    $seoMeta = $seo ?? [];
+    $alternates = \App\Support\Seo::alternates($translations ?? null, $kind ?? null, $alternateLocales ?? null);
+@endphp
+<title>@yield('title', \App\Support\Seo::title())</title>
+<meta name="description" content="@yield('description', \App\Support\Seo::description())">
+@hasSection('robots')<meta name="robots" content="@yield('robots')">@endif
+<meta property="og:site_name" content="{{ \App\Support\Seo::siteName() }}"><meta property="og:title" content="@yield('title', \App\Support\Seo::title())"><meta property="og:description" content="@yield('description', \App\Support\Seo::description())"><meta property="og:type" content="{{ $seoMeta['type'] ?? 'website' }}"><meta property="og:url" content="{{ url()->current() }}">
+<meta property="og:image" content="{{ $seoMeta['image'] ?? \App\Support\Seo::defaultImage() }}"><meta property="og:locale" content="{{ \App\Support\Seo::ogLocale(app()->getLocale()) }}">@foreach(array_diff(array_keys($alternates), [app()->getLocale(), 'x-default']) as $language)<meta property="og:locale:alternate" content="{{ \App\Support\Seo::ogLocale($language) }}">@endforeach
+@if(!empty($seoMeta['published_time']))<meta property="article:published_time" content="{{ $seoMeta['published_time'] }}">@endif @if(!empty($seoMeta['modified_time']))<meta property="article:modified_time" content="{{ $seoMeta['modified_time'] }}">@endif @if(!empty($seoMeta['section']))<meta property="article:section" content="{{ $seoMeta['section'] }}">@endif @foreach($seoMeta['tags'] ?? [] as $articleTag)<meta property="article:tag" content="{{ $articleTag }}">@endforeach
+<meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="@yield('title', \App\Support\Seo::title())"><meta name="twitter:description" content="@yield('description', \App\Support\Seo::description())"><meta name="twitter:image" content="{{ $seoMeta['image'] ?? \App\Support\Seo::defaultImage() }}">
 <link rel="apple-touch-icon" href="{{ asset('brand/icon-180.png') }}"><link rel="canonical" href="{{ url()->current() }}"><link rel="icon" href="{{ \App\Support\Favicon::url() }}" type="{{ \App\Support\Favicon::type() }}">
-@foreach(\App\Support\Locales::codes() as $language)
-@if(isset($translations))
-@if(isset($translations[$language]))<link rel="alternate" hreflang="{{ $language }}" href="{{ route('site.show',[$language,$kind,$translations[$language]->slug]) }}">@endif
-@else<link rel="alternate" hreflang="{{ $language }}" href="{{ url(\App\Support\Locales::switchPath(request()->getPathInfo(), $language)) }}">@endif
-@endforeach
+<link rel="alternate" type="application/rss+xml" title="{{ \App\Support\Seo::siteName() }} — {{ __('site.blog') }}" href="{{ route('site.feed', app()->getLocale()) }}">
+@foreach($alternates as $language => $href)<link rel="alternate" hreflang="{{ $language }}" href="{{ $href }}">@endforeach
+<script type="application/ld+json">{!! \App\Support\Seo::json(\App\Support\Seo::organization()) !!}</script>
+@if(!empty($seoMeta['json_ld']))<script type="application/ld+json">{!! \App\Support\Seo::json($seoMeta['json_ld']) !!}</script>@endif
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Montserrat:wght@600;700;800&display=swap" rel="stylesheet">
@@ -69,6 +75,8 @@
             <a href="{{ route('site.page', [app()->getLocale(), 'about']) }}">{{ __('site.about') }}</a>
             <a href="{{ route('site.index', [app()->getLocale(), 'projects']) }}">{{ __('site.projects') }}</a>
             <a href="{{ route('site.index', [app()->getLocale(), 'blog']) }}">{{ __('site.blog') }}</a>
+            <a href="{{ route('site.search', app()->getLocale()) }}">{{ __('site.search_page') }}</a>
+            <a href="{{ route('site.feed', app()->getLocale()) }}">RSS</a>
         </div>
         <div class="footer-column">
             <p class="footer-label">{{ __('site.connect') }}</p>

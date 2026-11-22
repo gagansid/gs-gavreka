@@ -1,5 +1,5 @@
 @extends('website.layout')
-@section('title', __('site.'.$kind).' — Gavreka')
+@section('title', \App\Support\Seo::title(__('site.'.$kind)))
 @section('content')
 <section class="container section">
     <div class="page-intro"><p class="eyebrow">GAVREKA / {{ __('site.'.$kind) }}</p><h1 class="page-title">{{ __('site.'.$kind) }}<span class="title-dot">.</span></h1><p class="section-desc">{{ __('site.'.($kind === 'projects' ? 'projects_intro' : 'posts_intro')) }}</p></div>

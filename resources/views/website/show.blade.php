@@ -1,6 +1,7 @@
 @extends('website.layout')
-@section('title',($item->seo_title ?: $item->title).' — Gavreka')
+@section('title', \App\Support\Seo::title($item->seo_title ?: $item->title))
 @section('description',(string)($item->seo_description ?: $item->excerpt))
+@php($seo = ($preview ?? false) ? [] : \App\Support\Seo::content($item, $kind))
 @section('content')
 @php($profiles = \App\Services\PublicProfiles::available(collect([$item->content->author_id])->merge($kind === 'projects' ? $item->content->members->pluck('id') : []), app()->getLocale()))
 @if($preview ?? false)<div class="container notice" role="status">{{ __('editor.preview_notice') }}</div>@endif

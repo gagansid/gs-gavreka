@@ -177,6 +177,8 @@ input:disabled, select:disabled, textarea:disabled { opacity: .65; background-co
 .search-form { display: flex; align-items: end; gap: var(--public-space-4); margin-block: var(--public-space-8) var(--public-space-4); }
 .search-field { flex: 1; min-width: 0; }
 .category-field { flex: 0 1 280px; min-width: 0; }
+.search-form-global { flex-wrap: wrap; }
+.search-form-global .field-error { flex-basis: 100%; }
 .search-form label, .form-field label { display: block; font-size: var(--public-text-label); line-height: 20px; font-weight: 500; }
 .search-form label { margin-bottom: var(--public-space-2); }
 .search-form input, .search-form select { width: 100%; }

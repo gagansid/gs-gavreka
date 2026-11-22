@@ -33,6 +33,7 @@ class AppServiceProvider extends ServiceProvider
     {
         FilamentIcon::register(Icons::aliases());
         AdminDefaults::apply();
+        RateLimiter::for('search', fn (Request $request) => Limit::perMinute(30)->by('search:'.VisitRecorder::hash((string) $request->ip())));
         RateLimiter::for('contact', fn (Request $request) => [
             Limit::perMinute(5)->by('minute:'.VisitRecorder::hash((string) $request->ip())),
             Limit::perDay(20)->by('day:'.VisitRecorder::hash((string) $request->ip())),

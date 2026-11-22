@@ -1,5 +1,5 @@
 @extends('website.layout')
-@section('title', $page->title.' — Gavreka')
+@section('title', \App\Support\Seo::title($page->title))
 @section('content')
 <section @class(['container section information-page', 'about-page' => $code === 'about'])>
     <header class="information-heading">

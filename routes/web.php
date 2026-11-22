@@ -15,6 +15,8 @@ Route::prefix('{locale}')->where(['locale' => Locales::pattern()])->name('site.'
     Route::get('/', [SiteController::class, 'home'])->name('home');
     Route::get('/contact', [SiteController::class, 'contact'])->name('contact');
     Route::post('/contact', [SiteController::class, 'send'])->middleware('throttle:contact')->name('contact.send');
+    Route::get('/feed.xml', [DiscoveryController::class, 'feed'])->name('feed');
+    Route::get('/search', [SiteController::class, 'search'])->middleware('throttle:search')->name('search');
     Route::get('/authors/{user}', [SiteController::class, 'author'])->name('author');
     Route::get('/tags/{tag:slug}', [SiteController::class, 'tag'])->name('tag');
     Route::get('/{code}', [SiteController::class, 'page'])->where('code', 'about|privacy')->name('page');
