@@ -31,3 +31,7 @@ Berikan ruang kosong minimal seperempat lebar mark di sekeliling logo. Jangan me
 Tagline Indonesia: **Gagasan dirangkai. Karya diwujudkan.**
 
 Tagline Inggris: **Ideas connected. Work brought to life.**
+
+## Skala navy website publik (22 November 2026)
+
+Website publik menurunkan seluruh aksen dari warna tema publik (bawaan `#2D4282`): 50 `#F0F2F6`, 100 `#E2E5EE`, 200 `#C4CADC`, 300 `#A0AAC7`, 400 `#6C7BA8`, 600 `#2D4282`, 700 `#243568`, 800 `#1C2951` (≈ navy identitas `#1B2A55`), 900 `#141E3B`, 950 `#0D1224`. Tombol primer memakai 800, tautan 600, footer 900. Teks putih di 800 = 14,1:1. Hijau/lime hanya aksen kecil di latar gelap. Rincian: `docs/standards/ui/public-design-tokens.md`.

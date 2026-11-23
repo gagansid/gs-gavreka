@@ -256,4 +256,14 @@ class PublicUiTest extends TestCase
         $this->get('/id/contact')->assertSee(__('site.sent_title', [], 'id'))->assertSee(__('site.send_another', [], 'id'))->assertDontSee('name="form_token"', false);
         $this->get('/id/contact')->assertSee('name="form_token"', false)->assertDontSee(__('site.sent_title', [], 'id'));
     }
+
+    public function test_editor_preview_uses_the_public_design_with_a_banner(): void
+    {
+        $draft = $this->article('pratinjau-draft', 'draft');
+        $this->actingAs($this->owner);
+        $this->get('/id/preview/blog/'.$draft->id)->assertOk()->assertSee('class="preview-banner"', false)->assertSee(__('editor.preview_notice', [], 'id'))
+            ->assertSee('Judul pratinjau-draft')->assertHeader('X-Robots-Tag', 'noindex, nofollow, noarchive');
+        auth()->logout();
+        $this->get('/id/blog/pratinjau-draft')->assertNotFound();
+    }
 }

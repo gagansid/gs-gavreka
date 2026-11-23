@@ -141,3 +141,40 @@ Bukti lokal yang diabaikan Git ada pada `storage/app/private/public-design-qa/`:
 ### Batas pemeriksaan
 
 Pengujian responsive memakai viewport browser desktop, bukan perangkat fisik/iOS; gesture swipe fisik belum diuji. Preferensi reduced motion tidak diubah pada OS; aturan compiled CSS dengan prioritas `!important` diperiksa. Artikel, error server, dan pagination visual memakai fixture karena kondisi tersebut tidak tersedia lengkap dalam data publik; persistence/validasi server dicakup test in-memory. Font tetap memerlukan akses Google Fonts. SMTP/email nyata tidak diuji.
+
+## Redesign enterprise navy — 22 November 2026
+
+Brief: [`docs/prompts/PUBLIC-UI-ENTERPRISE-2026-11-22.md`](prompts/PUBLIC-UI-ENTERPRISE-2026-11-22.md). Standar baru: [`standards/ui/public-design-tokens.md`](standards/ui/public-design-tokens.md). Branch `codex/public-ui-enterprise` (dari `codex/admin-backlog`, tanpa push). Keputusan pemilik K1–K4: video lewat URL YouTube/Vimeo, beranda dilengkapi sampai 3 kartu, filter jenis di pencarian, mode gelap ditunda.
+
+### Temuan audit dan penyelesaian
+
+| # | Temuan | Penyelesaian |
+|---|---|---|
+| F1 | `.container` bentrok dengan utilitas Tailwind v4 (lebar header/footer 768 px di viewport ±1000 px, kontak bergeser 91 px) | Kelas `.site-container`; bundle publik hanya memuat Tailwind theme + preflight. CSS publik 46 → 35 KB sebelum redesign. |
+| F2 | Tinggi kontrol 28/34/44/48 px | Satu token `--control-h`: 40 px mouse, 44 px sentuh/≤ 700 px (sama dengan admin). |
+| F3 | Menu mobile berkedip saat dimuat | Mode ringkas diputuskan skrip inline sebelum paint; transisi aktif setelah inisialisasi. |
+| F4 | Popup memotong gambar, blok hitam, judul ≠ penghitung | Viewer layar penuh baru: media utuh (flex), aksen transparan, penghitung = judul, zoom/geser/sapu, PNG transparan, video. |
+| F5 | Bubble validasi browser (bahasa Inggris) | `novalidate` + `aria-required`, validasi klien dengan pesan server, ringkasan error. |
+| F6 | Beranda timpang, bagian Artikel kosong, foto ramai di belakang hero | Hero split dengan sorotan proyek, slot diisi sampai 3 (K2), bagian Artikel hanya bila ada isi. |
+| F7 | Kartu tanpa batas, tinggi tidak seragam, rasio 16:9 memotong cover | Kartu bergaris, 16:10, clamp 2/3 baris, satu tautan per kartu, grid menyesuaikan jumlah. |
+| F8–F9 | Toolbar pada koleksi kosong, bagian kosong di Topik/Kontributor | Empty state koleksi vs tanpa hasil; bagian kosong disembunyikan; avatar inisial. |
+| F10 | Halaman pendek kosong, footer melayang | Body flex (footer selalu di dasar), template halaman dengan aside Jelajahi + ajakan. |
+| F11 | Footer tipis, RSS mentah | Footer 3 kolom (email/sosial bila diisi, ikon RSS), tombol kembali ke atas. Data navigasi tidak diubah. |
+| F12 | Hasil pencarian tanpa jenis | Badge jenis + filter Semua/Artikel/Proyek dengan jumlah (K3), sorotan `<mark>` aman. |
+| F13 | Header tidak sticky, tanpa akses cari, berisiko dua baris | Header sticky 80/72 px, tombol cari, mode ringkas otomatis bila tautan tidak muat. |
+| F14 | Prose kurang rapi | Kode inline berlatar, daftar isi (≥ 3 H2), tabel bergulir, figure berketerangan, gambar dapat diperbesar. |
+| F15 | Halaman error bergaya terpisah | Halaman error navy, tetap tanpa database/manifest. |
+| F16 | Breadcrumb hanya JSON-LD | Breadcrumb terlihat di semua halaman dalam, label sama dengan JSON-LD. |
+
+### Verifikasi
+
+- Baseline sebelum pekerjaan: 164 test / 1529 assertion, 5 test JS, Composer strict, Pint, build lulus.
+- Sesudah: **180 test / 1674 assertion**, **12 test JS**, Composer strict, Pint, `git diff --check`, dan build Vite lulus. Test baru di `tests/Feature/PublicUiTest.php` (form tanpa validasi browser, pesan error lokal, ringkasan error, panel sukses, pratinjau editor, whitelist video di model/form/renderer, urutan pemicu media, slot beranda, filter dan sorotan pencarian, artikel terkait tanpa bocor, satu H1 + breadcrumb, pengaman warna, halaman error) serta `tests/Js/public-{forms,viewer}.test.mjs`. Tiga test lama disesuaikan karena perilaku memang berubah: nomor alt galeri ikut penghitung viewer, form kontak diganti panel sukses sekali setelah terkirim, dan beranda melengkapi slot unggulan (K2).
+- Bundle publik: CSS 70,4 KB (14,2 KB gzip), JS 15,1 KB (5,4 KB gzip; sebelumnya 62,9 KB / 23,5 KB karena axios).
+- Browser QA memakai database QA di scratchpad (migrate + seed + Owner QA + ShowcaseSeeder + fixture: 12 artikel, 10 proyek, galeri rasio campuran dan PNG transparan, video, dua kontributor, halaman Layanan), server `php artisan serve` port 8031. Database instalasi tidak disentuh; migrasi `video_url` baru dijalankan di database QA.
+- Harness Chrome headless (CDP, tanpa dependency) memeriksa 39 URL ID/EN × 9 ukuran (360×740, 390×844, 768×1024 sentuh, 1024×768 mouse dan sentuh, 1280×800, 1440×900, 1920×1080, 844×390 landscape) = 351 kombinasi: overflow horizontal, elemen keluar layar, tepi container header/konten/footer, tinggi tombol/kolom/segmented, teks < 12 px, jumlah H1, alt gambar, gambar rusak, form tanpa `novalidate`, error konsol. Screenshot sebelum/sesudah di `storage/app/private/public-ui-qa/{before,after,final}/` (diabaikan Git).
+- Interaksi di browser: menu mobile (tanpa kedipan pada paint pertama, panel inert/scroll lock, fokus masuk dan kembali, Escape), header ringkas otomatis dengan 8 tautan pada 1280 px, header 375 px tanpa overflow, validasi klien kontak (ringkasan + fokus, pesan ID sama dengan server, error hilang saat diperbaiki, penghitung "6 / 10.000"), viewer (7 media: persegi, lanskap, potret, PNG transparan dengan papan catur, ultrawide; semuanya utuh di dalam bingkai; penghitung = judul; zoom dibatasi ukuran asli; Esc pertama mengembalikan zoom, kedua menutup; fokus kembali ke pemicu), video (0 request ke YouTube/Vimeo sebelum Putar; iframe `youtube-nocookie` dibuat saat aktif dan dihapus saat pindah), salin tautan + toast, daftar isi aktif, kembali ke atas, tautan bahasa ke slug terjemahan, cincin fokus keyboard, footer di dasar halaman pendek, mode cetak (navigasi tersembunyi, URL tautan dicetak).
+
+### Batas pemeriksaan
+
+Lighthouse tidak tersedia di lingkungan ini (tidak ada paket lighthouse dan tidak menambah dependency), sehingga skor tidak dilaporkan; kontras token dihitung manual (tabel di standar). Perangkat fisik iOS/Android dan gestur sentuh nyata belum diuji; sapuan dites lewat fungsi murni dan emulasi. Safari/WebKit dan Firefox belum dibuka; validasi bawaan dimatikan dengan `novalidate` yang berlaku di semua browser. Pemutaran video tidak diuji sampai selesai (hanya pembuatan iframe). Turnstile tidak aktif di QA. Font tetap bergantung pada Google Fonts. Data navigasi, pengaturan, dan konten instalasi tidak diubah; tautan RSS di footer dipertahankan (bisa dihapus pemilik lewat menu Navigasi bila dirasa membingungkan).

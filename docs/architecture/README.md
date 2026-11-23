@@ -90,3 +90,11 @@ Monolit ini dapat dijalankan oleh PHP + database. Build Node dilakukan lokal/CI,
 - Halaman Filament baca saja: `Pages/Operations`, `Pages/PermissionMatrix`, `Pages/ScheduledContent`. `Filament/Shared/PermissionCatalog` menyatukan urutan modul/aksi untuk picker dan matriks. Resource baru: `ContactStatusResource`, `NavigationItemResource`.
 - Permission baru: `operations.view`, `messages.reply` (migrasi + `AccessSeeder`).
 - Migrasi aditif: `2026_11_23_000001_add_publishing_and_seo_to_pages`, `000002_add_management_fields_to_contact_statuses`, `000003_add_operations_permission`, `000004_create_navigation_items`, `000005_add_featured_and_alt_text_to_content`, `000006_create_contact_replies`.
+
+## Website publik enterprise (22 November 2026)
+
+- CSS publik: `resources/css/app.css` hanya mengimpor Tailwind theme + preflight (tanpa utilitas) dan partial `resources/css/public/{tokens,base,layout,header,footer,buttons,forms,cards,content,media,viewer,pages,print}.css`.
+- Komponen Blade anonim `resources/views/components/site/*` (button, icon-button, field, search-field, card, card-grid, breadcrumbs, page-header, section-heading, tile, badge, chip, avatar, alert, empty-state, media-frame, media-trigger, toc, share, preview-banner); partial `website/partials/{article,project,locale-switch}`; viewer `website/media-viewer.blade.php`.
+- JS publik `resources/js/public/{header,menu,forms,media-viewer,share,toast,back-to-top,toc,images,search}.js`, tanpa dependency (axios dikeluarkan dari bundle publik). Fungsi murni dites di `tests/Js/public-*.test.mjs`.
+- `Support/VideoEmbed` (whitelist YouTube/Vimeo), `Support/Highlight` (sorotan pencarian aman), `Support/Color` (kontras warna publik). `ContentRenderer::document()` menambah id heading, daftar isi, tabel bergulir, figure berketerangan, kartu video, dan waktu baca.
+- Migrasi aditif `2026_11_24_000001_add_video_url_to_projects`.

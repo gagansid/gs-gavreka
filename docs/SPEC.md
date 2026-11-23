@@ -80,3 +80,15 @@ Keputusan pemilik K1–K6 mengikuti rekomendasi:
 - **Teks alternatif:** cover dan galeri per bahasa, fallback ke judul.
 - **Pustaka media (K5):** cover/galeri dapat dipilih dari Media yang boleh dilihat pengguna; media yang masih dipakai konten (termasuk di Sampah) tidak dapat dihapus.
 - **Balas pesan (K4):** izin baru `messages.reply` (Owner, Admin); dikirim lewat SMTP pengaturan dengan pengirim `mail_from_address` dan reply-to `contact_email`; riwayat balasan disimpan. Tanpa SMTP, aksi nonaktif. Status pesan tidak berubah otomatis.
+
+## Redesign website publik enterprise (22 November 2026)
+
+Keputusan pemilik K1–K4 mengikuti rekomendasi ([prompt](prompts/PUBLIC-UI-ENTERPRISE-2026-11-22.md)):
+
+- **Video (K1):** kolom opsional `video_url` per proyek dan baris Markdown yang hanya berisi tautan YouTube/Vimeo menjadi kartu video. Hanya host YouTube/Vimeo dengan ID valid; URL embed dibangun ulang server (youtube-nocookie, Vimeo `dnt=1`). Tidak ada request ke penyedia sebelum pengunjung menekan Putar. Halaman privasi menjelaskan video tersemat. Unggah file video tidak didukung.
+- **Beranda (K2):** bila konten unggulan kurang dari 3 per jenis, slot sisa diisi konten terbit terbaru di bahasa itu, unggulan tetap di depan, tanpa duplikat.
+- **Pencarian (K3):** filter jenis Semua / Artikel / Proyek dengan jumlah per jenis; nilai `type` lain diabaikan.
+- **Mode gelap (K4):** belum; token semantik disiapkan.
+- Artikel menampilkan maksimal tiga artikel terkait (kategori sama dulu, lalu terbaru), hanya yang terbit pada bahasa yang sama.
+- Warna publik wajib menjaga kontras teks putih ≥ 4,5:1; nilai tersimpan yang tidak terbaca diganti tampilan bawaan tanpa mengubah data.
+- Form publik tidak memakai validasi bawaan browser; server tetap sumber kebenaran.

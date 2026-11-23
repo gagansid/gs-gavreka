@@ -1,44 +1,70 @@
-# Sistem ukuran website publik Gavreka
+# Sistem desain website publik Gavreka
 
-Berlaku sejak 4 November 2026. Sumber: `resources/css/app.css`, token `--public-*` pada `.public-site`. CSS publik tidak lagi mengimpor skala kontrol admin. `public_primary_color` tetap memasok `--brand` dari pengaturan situs.
+Berlaku sejak 22 November 2026 (redesign enterprise navy). Sumber: `resources/css/public/tokens.css` dan partial lain di `resources/css/public/`, komponen Blade `resources/views/components/site/`, modul `resources/js/public/`. Brief lengkap: [`docs/prompts/PUBLIC-UI-ENTERPRISE-2026-11-22.md`](../../prompts/PUBLIC-UI-ENTERPRISE-2026-11-22.md).
 
-## Tipografi menurut peran
+## Prinsip
 
-Montserrat untuk heading, Inter untuk body dan kontrol. Font Google Fonts memakai `display=swap` dan fallback sans-serif.
+Keterbacaan di atas dekorasi; satu set token dan satu tinggi kontrol; navy untuk identitas dan tindakan, netral dingin untuk permukaan; WCAG 2.2 AA; tanpa konten atau klaim fiktif.
 
-| Peran | Desktop | Mobile ≤700px | Weight / line-height |
-|---|---:|---:|---|
-| H1 hero | 48px | 32px | 800 / 1.2 |
-| H1 halaman | 36px | 30px | 700 / 1.25 |
-| Heading section / prose H1–H2 | 28px | 24px | 700 / 1.3 |
-| Judul kartu | 20px | 18px | 600 / 1.4 |
-| Judul sidebar / dialog | 18px | 18px | 700 / 1.3 |
-| Body | 16px | 16px | 400 / 1.75; prose 1.8 |
-| Deskripsi hero | 18px | 17px | 400 / 1.75 |
-| Label / tombol | 14px | 14px | 500 / 600, line-height 20px |
-| Metadata | 12–13px | 12–13px | 400–500 / 1.5–1.75 |
-| Eyebrow | 12px | 11px | 600 / 1.5, tracking 0.6px |
+## Warna
 
-Ukuran tidak diterapkan pada seluruh H2 secara global. `.section-heading`, `.prose`, `.related-projects`, `.project-details-header`, dan `.gallery-toolbar` menentukan peran masing-masing.
+`--brand` berasal dari Pengaturan → Tema publik (`public_primary_color`, bawaan `#2D4282`). Seluruh skala navy diturunkan dengan `color-mix(in srgb, …)`, sehingga nilai bawaan tepat jatuh pada navy merek. Pengaturan menolak warna yang membuat teks putih < 4,5:1, dan layout memakai warna bawaan bila nilai tersimpan tidak terbaca (`App\Support\Color`).
 
-## Kontrol dan ruang
+| Token | Rumus | Bawaan | Pemakaian |
+|---|---|---|---|
+| `--navy-50` / `100` / `200` / `300` / `400` | brand 7 / 14 / 28 / 45 / 70% + putih | `#F0F2F6` … `#6C7BA8` | tint, badge, border hover, aksen gelap, bullet |
+| `--navy-600` | `var(--brand)` | `#2D4282` | tautan, indikator aktif, cincin fokus |
+| `--navy-700` / `800` / `900` / `950` | brand 80 / 62 / 45 / 28% + hitam | `#243568` / `#1C2951` / `#141E3B` / `#0D1224` | hover, tombol primer & hero, footer, kode & viewer |
 
-- Input/select/tombol: tinggi luar 44px dengan border-box, padding horizontal 16px, radius 8px. Tombol hero 48px, padding horizontal 24px.
-- Input/select/textarea 14px desktop dan minimal 16px pada viewport ≤700px atau pointer coarse. Font tombol tetap 14px/600.
-- Ikon kontrol 18px, gap ikon/label 8px. Tombol ikon dan galeri 44×44px.
-- Textarea: padding 12px 14px, tinggi awal 132px, minimum 112px, bisa diubah tinggi oleh pengguna.
-- Label ke field 8px, antarfield 16px. Padding kartu/form 24px desktop, 20px mobile.
-- Skala spacing: 4, 8, 12, 16, 24, 32, 48, 64, 80px. Gap grid 24px desktop/20px mobile.
-- Section 80px desktop lebar, 64px tablet/desktop kecil, 48px mobile. Radius kartu/gambar 12px.
-- Container maksimum 1280px; gutter total 80px desktop, 48px ≤1100px, 40px mobile. Detail proyek menggunakan container yang sama, grid 2:1 dengan gap 48px. Sidebar menjadi baris setelah konten pada ≤900px.
-- Kolom prose maksimum 68ch. Kartu memiliki gambar 16:9 dan tidak mengandalkan line-clamp yang memotong baris teks.
-- Badge/chip memakai padding 4px 8px dan font 12px, tanpa tinggi kontrol. Tautan paragraf mewarisi ukuran paragraf.
-- Bayangan hanya untuk kebutuhan tertentu; kartu konten dan sidebar tidak memakai shadow/panel bertumpuk.
+Netral: teks `#0F1A33` (heading, 17,3:1), `#1E2633` (isi, 15,2:1), `#475467` (sekunder, 7,7:1), `#5B6678` (meta, 5,8:1); permukaan `#FFFFFF` / `#F6F8FC` / `#EEF2F8`; garis `#E3E8EF` (dekoratif), `#CDD5E0` (tombol sekunder), `#8A94A6` (input, 3,06:1). Status: sukses `#067647/#ECFDF3`, error `#B42318/#FEF3F2`, peringatan `#B54708/#FFFAEB`, info navy. Hijau/lime merek hanya aksen kecil di latar gelap.
 
-## Pengecualian bahasa dan navigasi mobile
+## Tipografi
 
-Tombol bahasa dipertahankan persis: tinggi 28px desktop/36px mobile, padding 3px 7px/3px 10px, font Inter 11px/600 dengan line-height 16.5px, radius 6px, bendera 16×11px. Wrapper desktop 34px dan mobile 40px. Warna, border, shadow, serta pseudo-element area klik dipertahankan. Jangan memasukkannya ke skala kontrol 44px.
+Montserrat (heading, 600/700) + Inter (teks dan kontrol). Tanpa bobot 800 dan tanpa teks < 12 px.
 
-Logo tetap 200×48px desktop dan 176×43px ≤900px. Header mobile tetap 73px termasuk border. Dengan JavaScript, dropdown ditempatkan absolut di bawah header; membuka menu tidak mengubah geometri header/logo/tombol/main. Fade + translateY 8px berlangsung 200ms. Tinggi dropdown dibatasi viewport dan dapat discroll pada layar pendek. Menu tertutup memakai `inert` dan `aria-hidden`; Escape mengembalikan fokus. Perpindahan desktop menghapus kondisi inert/hidden. Tanpa JavaScript, navigasi tetap terlihat dalam alur halaman.
+| Peran | ≥ 1025 | 701–1024 | ≤ 700 |
+|---|---:|---:|---:|
+| H1 hero | 48 | 42 | 32 |
+| H1 halaman | 40 | 34 | 30 |
+| H2 section | 30 | 28 | 24 |
+| Judul kartu | 18 | 18 | 17 |
+| Prose (line-height 1.75, maks 68ch) | 17 | 17 | 16 |
+| Prose H2 / H3 | 26 / 20 | 24 / 19 | 22 / 18 |
+| Isi / lead | 16 / 18 | 16 / 18 | 16 / 17 |
+| Label, tombol / input | 14 / 14 | 14 / 14 | 14 / 16 |
+| Meta / eyebrow | 13 / 12 | 13 / 12 | 13 / 12 |
 
-`prefers-reduced-motion: reduce` menonaktifkan transition/animation dengan prioritas eksplisit agar tidak dikalahkan specificity selector menu. Fokus keyboard terlihat di latar terang maupun gelap.
+## Kontrol: 40 px dengan mouse, 44 px di layar sentuh
+
+Satu token `--control-h`: 40 px bawaan, 44 px pada `(max-width: 700px), (pointer: coarse)` — sama dengan token admin `resources/css/shared/controls.css`. Tombol selalu setinggi kolom form pada kondisi yang sama.
+
+| Kontrol | Mouse | Sentuh |
+|---|---|---|
+| Tombol (primer, sekunder, ghost, inverse, inverse-outline), CTA hero | 40, padding 16 | 44, padding 20 |
+| Tombol ikon, item pagination, tombol hapus di kolom cari | 40×40 | 44×44 |
+| Input, select (radius 8) | 40, teks 14 | 44, teks 16 |
+| Segmented (bahasa, filter jenis) | wrapper 40, segmen 32 | 44 / 36 |
+| Thumbnail viewer | 64×40 | 70×44 |
+| Chip tag (bukan tombol) | 28 | 32 (area sentuh 44) |
+| Badge (non-interaktif) | 24 | 24 |
+| Textarea | awal 132, minimal 112 | sama |
+
+Pengecualian tinggi hanya chip, badge, dan textarea. Kontrol dalam satu baris memiliki tepi atas/bawah yang sama.
+
+## Ruang dan tata letak
+
+Skala 4–96 px. `.site-container`: maksimal 1280 px dengan gutter 40 / 32 / 20 px (tepi header, konten, dan footer identik di setiap lebar). Padding section 96 / 72 / 56 px. Kolom baca 760 px. Grid kartu 3/2/1 kolom; satu item = kartu horizontal. Radius 4/6/8/12/16; bayangan xs–lg; z-index header 100, dropdown 200, overlay 300, toast 400; gerak 120–200 ms dan dimatikan oleh `prefers-reduced-motion`.
+
+Breakpoint: ≤ 700 (mobile), 701–1024 (tablet, header ringkas), ≥ 1025 desktop. Header ringkas juga aktif di atas 1024 px bila tautan terkelola tidak muat; keputusan diambil sebelum paint pertama (skrip inline setelah header), sehingga menu mobile tidak berkedip saat halaman dimuat. Di ≤ 420 px tombol menu hanya ikon (label tetap untuk pembaca layar).
+
+## Komponen dan pola
+
+- Kartu: satu tautan (judul diperluas), media 16:10, judul maks 2 baris, ringkasan maks 3 baris, hover naik 2 px. Fallback merek untuk tanpa cover/gambar rusak.
+- Form: `novalidate` + `aria-required`; validasi klien (`forms.js`) memakai kunci terjemahan server; ringkasan error dengan tautan; tombol sibuk mencegah kirim ganda; penghitung karakter berformat locale.
+- Media: `media-frame` 16:10 tidak memotong gambar, sisa ruang diisi salinan kabur transparan. Viewer layar penuh: penghitung = judul, zoom dibatasi ukuran asli, geser/sapu, PNG transparan di papan catur, video hanya dimuat saat diputar.
+- Prose: id heading untuk daftar isi (≥ 3 H2), tabel bergulir, gambar berketerangan, kartu video untuk baris tautan YouTube/Vimeo.
+- Breadcrumb terlihat sama dengan BreadcrumbList JSON-LD; satu H1 per halaman.
+
+## Keputusan lama yang diganti
+
+Kontrol 44 px di semua layar, tombol bahasa 28 px, CTA hero 48 px, kartu tanpa border, larangan line-clamp pada kartu, rasio kartu 16:9, kelas `.container` (bentrok dengan utilitas Tailwind; sekarang `.site-container` dan Tailwind hanya memuat preflight).
