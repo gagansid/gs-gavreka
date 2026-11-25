@@ -6,6 +6,7 @@ use App\Mail\ClientInvitationMail;
 use App\Models\BuyerProfile;
 use App\Models\ClientInvitation;
 use App\Models\ClientInvitationStatus;
+use App\Models\ClientProject;
 use App\Models\ClientProjectBuyer;
 use App\Models\User;
 use App\Support\Locales;
@@ -53,6 +54,24 @@ class ClientInvitationService
             'assigned_handler_ids' => ['nullable', 'array'],
             'assigned_handler_ids.*' => ['uuid'],
         ])->validate();
+
+        $targetProject = null;
+        if (filled($normalized['client_project_id'] ?? null)) {
+            $targetProject = ClientProject::query()
+                ->with('status')
+                ->whereKey($normalized['client_project_id'])
+                ->first();
+
+            if (! $targetProject) {
+                throw ValidationException::withMessages(['client_project_id' => __('client.project_not_found')]);
+            }
+
+            abort_unless(Gate::forUser($actor)->allows('inviteBuyer', $targetProject), 403);
+
+            if ($targetProject->status?->code === 'cancelled') {
+                throw ValidationException::withMessages(['client_project_id' => __('client.cannot_invite_cancelled_project')]);
+            }
+        }
 
         $existingUser = User::withTrashed()->whereRaw('LOWER(email) = ?', [$normalized['email']])->first();
         $isExistingBuyer = false;
@@ -185,7 +204,7 @@ class ClientInvitationService
         }
 
         return ClientInvitation::query()
-            ->with(['status', 'inviter', 'buyerProfile'])
+            ->with(['status', 'inviter', 'buyerProfile', 'project.status'])
             ->where('token_hash', hash('sha256', $plainToken))
             ->first();
     }
@@ -420,8 +439,15 @@ class ClientInvitationService
             return;
         }
 
+        $project = ClientProject::query()->whereKey($invitation->client_project_id)->first();
+        if (! $project) {
+            return;
+        }
+
+        $before = RelationAudit::snapshot($project);
+
         $membership = ClientProjectBuyer::withTrashed()->firstOrNew([
-            'client_project_id' => $invitation->client_project_id,
+            'client_project_id' => $project->id,
             'user_id' => $buyer->id,
         ]);
 
@@ -430,7 +456,7 @@ class ClientInvitationService
         }
 
         $hasExistingPrimary = ClientProjectBuyer::query()
-            ->where('client_project_id', $invitation->client_project_id)
+            ->where('client_project_id', $project->id)
             ->where('is_primary_buyer', true)
             ->whereNull('revoked_at')
             ->where('user_id', '!=', $buyer->id)
@@ -444,6 +470,8 @@ class ClientInvitationService
             'revoked_at' => null,
             'revoked_by' => null,
         ])->save();
+
+        RelationAudit::record($project, $before);
     }
 
     private function deliverEmail(ClientInvitation $invitation, string $plainUrl): void

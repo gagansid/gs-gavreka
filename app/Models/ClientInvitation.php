@@ -37,6 +37,11 @@ class ClientInvitation extends BusinessModel
         return $this->belongsTo(BuyerProfile::class);
     }
 
+    public function project(): BelongsTo
+    {
+        return $this->belongsTo(ClientProject::class, 'client_project_id')->withTrashed();
+    }
+
     public function inviter(): BelongsTo
     {
         return $this->belongsTo(User::class, 'invited_by')->withTrashed();
@@ -55,11 +60,24 @@ class ClientInvitation extends BusinessModel
 
     public function isUsable(): bool
     {
-        return $this->status?->code === 'pending'
-            && $this->accepted_at === null
-            && $this->revoked_at === null
-            && $this->expires_at !== null
-            && $this->expires_at->isFuture();
+        if (
+            $this->status?->code !== 'pending'
+            || $this->accepted_at !== null
+            || $this->revoked_at !== null
+            || $this->expires_at === null
+            || ! $this->expires_at->isFuture()
+        ) {
+            return false;
+        }
+
+        if (filled($this->client_project_id)) {
+            $project = $this->project;
+            if (! $project || $project->trashed() || $project->status?->code === 'cancelled') {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     public function effectiveStatusCode(): string

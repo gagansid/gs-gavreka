@@ -58,6 +58,11 @@ final class AdminDefaults
         'sendWhatsAppVerification' => Heroicon::OutlinedChatBubbleLeftRight, 'verifyWhatsAppCode' => Heroicon::OutlinedCheckCircle,
         'generateAccountRecoveryCodes' => Heroicon::OutlinedKey,
         'inviteBuyer' => Heroicon::OutlinedPaperAirplane, 'resend' => Heroicon::OutlinedPaperAirplane, 'revoke' => Heroicon::OutlinedNoSymbol,
+        'changeStatus' => Heroicon::OutlinedArrowsRightLeft, 'inviteProjectBuyer' => Heroicon::OutlinedPaperAirplane,
+        'proposeAddendum' => Heroicon::OutlinedDocumentPlus, 'manageTeam' => Heroicon::OutlinedUsers,
+        'approveEstimation' => Heroicon::OutlinedCheckCircle, 'requestAdjustment' => Heroicon::OutlinedChatBubbleBottomCenterText,
+        'approveAddendum' => Heroicon::OutlinedCheckCircle, 'rejectAddendum' => Heroicon::OutlinedXCircle,
+        'revokeBuyerAccess' => Heroicon::OutlinedNoSymbol,
         'confirm' => Heroicon::OutlinedCheck, 'back' => Heroicon::OutlinedArrowLeft,
         // Repeater/builder "add item" buttons.
         'add' => Heroicon::OutlinedPlus, 'addBetween' => Heroicon::OutlinedPlus,

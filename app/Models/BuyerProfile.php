@@ -5,9 +5,19 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Validation\ValidationException;
 
 class BuyerProfile extends BusinessModel
 {
+    protected static function booted(): void
+    {
+        static::deleting(function (self $profile): void {
+            if ($profile->isForceDeleting() && $profile->clientProjects()->withTrashed()->exists()) {
+                throw ValidationException::withMessages(['buyer' => __('workflow.record_used')]);
+            }
+        });
+    }
+
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class)->withTrashed();
@@ -18,6 +28,11 @@ class BuyerProfile extends BusinessModel
         return $this->belongsToMany(User::class, 'buyer_handlers', 'buyer_profile_id', 'user_id')
             ->withPivot(['is_primary'])
             ->withTimestamps();
+    }
+
+    public function clientProjects(): HasMany
+    {
+        return $this->hasMany(ClientProject::class, 'buyer_profile_id');
     }
 
     public function invitations(): HasMany

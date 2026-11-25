@@ -59,6 +59,9 @@ class AuditObserver
         if (array_key_exists('publication_status_id', $m->getAttributes())) {
             $changed[] = 'publication_status_id';
         }
+        if (array_key_exists('client_project_status_id', $m->getAttributes())) {
+            $changed[] = 'client_project_status_id';
+        }
         $this->record($m, 'restored', $m->auditBeforeRestore, $m->getAttributes(), $changed);
     }
 

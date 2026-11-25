@@ -11,6 +11,7 @@ use App\Models\User;
 use App\Services\ClientInvitationService;
 use Filament\Actions\Action;
 use Filament\Notifications\Notification;
+use Filament\Pages\Page;
 use Filament\Schemas\Components\View;
 use Filament\Support\Enums\FontWeight;
 use Filament\Support\Enums\Width;
@@ -38,7 +39,7 @@ class ClientInvitationResource extends RecordResource
     {
         $query = parent::getEloquentQuery()
             ->withoutTrashed()
-            ->with(['status', 'inviter', 'buyerProfile']);
+            ->with(['status', 'inviter', 'buyerProfile', 'project']);
 
         $user = auth()->user();
         if (! $user || ! static::canViewAny()) {
@@ -49,7 +50,8 @@ class ClientInvitationResource extends RecordResource
             $query->where(fn (Builder $q) => $q
                 ->where('invited_by', $user->id)
                 ->orWhereJsonContains('assigned_handler_ids', $user->id)
-                ->orWhereHas('buyerProfile.handlers', fn (Builder $h) => $h->whereKey($user->id)));
+                ->orWhereHas('buyerProfile.handlers', fn (Builder $h) => $h->whereKey($user->id))
+                ->orWhereHas('project.assignees', fn (Builder $a) => $a->whereKey($user->id)));
         }
 
         return $query;
@@ -80,6 +82,11 @@ class ClientInvitationResource extends RecordResource
                 TextColumn::make('buyer_name')
                     ->label(__('client.buyer_name'))
                     ->wrap(),
+                TextColumn::make('project.code')
+                    ->label(__('client.project_code'))
+                    ->fontFamily('mono')
+                    ->color('gray')
+                    ->placeholder('—'),
                 BadgeColumn::make('is_existing_buyer')
                     ->label(__('client.invitation_type'))
                     ->color(fn (bool $state): string => $state ? 'info' : 'primary')
@@ -208,7 +215,7 @@ class ClientInvitationResource extends RecordResource
     public static function presentDeliveryOutcome(
         ClientInvitation $invitation,
         string $plainUrl,
-        ClientInvitationHandlers\ListRecords $livewire,
+        Page $livewire,
         bool $isResend = false,
     ): void {
         if ($invitation->delivery_status === ClientInvitation::DELIVERY_SENT) {

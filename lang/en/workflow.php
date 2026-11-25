@@ -33,6 +33,9 @@ return [
         'buyer_handler' => 'buyer PIC assignment',
         'client_invitations' => 'buyer invitation history',
         'client_project_buyers' => 'client project buyer membership',
+        'client_project_assignees' => 'client project PIC assignment',
+        'client_project_approvals' => 'client project estimation approval',
+        'client_addendum_decisions' => 'client project addendum decision',
         'audit' => 'record audit columns (created/updated/deleted by)',
     ],
 ];

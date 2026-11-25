@@ -33,6 +33,9 @@ return [
         'buyer_handler' => 'penugasan PIC buyer',
         'client_invitations' => 'riwayat undangan buyer',
         'client_project_buyers' => 'keanggotaan buyer proyek klien',
+        'client_project_assignees' => 'penugasan tim PIC proyek klien',
+        'client_project_approvals' => 'persetujuan estimasi proyek klien',
+        'client_addendum_decisions' => 'keputusan addendum proyek klien',
         'audit' => 'kolom audit pembuat/pengubah/penghapus data',
     ],
 ];

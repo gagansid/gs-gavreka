@@ -15,6 +15,11 @@ class ClientProjectBuyer extends BusinessModel
         ];
     }
 
+    public function project(): BelongsTo
+    {
+        return $this->belongsTo(ClientProject::class, 'client_project_id')->withTrashed();
+    }
+
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class)->withTrashed();

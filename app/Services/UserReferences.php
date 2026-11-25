@@ -18,6 +18,7 @@ class UserReferences
         'users', 'roles', 'permissions', 'publication_statuses', 'project_statuses', 'publication_status_transitions',
         'client_invitation_statuses', 'client_project_statuses', 'client_project_status_transitions', 'client_milestone_statuses', 'client_payment_statuses',
         'buyer_profiles', 'client_invitations', 'client_project_buyers',
+        'client_projects', 'client_project_items', 'client_project_addendums',
         'categories', 'tags', 'posts', 'projects', 'post_translations', 'project_translations', 'pages', 'page_translations',
         'media', 'settings', 'contact_messages', 'contact_statuses', 'contact_replies', 'navigation_items',
     ];
@@ -36,6 +37,9 @@ class UserReferences
             'buyer_handler' => fn () => Schema::hasTable('buyer_handlers') && DB::table('buyer_handlers')->where('user_id', $id)->exists(),
             'client_invitations' => fn () => Schema::hasTable('client_invitations') && DB::table('client_invitations')->where(fn ($q) => $q->where('invited_by', $id)->orWhere('revoked_by', $id))->exists(),
             'client_project_buyers' => fn () => Schema::hasTable('client_project_buyers') && DB::table('client_project_buyers')->where(fn ($q) => $q->where('user_id', $id)->orWhere('invited_by', $id)->orWhere('revoked_by', $id))->exists(),
+            'client_project_assignees' => fn () => Schema::hasTable('client_project_assignees') && DB::table('client_project_assignees')->where('user_id', $id)->exists(),
+            'client_project_approvals' => fn () => Schema::hasTable('client_projects') && DB::table('client_projects')->where('estimation_approved_by', $id)->exists(),
+            'client_addendum_decisions' => fn () => Schema::hasTable('client_project_addendums') && DB::table('client_project_addendums')->where('decided_by', $id)->exists(),
             'audit' => fn () => self::auditReferenced($id),
         ];
 

@@ -1,4 +1,7 @@
 @php
+    use App\Filament\Client\Resources\ClientProjectResource;
+    use App\Support\Money;
+
     $d = $this->viewData();
     $user = $d['user'];
     $profile = $d['profile'];
@@ -23,11 +26,11 @@
         </section>
 
         <div class="gv-kpis">
-            <div class="gv-kpi">
+            <a class="gv-kpi" {{ \Filament\Support\generate_href_html($d['projectsIndexUrl']) }}>
                 <span class="gv-kpi-label">{{ __('client.kpi_active_projects') }}</span>
                 <strong class="gv-kpi-value">{{ number_format($d['activeProjectsCount']) }}</strong>
                 <span class="gv-kpi-meta">{{ __('client.kpi_active_projects_meta') }}</span>
-            </div>
+            </a>
 
             <div class="gv-kpi">
                 <span class="gv-kpi-label">{{ __('client.kpi_action_needed') }}</span>
@@ -56,6 +59,50 @@
             @endif
         </div>
 
+        {{-- Action Needed Widget --}}
+        @if ($d['actionNeededItems'] !== [])
+            <section class="gv-card gv-action-needed-card">
+                <header class="gv-card-header">
+                    <x-filament::icon icon="heroicon-o-bell-alert" class="gv-card-icon" />
+                    <div>
+                        <h2>{{ __('client.action_needed_widget_title') }}</h2>
+                        <p>{{ __('client.action_needed_widget_desc') }}</p>
+                    </div>
+                    <x-ui.badge
+                        :label="(string) count($d['actionNeededItems'])"
+                        tone="warning"
+                        icon="heroicon-o-exclamation-circle"
+                    />
+                </header>
+                <div class="gv-card-body gv-flush">
+                    <ul class="gv-action-needed-list">
+                        @foreach ($d['actionNeededItems'] as $item)
+                            <li>
+                                <div class="gv-action-needed-info">
+                                    <div class="gv-action-needed-top">
+                                        <x-ui.badge :label="$item['badge']" :tone="$item['tone']" />
+                                        <span class="gv-code-pill">{{ $item['project_code'] }}</span>
+                                        <strong>{{ $item['project_title'] }}</strong>
+                                    </div>
+                                    <p>{{ $item['description'] }}</p>
+                                </div>
+                                <x-filament::button
+                                    tag="a"
+                                    :href="$item['url']"
+                                    size="sm"
+                                    color="primary"
+                                    icon="heroicon-o-arrow-right"
+                                >
+                                    {{ $item['cta_label'] }}
+                                </x-filament::button>
+                            </li>
+                        @endforeach
+                    </ul>
+                </div>
+            </section>
+        @endif
+
+        {{-- Buyer Projects Summary Cards (1 buyer -> many projects) --}}
         <section class="gv-card">
             <header class="gv-card-header">
                 <x-filament::icon icon="heroicon-o-briefcase" class="gv-card-icon" />
@@ -63,9 +110,14 @@
                     <h2>{{ __('client.dashboard_projects_heading') }}</h2>
                     <p>{{ __('client.dashboard_projects_desc') }}</p>
                 </div>
+                @if ($d['projects']->isNotEmpty())
+                    <a class="gv-card-link" {{ \Filament\Support\generate_href_html($d['projectsIndexUrl']) }}>
+                        {{ __('client.view_all_projects') }} →
+                    </a>
+                @endif
             </header>
             <div class="gv-card-body">
-                @if ($d['activeProjectsCount'] === 0)
+                @if ($d['projects']->isEmpty())
                     <div class="gv-empty" style="display: grid; gap: 10px; justify-items: center; padding: 28px 16px;">
                         <x-filament::icon icon="heroicon-o-folder-open" style="width: 32px; height: 32px; color: var(--primary); opacity: 0.85;" />
                         <strong style="font-size: 14.5px; color: var(--text);">{{ __('client.dashboard_empty_title') }}</strong>
@@ -86,7 +138,71 @@
                         @endif
                     </div>
                 @else
-                    <p class="gv-page-note">{{ __('client.dashboard_projects_ready', ['count' => $d['activeProjectsCount']]) }}</p>
+                    <div class="gv-buyer-project-grid">
+                        @foreach ($d['projects'] as $project)
+                            @php
+                                $projectUrl = ClientProjectResource::getUrl('view', ['record' => $project], panel: 'client');
+                                $lead = $project->primaryAssignee() ?? $project->assignees->first();
+                                $needsAction = $project->hasPendingEstimationForBuyer() || $project->addendums->isNotEmpty();
+                            @endphp
+                            <article class="gv-buyer-project-card">
+                                <div class="gv-buyer-project-card-top">
+                                    <span class="gv-code-pill">{{ $project->code }}</span>
+                                    <div class="gv-buyer-project-card-badges">
+                                        @if ($needsAction)
+                                            <x-ui.badge :label="__('client.kpi_action_needed')" tone="warning" icon="heroicon-o-bell-alert" />
+                                        @endif
+                                        <x-ui.badge
+                                            :label="$project->status?->label ?? '—'"
+                                            :tone="$project->status?->color ?? 'gray'"
+                                        />
+                                    </div>
+                                </div>
+
+                                <h3 class="gv-buyer-project-card-title">
+                                    <a {{ \Filament\Support\generate_href_html($projectUrl) }}>{{ $project->title }}</a>
+                                </h3>
+
+                                @if (filled($project->summary))
+                                    <p class="gv-buyer-project-card-summary">{{ \Illuminate\Support\Str::limit($project->summary, 140) }}</p>
+                                @endif
+
+                                <dl class="gv-buyer-project-card-meta">
+                                    <div>
+                                        <dt>{{ __('client.project_value') }}</dt>
+                                        <dd>{{ Money::format((int) $project->active_total_amount, $project->currency) }}</dd>
+                                    </div>
+                                    <div>
+                                        <dt>{{ __('client.estimated_end_date') }}</dt>
+                                        <dd>{{ $project->estimated_end_date?->translatedFormat($d['dateFormat']) ?? '—' }}</dd>
+                                    </div>
+                                    <div>
+                                        <dt>{{ __('client.your_project_team') }}</dt>
+                                        <dd>
+                                            @if ($lead)
+                                                {{ $lead->name }}@if ($project->assignees->count() > 1) +{{ $project->assignees->count() - 1 }}@endif
+                                            @else
+                                                —
+                                            @endif
+                                        </dd>
+                                    </div>
+                                </dl>
+
+                                <div class="gv-buyer-project-card-footer">
+                                    <x-filament::button
+                                        tag="a"
+                                        :href="$projectUrl"
+                                        size="sm"
+                                        :color="$needsAction ? 'primary' : 'gray'"
+                                        :outlined="! $needsAction"
+                                        icon="heroicon-o-eye"
+                                    >
+                                        {{ __('client.open_project_workspace') }}
+                                    </x-filament::button>
+                                </div>
+                            </article>
+                        @endforeach
+                    </div>
                 @endif
             </div>
         </section>

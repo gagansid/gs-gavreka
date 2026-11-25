@@ -17,6 +17,7 @@ use App\Models\Activity;
 use App\Models\BuyerProfile;
 use App\Models\ClientInvitation;
 use App\Models\ClientInvitationStatus;
+use App\Models\ClientProject;
 use App\Models\ClientProjectBuyer;
 use App\Models\Role;
 use App\Models\User;
@@ -33,7 +34,6 @@ use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\RateLimiter;
-use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Livewire\Livewire;
 use Tests\TestCase;
@@ -370,12 +370,15 @@ class ClientBuyerAndInviteTest extends TestCase
         $profile = BuyerProfile::create(['user_id' => $existingBuyer->id, 'company_name' => 'PT Multi']);
         $profile->handlers()->sync([$picA->id => ['is_primary' => true]]);
 
-        $fakeProjectId = (string) Str::uuid7();
+        $project = ClientProject::create([
+            'buyer_profile_id' => $profile->id,
+            'title' => 'Multi Project Order',
+        ]);
         $result = $service->createInvitation($admin, [
             'email' => 'MULTI.PROJECT@client.id',
             'buyer_name' => 'Sari Wijaya',
             'locale' => 'id',
-            'client_project_id' => $fakeProjectId,
+            'client_project_id' => $project->id,
             'assigned_handler_ids' => [$picB->id],
         ]);
 
@@ -414,7 +417,7 @@ class ClientBuyerAndInviteTest extends TestCase
         );
         // Project buyer membership linked.
         $this->assertDatabaseHas('client_project_buyers', [
-            'client_project_id' => $fakeProjectId,
+            'client_project_id' => $project->id,
             'user_id' => $existingBuyer->id,
             'invitation_id' => $result['invitation']->id,
         ]);
@@ -605,11 +608,15 @@ class ClientBuyerAndInviteTest extends TestCase
         $profile = BuyerProfile::create(['user_id' => $buyerUser->id, 'company_name' => 'Ref Corp']);
         $profile->handlers()->sync([$pic->id => ['is_primary' => true]]);
 
+        $refProject = ClientProject::create([
+            'buyer_profile_id' => $profile->id,
+            'title' => 'Referenced Client Project',
+        ]);
         $inviteResult = app(ClientInvitationService::class)->createInvitation($inviter, [
             'email' => $buyerUser->email,
             'buyer_name' => $buyerUser->name,
             'locale' => 'id',
-            'client_project_id' => (string) Str::uuid7(),
+            'client_project_id' => $refProject->id,
             'assigned_handler_ids' => [$pic->id],
         ]);
         app(ClientInvitationService::class)->acceptExistingBuyer(

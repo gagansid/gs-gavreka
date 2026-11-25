@@ -72,7 +72,12 @@ class ClientInvitationPolicy
             return true;
         }
 
-        return $invitation->buyerProfile !== null
-            && $invitation->buyerProfile->handlers()->whereKey($user->id)->exists();
+        if ($invitation->buyerProfile !== null
+            && $invitation->buyerProfile->handlers()->whereKey($user->id)->exists()) {
+            return true;
+        }
+
+        return $invitation->project !== null
+            && $invitation->project->assignees()->whereKey($user->id)->exists();
     }
 }

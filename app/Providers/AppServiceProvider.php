@@ -6,6 +6,7 @@ use App\Filament\Shared\AdminDefaults;
 use App\Filament\Shared\Icons;
 use App\Models\BuyerProfile;
 use App\Models\ClientInvitation;
+use App\Models\ClientProject;
 use App\Models\ContactMessage;
 use App\Models\PostTranslation;
 use App\Models\ProjectTranslation;
@@ -14,6 +15,7 @@ use App\Observers\ContactMessageObserver;
 use App\Observers\PublishingObserver;
 use App\Policies\BuyerProfilePolicy;
 use App\Policies\ClientInvitationPolicy;
+use App\Policies\ClientProjectPolicy;
 use App\Policies\RecordPolicy;
 use App\Policies\WebsiteVisitPolicy;
 use App\Services\Analytics\VisitRecorder;
@@ -50,6 +52,7 @@ class AppServiceProvider extends ServiceProvider
         Gate::policy(WebsiteVisit::class, WebsiteVisitPolicy::class);
         Gate::policy(BuyerProfile::class, BuyerProfilePolicy::class);
         Gate::policy(ClientInvitation::class, ClientInvitationPolicy::class);
+        Gate::policy(ClientProject::class, ClientProjectPolicy::class);
         PostTranslation::observe(PublishingObserver::class);
         ProjectTranslation::observe(PublishingObserver::class);
 

@@ -4,8 +4,10 @@ namespace App\Services;
 
 use App\Filament\Resources\ActivityResource;
 use App\Models\Activity;
+use App\Models\BuyerProfile;
 use App\Models\Category;
 use App\Models\ClientInvitationStatus;
+use App\Models\ClientProject;
 use App\Models\ClientProjectStatus;
 use App\Models\ProjectStatus;
 use App\Models\PublicationStatus;
@@ -22,9 +24,9 @@ class AuditPresentation
 {
     private const IMAGE_FIELDS = ['cover_image', 'gallery', 'path', 'avatar', 'logo', 'favicon', 'share_image'];
 
-    private const USER_FIELDS = ['author_id', 'owner_id', 'user_id', 'invited_by', 'revoked_by', 'created_by', 'updated_by', 'deleted_by'];
+    private const USER_FIELDS = ['author_id', 'owner_id', 'user_id', 'invited_by', 'revoked_by', 'estimation_approved_by', 'decided_by', 'created_by', 'updated_by', 'deleted_by'];
 
-    private const STATUS_FIELDS = ['publication_status_id', 'from_status_id', 'to_status_id', 'invitation_status_id'];
+    private const STATUS_FIELDS = ['publication_status_id', 'from_status_id', 'to_status_id', 'invitation_status_id', 'client_project_status_id'];
 
     public static function images(string $key, mixed $value, array $snapshot): array
     {
@@ -117,7 +119,7 @@ class AuditPresentation
 
             return ['kind' => 'json', 'text' => is_string($value) ? $value : json_encode($value, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)];
         }
-        if (is_string($value) && isset($names[$value]) && (in_array($key, array_merge(self::USER_FIELDS, self::STATUS_FIELDS, ['project_status_id', 'category_id']), true))) {
+        if (is_string($value) && isset($names[$value]) && (in_array($key, array_merge(self::USER_FIELDS, self::STATUS_FIELDS, ['project_status_id', 'category_id', 'buyer_profile_id', 'client_project_id']), true))) {
             return ['kind' => 'reference', 'text' => $names[$value]];
         }
         if (is_string($value) && str_ends_with($key, '_at') && preg_match('/^\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}/', $value)) {
@@ -165,6 +167,12 @@ class AuditPresentation
         }
         if ($categories = $ids(['category_id'])) {
             $names += Category::withTrashed()->whereIn('id', $categories)->get()->mapWithKeys(fn ($c) => [$c->id => $c->label])->all();
+        }
+        if ($buyers = $ids(['buyer_profile_id'])) {
+            $names += BuyerProfile::withTrashed()->with('user')->whereIn('id', $buyers)->get()->mapWithKeys(fn ($b) => [$b->id => $b->display_name])->all();
+        }
+        if ($clientProjects = $ids(['client_project_id'])) {
+            $names += ClientProject::withTrashed()->whereIn('id', $clientProjects)->get()->mapWithKeys(fn ($p) => [$p->id => $p->code.' — '.$p->title])->all();
         }
 
         return $names;
