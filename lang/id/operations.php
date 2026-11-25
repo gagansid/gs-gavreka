@@ -12,6 +12,7 @@ return [
     'mfa_policy' => 'Kebijakan wajib MFA',
     'database_or_account_audit' => 'Pemeriksaan database atau akun',
     'storage' => 'Storage dapat ditulis',
+    'client_private_storage' => 'Storage privat proyek klien',
     'disk_space' => 'Ruang disk',
     'assets' => 'Aset hasil build',
     'storage_link' => 'Tautan media publik',

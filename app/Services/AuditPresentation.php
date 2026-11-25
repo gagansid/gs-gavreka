@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Filament\Resources\ActivityResource;
 use App\Models\Activity;
 use App\Models\Category;
+use App\Models\ClientProjectStatus;
 use App\Models\ProjectStatus;
 use App\Models\PublicationStatus;
 use App\Models\User;
@@ -155,6 +156,7 @@ class AuditPresentation
         }
         if ($statuses = $ids(self::STATUS_FIELDS)) {
             $names += PublicationStatus::withTrashed()->whereIn('id', $statuses)->get()->mapWithKeys(fn ($s) => [$s->id => $s->label])->all();
+            $names += ClientProjectStatus::withTrashed()->whereIn('id', $statuses)->get()->mapWithKeys(fn ($s) => [$s->id => $s->label])->all();
         }
         if ($projectStatuses = $ids(['project_status_id'])) {
             $names += ProjectStatus::withTrashed()->whereIn('id', $projectStatuses)->get()->mapWithKeys(fn ($s) => [$s->id => $s->label])->all();

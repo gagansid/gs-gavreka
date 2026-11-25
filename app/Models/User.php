@@ -159,6 +159,14 @@ class User extends Authenticatable implements FilamentUser, HasAppAuthentication
 
     public function canAccessPanel(Panel $panel): bool
     {
-        return $this->is_active && ! $this->trashed() && $this->can('dashboard.access');
+        if (! $this->is_active || $this->trashed()) {
+            return false;
+        }
+
+        return match ($panel->getId()) {
+            'admin' => $this->can('dashboard.access'),
+            'client' => $this->can('client_portal.access'),
+            default => false,
+        };
     }
 }

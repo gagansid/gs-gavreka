@@ -16,6 +16,7 @@ class UserReferences
     /** Tables carrying created_by/updated_by/deleted_by audit columns. */
     public const AUDIT_TABLES = [
         'users', 'roles', 'permissions', 'publication_statuses', 'project_statuses', 'publication_status_transitions',
+        'client_invitation_statuses', 'client_project_statuses', 'client_project_status_transitions', 'client_milestone_statuses', 'client_payment_statuses',
         'categories', 'tags', 'posts', 'projects', 'post_translations', 'project_translations', 'pages', 'page_translations',
         'media', 'settings', 'contact_messages', 'contact_statuses', 'contact_replies', 'navigation_items',
     ];

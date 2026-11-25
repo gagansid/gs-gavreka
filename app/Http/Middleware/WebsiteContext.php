@@ -3,6 +3,7 @@
 namespace App\Http\Middleware;
 
 use App\Services\SiteSettings;
+use App\Support\SurfaceDomains;
 use Closure;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Config;
@@ -21,7 +22,7 @@ class WebsiteContext
             $request->session()->invalidate();
             abort(403);
         }
-        if ($settings->get('maintenance', false) && ! $request->is('admin*') && ! ($request->user()?->can('settings.general.update')) && ! $request->is('livewire/*')) {
+        if ($settings->get('maintenance', false) && ! SurfaceDomains::isAdminRequest($request) && ! ($request->user()?->can('settings.general.update')) && ! $request->is('livewire/*')) {
             $message = (string) ($settings->get('maintenance_message_'.app()->getLocale()) ?: __('site.maintenance'));
             $request->attributes->set('maintenance_message', $message); // read by PublicError without touching the database
             abort(503, $message);
@@ -37,7 +38,7 @@ class WebsiteContext
             Config::set('mail.mailers.smtp.scheme', $settings->get('smtp_scheme', 'smtp'));
         }
         $response = $next($request);
-        if ((! $settings->get('search_indexing', false) || $request->is('admin*')) && ! $response->headers->has('X-Robots-Tag')) {
+        if ((! $settings->get('search_indexing', false) || SurfaceDomains::isPrivateSurface($request)) && ! $response->headers->has('X-Robots-Tag')) {
             $response->headers->set('X-Robots-Tag', 'noindex, nofollow');
         }
         $response->headers->set('X-Content-Type-Options', 'nosniff');

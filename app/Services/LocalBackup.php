@@ -34,25 +34,17 @@ class LocalBackup
         }
         mkdir($dir.'/media', 0700);
         $files = [];
-        $iterator = new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator($media, \FilesystemIterator::SKIP_DOTS));
-        foreach ($iterator as $file) {
-            if ($file->isLink()) {
-                throw new RuntimeException('Media symlinks are not supported.');
+        $this->copyTree($media, $dir.'/media', 'media', $files, 'Media');
+
+        $clientPrivate = config('filesystems.disks.client_private.root');
+        if (config('filesystems.disks.client_private.driver') === 'local' && is_string($clientPrivate) && $clientPrivate !== '') {
+            if (is_link($clientPrivate)) {
+                throw new RuntimeException('Client private storage must not be a symlink.');
             }
-            if (! $file->isFile()) {
-                continue;
+            if (is_dir($clientPrivate)) {
+                mkdir($dir.'/client-private', 0700);
+                $this->copyTree($clientPrivate, $dir.'/client-private', 'client-private', $files, 'Client private');
             }
-            $relative = substr($file->getPathname(), strlen(rtrim($media, '/')) + 1);
-            $target = $dir.'/media/'.$relative;
-            if (! is_dir(dirname($target))) {
-                mkdir(dirname($target), 0700, true);
-            }
-            $before = hash_file('sha256', $file->getPathname());
-            if (! copy($file->getPathname(), $target) || $before !== hash_file('sha256', $target) || $before !== hash_file('sha256', $file->getPathname())) {
-                throw new RuntimeException('Unable to copy media.');
-            }
-            chmod($target, 0600);
-            $files['media/'.$relative] = hash_file('sha256', $target);
         }
         // Keep the effective key, not just .env: encrypted settings and MFA depend on it.
         $key = config('app.key');
@@ -108,7 +100,15 @@ class LocalBackup
             throw new RuntimeException('Restored foreign keys are invalid.');
         }
         $decrypted = 0;
-        foreach (['settings' => ['value'], 'users' => ['app_authentication_secret', 'app_authentication_recovery_codes', 'account_recovery_codes'], 'website_visits' => ['ip_address'], 'editor_drafts' => ['payload'], 'content_revisions' => ['snapshot']] as $table => $columns) {
+        $encryptedColumns = [
+            'settings' => ['value'],
+            'users' => ['app_authentication_secret', 'app_authentication_recovery_codes', 'account_recovery_codes'],
+            'website_visits' => ['ip_address'],
+            'editor_drafts' => ['payload'],
+            'content_revisions' => ['snapshot'],
+            'payment_gateways' => ['sandbox_server_key', 'sandbox_webhook_secret', 'production_server_key', 'production_webhook_secret', 'sandbox_extra_config', 'production_extra_config'],
+        ];
+        foreach ($encryptedColumns as $table => $columns) {
             $existing = [];
             $info = $restored->query('PRAGMA table_info("'.$table.'")');
             while ($info && ($col = $info->fetchArray(SQLITE3_ASSOC))) {
@@ -135,6 +135,34 @@ class LocalBackup
         $this->write($dir.'/verification.json', json_encode($result, JSON_THROW_ON_ERROR | JSON_PRETTY_PRINT));
 
         return $result;
+    }
+
+    /** @param  array<string, string>  $files */
+    private function copyTree(string $sourceRoot, string $targetDir, string $manifestPrefix, array &$files, string $label): void
+    {
+        $iterator = new \RecursiveIteratorIterator(
+            new \RecursiveDirectoryIterator($sourceRoot, \FilesystemIterator::SKIP_DOTS),
+            \RecursiveIteratorIterator::SELF_FIRST,
+        );
+        foreach ($iterator as $file) {
+            if ($file->isLink()) {
+                throw new RuntimeException($label.' symlinks are not supported.');
+            }
+            if (! $file->isFile()) {
+                continue;
+            }
+            $relative = substr($file->getPathname(), strlen(rtrim($sourceRoot, '/')) + 1);
+            $target = $targetDir.'/'.$relative;
+            if (! is_dir(dirname($target))) {
+                mkdir(dirname($target), 0700, true);
+            }
+            $before = hash_file('sha256', $file->getPathname());
+            if (! copy($file->getPathname(), $target) || $before !== hash_file('sha256', $target) || $before !== hash_file('sha256', $file->getPathname())) {
+                throw new RuntimeException('Unable to copy '.strtolower($label).' files.');
+            }
+            chmod($target, 0600);
+            $files[$manifestPrefix.'/'.$relative] = hash_file('sha256', $target);
+        }
     }
 
     private function decodeKey(string $key): string

@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Middleware\EnforceDomainSurface;
 use App\Http\Middleware\RecordWebsiteVisit;
 use App\Http\Middleware\WebsiteContext;
 use App\Http\Responses\PublicError;
@@ -14,7 +15,7 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
-        $middleware->web(append: [WebsiteContext::class, RecordWebsiteVisit::class]);
+        $middleware->web(append: [EnforceDomainSurface::class, WebsiteContext::class, RecordWebsiteVisit::class]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         $exceptions->respond(fn ($response, $exception, $request) => app(PublicError::class)($response, $request));

@@ -1,3 +1,27 @@
 <?php
 
-return ['analytics' => 'Statistik kunjungan', 'posts' => 'Artikel', 'projects' => 'Proyek', 'pages' => 'Halaman', 'media' => 'Media', 'taxonomy' => 'Taksonomi', 'statuses' => 'Status', 'messages' => 'Pesan', 'users' => 'Pengguna', 'access' => 'Hak akses', 'publication' => 'Penerbitan', 'settings' => 'Pengaturan', 'audit' => 'Audit', 'operations' => 'Operasional', 'navigation' => 'Navigasi', 'dashboard' => 'Beranda'];
+return [
+    'analytics' => 'Statistik kunjungan',
+    'posts' => 'Artikel',
+    'projects' => 'Proyek',
+    'pages' => 'Halaman',
+    'media' => 'Media',
+    'taxonomy' => 'Taksonomi',
+    'statuses' => 'Status',
+    'messages' => 'Pesan',
+    'users' => 'Pengguna',
+    'access' => 'Hak akses',
+    'publication' => 'Penerbitan',
+    'settings' => 'Pengaturan',
+    'audit' => 'Audit',
+    'operations' => 'Operasional',
+    'navigation' => 'Navigasi',
+    'dashboard' => 'Beranda',
+    'client_portal' => 'Portal Buyer',
+    'buyers' => 'Buyer / Klien',
+    'client_invitations' => 'Undangan Buyer',
+    'client_projects' => 'Proyek Klien',
+    'client_progress' => 'Progres & Diskusi Proyek',
+    'client_payments' => 'Pembayaran & Tagihan',
+    'client_reviews' => 'Review & Penilaian',
+];

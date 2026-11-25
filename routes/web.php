@@ -5,27 +5,60 @@ use App\Http\Controllers\Website\DiscoveryController;
 use App\Http\Controllers\Website\PreviewController;
 use App\Http\Controllers\Website\SiteController;
 use App\Support\Locales;
+use App\Support\SurfaceDomains;
 use Illuminate\Support\Facades\Route;
 
-Route::get('/admin/verify-email/{token}', VerifyEmailLinkController::class)
-    ->middleware('throttle:20,1')
-    ->name('admin.verify-email-link');
+$publicDomain = SurfaceDomains::publicDomain();
+$adminDomain = SurfaceDomains::adminDomain();
+$clientDomain = SurfaceDomains::clientDomain();
 
-Route::get('/{locale}/preview/{kind}/{translation}', PreviewController::class)->where(['locale' => Locales::pattern(), 'kind' => 'blog|projects|pages'])->name('editor.preview');
+$registerAdminRoutes = function () use ($adminDomain): void {
+    Route::get($adminDomain !== null ? '/verify-email/{token}' : '/admin/verify-email/{token}', VerifyEmailLinkController::class)
+        ->middleware('throttle:20,1')
+        ->name('admin.verify-email-link');
 
-Route::get('/robots.txt', [DiscoveryController::class, 'robots']);
-Route::get('/sitemap.xml', [DiscoveryController::class, 'sitemap']);
-Route::redirect('/', '/'.Locales::default());
-Route::prefix('{locale}')->where(['locale' => Locales::pattern()])->name('site.')->group(function () {
-    Route::get('/', [SiteController::class, 'home'])->name('home');
-    Route::get('/contact', [SiteController::class, 'contact'])->name('contact');
-    Route::post('/contact', [SiteController::class, 'send'])->middleware('throttle:contact')->name('contact.send');
-    Route::get('/feed.xml', [DiscoveryController::class, 'feed'])->name('feed');
-    Route::get('/search', [SiteController::class, 'search'])->middleware('throttle:search')->name('search');
-    Route::get('/authors/{user}', [SiteController::class, 'author'])->name('author');
-    Route::get('/tags/{tag:slug}', [SiteController::class, 'tag'])->name('tag');
-    Route::get('/{kind}', [SiteController::class, 'index'])->where('kind', 'blog|projects')->name('index');
-    Route::get('/{kind}/{slug}', [SiteController::class, 'show'])->where('kind', 'blog|projects')->name('show');
-    // Registered last: custom pages by slug (reserved slugs are rejected by PageTranslation).
-    Route::get('/{page}', [SiteController::class, 'page'])->where('page', '[a-z0-9]+(?:-[a-z0-9]+)*')->name('page');
-});
+    Route::get('/{locale}/preview/{kind}/{translation}', PreviewController::class)
+        ->where(['locale' => Locales::pattern(), 'kind' => 'blog|projects|pages'])
+        ->name('editor.preview');
+
+    if ($adminDomain !== null) {
+        Route::get('/robots.txt', [DiscoveryController::class, 'disallowRobots']);
+    }
+};
+
+if ($adminDomain !== null) {
+    Route::domain($adminDomain)->group($registerAdminRoutes);
+} else {
+    $registerAdminRoutes();
+}
+
+if ($clientDomain !== null) {
+    Route::domain($clientDomain)->group(function (): void {
+        Route::get('/robots.txt', [DiscoveryController::class, 'disallowRobots']);
+    });
+}
+
+$registerPublicRoutes = function (): void {
+    Route::get('/robots.txt', [DiscoveryController::class, 'robots']);
+    Route::get('/sitemap.xml', [DiscoveryController::class, 'sitemap'])->name('site.sitemap');
+    Route::redirect('/', '/'.Locales::default());
+    Route::prefix('{locale}')->where(['locale' => Locales::pattern()])->name('site.')->group(function (): void {
+        Route::get('/', [SiteController::class, 'home'])->name('home');
+        Route::get('/contact', [SiteController::class, 'contact'])->name('contact');
+        Route::post('/contact', [SiteController::class, 'send'])->middleware('throttle:contact')->name('contact.send');
+        Route::get('/feed.xml', [DiscoveryController::class, 'feed'])->name('feed');
+        Route::get('/search', [SiteController::class, 'search'])->middleware('throttle:search')->name('search');
+        Route::get('/authors/{user}', [SiteController::class, 'author'])->name('author');
+        Route::get('/tags/{tag:slug}', [SiteController::class, 'tag'])->name('tag');
+        Route::get('/{kind}', [SiteController::class, 'index'])->where('kind', 'blog|projects')->name('index');
+        Route::get('/{kind}/{slug}', [SiteController::class, 'show'])->where('kind', 'blog|projects')->name('show');
+        // Registered last: custom pages by slug (reserved slugs are rejected by PageTranslation).
+        Route::get('/{page}', [SiteController::class, 'page'])->where('page', '[a-z0-9]+(?:-[a-z0-9]+)*')->name('page');
+    });
+};
+
+if ($publicDomain !== null) {
+    Route::domain($publicDomain)->group($registerPublicRoutes);
+} else {
+    $registerPublicRoutes();
+}

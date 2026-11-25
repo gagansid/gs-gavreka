@@ -3,6 +3,8 @@
 namespace App\Filament\Shared;
 
 use App\Models\Category;
+use App\Models\ClientProjectStatus;
+use App\Models\ClientProjectStatusTransition;
 use App\Models\ContactStatus;
 use App\Models\NavigationItem;
 use App\Models\Page;
@@ -244,6 +246,52 @@ class ResourceFields
                 TextInput::make('sort_order')->label(__('admin.sort_order'))->numeric()->minValue(0)->default(0)->required(),
                 Toggle::make('is_active')->label(__('admin.active'))->default(true)->disabled(fn ($record) => $record?->is_system),
             ]);
+        }
+        if ($name === 'ClientProjectStatus') {
+            return array_merge(self::labelFields(), [
+                TextInput::make('code')->label(__('admin.code'))->required()->maxLength(80)->regex('/^[a-z][a-z0-9_]*$/')->unique(ignoreRecord: true)
+                    ->disabled(fn ($record) => $record?->is_system)->helperText(__('fields.code_help')),
+                Select::make('color')->label(__('admin.color'))->options(collect(['gray', 'primary', 'success', 'warning', 'danger', 'info'])->mapWithKeys(fn ($tone) => [$tone => __('fields.tones.'.$tone)]))->default('gray')->required(),
+                Textarea::make('description.id')->label(__('fields.description_id'))->maxLength(1000)->rows(3),
+                Textarea::make('description.en')->label(__('fields.description_en'))->maxLength(1000)->rows(3),
+                TextInput::make('sort_order')->label(__('admin.sort_order'))->numeric()->minValue(0)->default(0)->required(),
+                Toggle::make('is_visible_to_buyer')->label(__('fields.is_visible_to_buyer'))->default(true)
+                    ->disabled(fn ($record) => $record?->code === 'draft')->helperText(__('fields.is_visible_to_buyer_help')),
+                Toggle::make('is_active')->label(__('admin.active'))->default(true)->disabled(fn ($record) => $record?->is_system),
+            ]);
+        }
+        if ($name === 'ClientPaymentStatus') {
+            return array_merge(self::labelFields(), [
+                TextInput::make('code')->label(__('admin.code'))->required()->maxLength(80)->regex('/^[a-z][a-z0-9_]*$/')->unique(ignoreRecord: true)
+                    ->disabled(fn ($record) => $record?->is_system)->helperText(__('fields.code_help')),
+                Select::make('color')->label(__('admin.color'))->options(collect(['gray', 'primary', 'success', 'warning', 'danger', 'info'])->mapWithKeys(fn ($tone) => [$tone => __('fields.tones.'.$tone)]))->default('gray')->required(),
+                TextInput::make('sort_order')->label(__('admin.sort_order'))->numeric()->minValue(0)->default(0)->required(),
+                Toggle::make('is_active')->label(__('admin.active'))->default(true)->disabled(fn ($record) => $record?->is_system),
+            ]);
+        }
+        if ($name === 'ClientProjectStatusTransition') {
+            $clientStatusLabel = fn () => ClientProjectStatus::orderBy('sort_order')->get()->pluck('label', 'id');
+
+            return [
+                Select::make('from_status_id')->label(__('admin.from_status'))->options($clientStatusLabel)->required(),
+                Select::make('to_status_id')->label(__('admin.to_status'))->options($clientStatusLabel)->required()->different('from_status_id')
+                    ->rule(fn (Get $get, ?Model $record) => function (string $attribute, mixed $value, \Closure $fail) use ($get, $record): void {
+                        $duplicate = ClientProjectStatusTransition::withTrashed()
+                            ->where('from_status_id', $get('from_status_id'))
+                            ->where('to_status_id', $value)
+                            ->when($record instanceof ClientProjectStatusTransition, fn ($q) => $q->whereKeyNot($record->getKey()))
+                            ->exists();
+                        if ($duplicate) {
+                            $fail(__('workflow.transition_duplicate'));
+                        }
+                    }),
+                Select::make('permission')->label(__('admin.permission'))
+                    ->options(fn () => Permission::where('name', 'like', 'client_projects.%')->orWhere('name', 'client_portal.access')->orderBy('name')->pluck('name', 'name')->map(fn ($p) => __('permissions.'.PermissionCatalog::action($p)).' ('.$p.')'))
+                    ->default('client_projects.transition')->required(),
+                Select::make('allowed_actor')->label(__('fields.allowed_actor'))
+                    ->options(collect(ClientProjectStatusTransition::ACTORS)->mapWithKeys(fn ($actor) => [$actor => __('fields.actors.'.$actor)]))
+                    ->default('internal')->required(),
+            ];
         }
         if ($name === 'PublicationStatusTransition') {
             return [

@@ -1,3 +1,32 @@
 <?php
 
-return ['view' => 'Lihat', 'view_all' => 'Lihat semua data', 'create' => 'Tambah', 'update' => 'Edit', 'delete' => 'Hapus', 'restore' => 'Pulihkan', 'force_delete' => 'Hapus permanen', 'access' => 'Akses', 'submit' => 'Ajukan review', 'review' => 'Review', 'reply' => 'Balas', 'publish' => 'Terbitkan', 'appearance' => ['update' => 'Ubah tampilan'], 'general' => ['update' => 'Ubah pengaturan umum'], 'security' => ['update' => 'Ubah keamanan'], 'email' => ['update' => 'Ubah email']];
+return [
+    'view' => 'Lihat',
+    'view_all' => 'Lihat semua data',
+    'create' => 'Tambah',
+    'update' => 'Edit',
+    'delete' => 'Hapus',
+    'restore' => 'Pulihkan',
+    'force_delete' => 'Hapus permanen',
+    'access' => 'Akses',
+    'submit' => 'Ajukan review',
+    'review' => 'Review',
+    'reply' => 'Balas',
+    'publish' => 'Terbitkan',
+    'assign_team' => 'Atur tim PIC',
+    'collaborate_all' => 'Kolaborasi lintas PIC',
+    'transition' => 'Ubah status proyek',
+    'view_financials' => 'Lihat nilai & RAB',
+    'resend' => 'Kirim ulang',
+    'revoke' => 'Cabut',
+    'comment' => 'Komentar buyer',
+    'internal_note' => 'Catatan internal',
+    'verify' => 'Verifikasi pembayaran',
+    'refund' => 'Pengembalian dana',
+    'moderate' => 'Moderasi publikasi',
+    'appearance' => ['update' => 'Ubah tampilan'],
+    'general' => ['update' => 'Ubah pengaturan umum'],
+    'security' => ['update' => 'Ubah keamanan'],
+    'email' => ['update' => 'Ubah email'],
+    'payment' => ['update' => 'Ubah payment gateway'],
+];

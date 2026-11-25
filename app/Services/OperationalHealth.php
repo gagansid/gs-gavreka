@@ -31,6 +31,37 @@ class OperationalHealth
         return ['scheduled_publishing', $overdue ? 'warn' : 'ok', ['overdue' => $overdue, 'oldest_overdue_minutes' => $oldest ? (int) now()->diffInMinutes($oldest, true) : null]];
     }
 
+    /** @return array{0: string, 1: string, 2: array<string, bool>} */
+    private function clientPrivateStorage(): array
+    {
+        $driver = config('filesystems.disks.client_private.driver');
+        $root = config('filesystems.disks.client_private.root');
+        if ($driver !== 'local' || ! is_string($root) || $root === '') {
+            return ['client_private_storage', 'fail', ['exists' => false, 'writable' => false]];
+        }
+
+        $cursor = rtrim($root, DIRECTORY_SEPARATOR);
+        $checkedAncestors = 0;
+        while ($cursor !== '' && $cursor !== DIRECTORY_SEPARATOR && $checkedAncestors < 6) {
+            if (is_link($cursor)) {
+                return ['client_private_storage', 'fail', ['exists' => is_dir($root), 'writable' => false]];
+            }
+            if (file_exists($cursor)) {
+                $ok = is_dir($cursor) && is_writable($cursor);
+
+                return ['client_private_storage', $ok ? 'ok' : 'fail', ['exists' => is_dir($root), 'writable' => $ok]];
+            }
+            $parent = dirname($cursor);
+            if ($parent === $cursor) {
+                break;
+            }
+            $cursor = $parent;
+            $checkedAncestors++;
+        }
+
+        return ['client_private_storage', 'fail', ['exists' => false, 'writable' => false]];
+    }
+
     public function report(): array
     {
         $checks = [];
@@ -61,6 +92,7 @@ class OperationalHealth
             $check('database_or_account_audit', 'fail');
         }
         $check('storage', is_writable(storage_path()) && is_writable(base_path('bootstrap/cache')) ? 'ok' : 'fail');
+        $check(...$this->clientPrivateStorage());
         $free = disk_free_space(storage_path());
         $check('disk_space', $free !== false && $free > 512 * 1024 * 1024 ? 'ok' : 'warn', ['free_mb' => $free === false ? null : (int) ($free / 1048576)]);
         $check('assets', is_file(public_path('build/manifest.json')) ? 'ok' : 'fail');

@@ -1,3 +1,27 @@
 <?php
 
-return ['analytics' => 'Visitor analytics', 'posts' => 'Articles', 'projects' => 'Projects', 'pages' => 'Pages', 'media' => 'Media', 'taxonomy' => 'Taxonomy', 'statuses' => 'Statuses', 'messages' => 'Messages', 'users' => 'Users', 'access' => 'Access', 'publication' => 'Publishing', 'settings' => 'Settings', 'audit' => 'Audit', 'operations' => 'Operations', 'navigation' => 'Navigation', 'dashboard' => 'Home'];
+return [
+    'analytics' => 'Visitor analytics',
+    'posts' => 'Articles',
+    'projects' => 'Projects',
+    'pages' => 'Pages',
+    'media' => 'Media',
+    'taxonomy' => 'Taxonomy',
+    'statuses' => 'Statuses',
+    'messages' => 'Messages',
+    'users' => 'Users',
+    'access' => 'Access',
+    'publication' => 'Publishing',
+    'settings' => 'Settings',
+    'audit' => 'Audit',
+    'operations' => 'Operations',
+    'navigation' => 'Navigation',
+    'dashboard' => 'Home',
+    'client_portal' => 'Buyer Portal',
+    'buyers' => 'Buyers / Clients',
+    'client_invitations' => 'Buyer Invitations',
+    'client_projects' => 'Client Projects',
+    'client_progress' => 'Project Progress & Discussion',
+    'client_payments' => 'Payments & Billing',
+    'client_reviews' => 'Reviews & Ratings',
+];

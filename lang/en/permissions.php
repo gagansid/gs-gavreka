@@ -1,3 +1,32 @@
 <?php
 
-return ['view' => 'View', 'view_all' => 'View all records', 'create' => 'Add', 'update' => 'Edit', 'delete' => 'Delete', 'restore' => 'Restore', 'force_delete' => 'Permanently delete', 'access' => 'Access', 'submit' => 'Submit for review', 'review' => 'Review', 'reply' => 'Reply', 'publish' => 'Publish', 'appearance' => ['update' => 'Edit appearance'], 'general' => ['update' => 'Edit general settings'], 'security' => ['update' => 'Edit security'], 'email' => ['update' => 'Edit email']];
+return [
+    'view' => 'View',
+    'view_all' => 'View all records',
+    'create' => 'Add',
+    'update' => 'Edit',
+    'delete' => 'Delete',
+    'restore' => 'Restore',
+    'force_delete' => 'Permanently delete',
+    'access' => 'Access',
+    'submit' => 'Submit for review',
+    'review' => 'Review',
+    'reply' => 'Reply',
+    'publish' => 'Publish',
+    'assign_team' => 'Assign PIC team',
+    'collaborate_all' => 'Collaborate across PICs',
+    'transition' => 'Transition project status',
+    'view_financials' => 'View financials & estimates',
+    'resend' => 'Resend',
+    'revoke' => 'Revoke',
+    'comment' => 'Buyer comments',
+    'internal_note' => 'Internal notes',
+    'verify' => 'Verify payments',
+    'refund' => 'Refund payments',
+    'moderate' => 'Moderate publication',
+    'appearance' => ['update' => 'Edit appearance'],
+    'general' => ['update' => 'Edit general settings'],
+    'security' => ['update' => 'Edit security'],
+    'email' => ['update' => 'Edit email'],
+    'payment' => ['update' => 'Edit payment gateways'],
+];

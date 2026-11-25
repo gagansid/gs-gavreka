@@ -29,7 +29,9 @@ class RecordResource extends Resource
             'NavigationItem' => Heroicon::OutlinedBars3,
             'ContactMessage' => Heroicon::OutlinedEnvelope,
             'ContactStatus' => Heroicon::OutlinedInboxStack,
-            'PublicationStatusTransition' => Heroicon::OutlinedArrowsRightLeft,
+            'ClientProjectStatus' => Heroicon::OutlinedBriefcase,
+            'ClientPaymentStatus' => Heroicon::OutlinedBanknotes,
+            'PublicationStatusTransition','ClientProjectStatusTransition' => Heroicon::OutlinedArrowsRightLeft,
             default => Heroicon::OutlinedCheckBadge,
         };
     }
@@ -40,7 +42,7 @@ class RecordResource extends Resource
             'Post','Project' => ['translations.title'],
             'PostTranslation','ProjectTranslation','PageTranslation' => ['title'],
             'Category','Tag' => ['slug'],
-            'Page','PublicationStatus','ProjectStatus','ContactStatus' => ['code'],
+            'Page','PublicationStatus','ProjectStatus','ContactStatus','ClientProjectStatus','ClientPaymentStatus' => ['code'],
             'User' => ['name', 'email'],
             'Role' => ['name'],
             default => [],
@@ -109,7 +111,7 @@ class RecordResource extends Resource
 
     public static function getNavigationSort(): ?int
     {
-        return array_search(class_basename(static::getModel()), ['Post', 'Project', 'Page', 'NavigationItem', 'Media', 'Category', 'Tag', 'PublicationStatus', 'PublicationStatusTransition', 'ProjectStatus', 'ContactStatus', 'ContactMessage', 'User', 'Role'], true) ?: 0;
+        return array_search(class_basename(static::getModel()), ['Post', 'Project', 'Page', 'NavigationItem', 'Media', 'Category', 'Tag', 'PublicationStatus', 'PublicationStatusTransition', 'ProjectStatus', 'ContactStatus', 'ClientProjectStatus', 'ClientProjectStatusTransition', 'ClientPaymentStatus', 'ContactMessage', 'User', 'Role'], true) ?: 0;
     }
 
     public static function getModelLabel(): string

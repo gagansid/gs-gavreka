@@ -5,16 +5,37 @@ namespace App\Filament\Shared;
 /** Display order of permission modules and actions (docs/ADMIN-UI-STANDARD.md § Role & Permission). */
 final class PermissionCatalog
 {
-    public const MODULES = ['dashboard', 'posts', 'projects', 'pages', 'media', 'taxonomy', 'statuses', 'publication', 'messages', 'users', 'access', 'audit', 'analytics', 'operations', 'settings'];
+    public const MODULES = [
+        'dashboard', 'client_portal',
+        'posts', 'projects', 'pages', 'media',
+        'buyers', 'client_invitations', 'client_projects', 'client_progress', 'client_payments', 'client_reviews',
+        'taxonomy', 'statuses', 'publication', 'messages', 'users', 'access', 'audit', 'analytics', 'operations', 'settings',
+    ];
 
-    public const ACTIONS = ['access', 'view', 'view_all', 'create', 'update', 'delete', 'restore', 'force_delete', 'submit', 'review', 'publish', 'reply'];
+    public const ACTIONS = [
+        'access', 'view', 'view_all', 'create', 'update', 'delete', 'restore', 'force_delete',
+        'submit', 'review', 'publish', 'reply',
+        'assign_team', 'collaborate_all', 'transition', 'view_financials',
+        'resend', 'revoke',
+        'comment', 'internal_note',
+        'verify', 'refund',
+        'moderate',
+        'general.update', 'appearance.update', 'security.update', 'email.update', 'payment.update',
+    ];
 
     /**
      * Column (1–7) per action so the same action lines up vertically in every module: CRUD actions fill a
      * fixed row; workflow actions start the next row. Unknown actions flow into the next free cell.
      */
-    public const COLUMNS = ['access' => 1, 'view' => 1, 'view_all' => 2, 'create' => 3, 'update' => 4, 'delete' => 5, 'restore' => 6, 'force_delete' => 7,
-        'submit' => 1, 'review' => 2, 'publish' => 3, 'reply' => 1];
+    public const COLUMNS = [
+        'access' => 1, 'view' => 1, 'view_all' => 2, 'create' => 3, 'update' => 4, 'delete' => 5, 'restore' => 6, 'force_delete' => 7,
+        'submit' => 1, 'review' => 2, 'publish' => 3, 'reply' => 1,
+        'assign_team' => 1, 'collaborate_all' => 2, 'transition' => 3, 'view_financials' => 4,
+        'resend' => 1, 'revoke' => 2,
+        'comment' => 1, 'internal_note' => 2,
+        'verify' => 1, 'refund' => 2,
+        'moderate' => 2,
+    ];
 
     public static function column(string $name): ?int
     {

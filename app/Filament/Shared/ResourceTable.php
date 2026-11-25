@@ -3,6 +3,8 @@
 namespace App\Filament\Shared;
 
 use App\Models\Category;
+use App\Models\ClientProjectStatus;
+use App\Models\ClientProjectStatusTransition;
 use App\Models\ContactMessage;
 use App\Models\ContactStatus;
 use App\Models\NavigationItem;
@@ -82,7 +84,7 @@ class ResourceTable
             'PostTranslation', 'ProjectTranslation' => ['publicationStatus', 'content.author'],
             'Page' => ['translations'],
             'PageTranslation' => ['page', 'publicationStatus'],
-            'PublicationStatusTransition' => ['fromStatus', 'toStatus'],
+            'PublicationStatusTransition', 'ClientProjectStatusTransition' => ['fromStatus', 'toStatus'],
             'User' => ['roles'],
             'Media' => ['owner'],
             'Role' => [],
@@ -112,7 +114,13 @@ class ResourceTable
                 'PageTranslation' => $q->where('title', 'like', $like)->orWhereHas('page', fn (Builder $p) => $p->where('code', 'like', $like)),
                 'Category', 'Tag' => $label($q)->orWhere('slug', 'like', $like),
                 'PublicationStatus', 'ProjectStatus', 'ContactStatus' => $label($q)->orWhere('code', 'like', $like)->orWhere('description', 'like', $like),
+                'ClientProjectStatus' => $label($q)->orWhere('code', 'like', $like)->orWhere('description->id', 'like', $like)->orWhere('description->en', 'like', $like),
+                'ClientPaymentStatus' => $label($q)->orWhere('code', 'like', $like),
                 'PublicationStatusTransition' => $q->where('permission', 'like', $like)
+                    ->orWhereHas('fromStatus', fn (Builder $s) => $label($s)->orWhere('code', 'like', $like))
+                    ->orWhereHas('toStatus', fn (Builder $s) => $label($s)->orWhere('code', 'like', $like)),
+                'ClientProjectStatusTransition' => $q->where('permission', 'like', $like)
+                    ->orWhere('allowed_actor', 'like', $like)
                     ->orWhereHas('fromStatus', fn (Builder $s) => $label($s)->orWhere('code', 'like', $like))
                     ->orWhereHas('toStatus', fn (Builder $s) => $label($s)->orWhere('code', 'like', $like)),
                 'User' => $q->where('name', 'like', $like)->orWhere('email', 'like', $like),
@@ -184,16 +192,34 @@ class ResourceTable
                 BadgeColumn::make('type')->label(__('admin.category_type'))->color('gray')->badgeLabel(fn ($state) => __('admin.type_'.$state)),
             ],
             'Tag' => [$label(), $muted('slug', __('admin.fields.slug'))->fontFamily('mono')],
-            'PublicationStatus', 'ProjectStatus', 'ContactStatus' => [
+            'PublicationStatus', 'ProjectStatus', 'ContactStatus', 'ClientPaymentStatus' => [
                 $label(),
                 TextColumn::make('code')->label(__('admin.code'))->fontFamily('mono')->color('gray')->sortable(),
                 BadgeColumn::make('color')->label(__('admin.color'))->color(fn ($state) => $state)->badgeLabel(fn ($state, Model $record) => $record->label),
                 BadgeColumn::make('is_active')->label(__('admin.active'))->color(fn ($state) => $state ? 'success' : 'gray')->badgeLabel(fn ($state) => $state ? __('admin.yes') : __('admin.no')),
                 TextColumn::make('sort_order')->label(__('admin.sort_order'))->numeric()->alignEnd()->sortable(),
             ],
+            'ClientProjectStatus' => [
+                $label(),
+                TextColumn::make('code')->label(__('admin.code'))->fontFamily('mono')->color('gray')->sortable(),
+                BadgeColumn::make('color')->label(__('admin.color'))->color(fn ($state) => $state)->badgeLabel(fn ($state, Model $record) => $record->label),
+                BadgeColumn::make('is_visible_to_buyer')->label(__('fields.is_visible_to_buyer'))->color(fn ($state) => $state ? 'info' : 'gray')->badgeLabel(fn ($state) => $state ? __('admin.yes') : __('admin.no')),
+                BadgeColumn::make('is_active')->label(__('admin.active'))->color(fn ($state) => $state ? 'success' : 'gray')->badgeLabel(fn ($state) => $state ? __('admin.yes') : __('admin.no')),
+                TextColumn::make('sort_order')->label(__('admin.sort_order'))->numeric()->alignEnd()->sortable(),
+            ],
             'PublicationStatusTransition' => [
                 $primary('from')->label(__('admin.from_status'))->state(fn (Model $record) => $record->fromStatus?->label),
                 TextColumn::make('to')->label(__('admin.to_status'))->state(fn (Model $record) => $record->toStatus?->label),
+                TextColumn::make('permission')->label(__('admin.permission'))->fontFamily('mono')->color('gray'),
+            ],
+            'ClientProjectStatusTransition' => [
+                $primary('from')->label(__('admin.from_status'))->state(fn (Model $record) => $record->fromStatus?->label),
+                TextColumn::make('to')->label(__('admin.to_status'))->state(fn (Model $record) => $record->toStatus?->label),
+                BadgeColumn::make('allowed_actor')->label(__('fields.allowed_actor'))
+                    ->color(fn ($state) => match ($state) {
+                        'buyer' => 'info', 'both' => 'success', default => 'primary',
+                    })
+                    ->badgeLabel(fn ($state) => __('fields.actors.'.$state)),
                 TextColumn::make('permission')->label(__('admin.permission'))->fontFamily('mono')->color('gray'),
             ],
             'User' => [
@@ -273,12 +299,21 @@ class ResourceTable
         if ($name === 'Category') {
             $filters[] = $select('type', __('admin.category_type'))->options(['post' => __('admin.type_post'), 'project' => __('admin.type_project')]);
         }
-        if (in_array($name, ['PublicationStatus', 'ProjectStatus', 'ContactStatus', 'User'], true)) {
+        if (in_array($name, ['PublicationStatus', 'ProjectStatus', 'ContactStatus', 'ClientProjectStatus', 'ClientPaymentStatus', 'User'], true)) {
             $filters[] = TernaryFilter::make('is_active')->label(__('admin.active'))->placeholder(__('admin.all'))->trueLabel(__('admin.yes'))->falseLabel(__('admin.no'))->native(false);
+        }
+        if ($name === 'ClientProjectStatus') {
+            $filters[] = TernaryFilter::make('is_visible_to_buyer')->label(__('fields.is_visible_to_buyer'))->placeholder(__('admin.all'))->trueLabel(__('admin.yes'))->falseLabel(__('admin.no'))->native(false);
         }
         if ($name === 'PublicationStatusTransition') {
             $filters[] = $select('from_status_id', __('admin.from_status'))->options($statuses);
             $filters[] = $select('to_status_id', __('admin.to_status'))->options($statuses);
+        }
+        if ($name === 'ClientProjectStatusTransition') {
+            $clientStatuses = fn () => ClientProjectStatus::orderBy('sort_order')->get()->pluck('label', 'id');
+            $filters[] = $select('from_status_id', __('admin.from_status'))->options($clientStatuses);
+            $filters[] = $select('to_status_id', __('admin.to_status'))->options($clientStatuses);
+            $filters[] = $select('allowed_actor', __('fields.allowed_actor'))->options(collect(ClientProjectStatusTransition::ACTORS)->mapWithKeys(fn ($a) => [$a => __('fields.actors.'.$a)]));
         }
         if ($name === 'User') {
             $filters[] = $select('roles', __('admin.roles'))->relationship('roles', 'name')->preload();

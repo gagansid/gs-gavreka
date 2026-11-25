@@ -10,12 +10,23 @@ use App\Models\User;
 use App\Services\PublicProfiles;
 use App\Services\SiteSettings;
 use App\Support\Locales;
+use App\Support\SurfaceDomains;
+use Illuminate\Http\Request;
 
 class DiscoveryController extends Controller
 {
-    public function robots()
+    public function robots(Request $request)
     {
+        if (SurfaceDomains::isAdminHost($request) || SurfaceDomains::isClientHost($request)) {
+            return $this->disallowRobots();
+        }
+
         return response(app(SiteSettings::class)->get('search_indexing', false) ? "User-agent: *\nDisallow: /admin\nSitemap: ".url('/sitemap.xml')."\n" : "User-agent: *\nDisallow: /\n", 200, ['Content-Type' => 'text/plain']);
+    }
+
+    public function disallowRobots()
+    {
+        return response("User-agent: *\nDisallow: /\n", 200, ['Content-Type' => 'text/plain']);
     }
 
     /** Number of latest articles in the RSS feed. */

@@ -54,7 +54,19 @@ class SiteSettings extends Page implements HasForms
 
     private const GROUPS = [
         'appearance' => ['primary_color', 'sidebar_color', 'accent_color', 'public_primary_color', 'logo', 'favicon', 'theme_mode'],
-        'general' => ['site_name', 'tagline_id', 'tagline_en', 'hero_title_id', 'hero_title_en', 'hero_desc_id', 'hero_desc_en', 'contact_email', 'social_github', 'social_instagram', 'social_linkedin', 'timezone', 'posts_per_page', 'upload_max_kb', 'media_types', 'image_max_dimension', 'date_format', 'time_format', 'seo_description_id', 'seo_description_en', 'share_image', 'search_indexing', 'maintenance', 'maintenance_message_id', 'maintenance_message_en', 'trash_retention_days', 'audit_retention_days', 'analytics_retention_days'],
+        'general' => [
+            'site_name', 'tagline_id', 'tagline_en', 'hero_title_id', 'hero_title_en', 'hero_desc_id', 'hero_desc_en',
+            'contact_email', 'social_github', 'social_instagram', 'social_linkedin', 'timezone', 'posts_per_page',
+            'upload_max_kb', 'media_types', 'image_max_dimension', 'date_format', 'time_format',
+            'seo_description_id', 'seo_description_en', 'share_image', 'search_indexing',
+            'maintenance', 'maintenance_message_id', 'maintenance_message_en',
+            'trash_retention_days', 'audit_retention_days', 'analytics_retention_days',
+            'client_project_code_prefix', 'client_invoice_prefix', 'client_receipt_prefix',
+            'client_default_currency', 'client_invitation_ttl_days',
+            'client_payment_reminder_enabled', 'client_payment_reminder_days_before',
+            'client_notify_email_invitations', 'client_notify_email_estimation',
+            'client_notify_email_progress', 'client_notify_email_payments', 'client_notify_email_reviews',
+        ],
         'security' => ['require_2fa', 'require_email_verification', 'require_phone_verification', 'turnstile_login_enabled', 'turnstile_contact_enabled', 'turnstile_site_key', 'turnstile_secret_key', 'turnstile_hostnames'],
         'email' => ['mail_from_name', 'mail_from_address', 'smtp_host', 'smtp_port', 'smtp_username', 'smtp_password', 'smtp_scheme', 'whatsapp_provider', 'whatsapp_meta_phone_id', 'whatsapp_meta_version', 'whatsapp_meta_template', 'whatsapp_gateway_preset', 'whatsapp_gateway_url', 'whatsapp_waha_session', 'whatsapp_token', 'notify_in_review', 'notify_needs_revision', 'notify_scheduled', 'notify_published'],
     ];
@@ -81,15 +93,30 @@ class SiteSettings extends Page implements HasForms
 
     public function mount(): void
     {
-        $this->form->fill(array_replace(['media_types' => ['image/jpeg', 'image/png', 'image/webp']], app(Settings::class)->all()));
+        $defaults = [
+            'media_types' => ['image/jpeg', 'image/png', 'image/webp'],
+            'analytics_retention_days' => 90,
+            'whatsapp_provider' => 'none',
+            'whatsapp_meta_version' => 'v21.0',
+            'whatsapp_gateway_preset' => 'fonnte',
+            'whatsapp_waha_session' => 'default',
+            'client_project_code_prefix' => 'GVR',
+            'client_invoice_prefix' => 'INV/GVR',
+            'client_receipt_prefix' => 'KW/GVR',
+            'client_default_currency' => 'IDR',
+            'client_invitation_ttl_days' => 7,
+            'client_payment_reminder_enabled' => true,
+            'client_payment_reminder_days_before' => 3,
+            'client_notify_email_invitations' => true,
+            'client_notify_email_estimation' => true,
+            'client_notify_email_progress' => true,
+            'client_notify_email_payments' => true,
+            'client_notify_email_reviews' => true,
+        ];
+        $this->form->fill(array_replace($defaults, app(Settings::class)->all()));
         foreach (self::SECRET_FIELDS as $secret) {
             $this->data[$secret] = null;
         }
-        $this->data['analytics_retention_days'] ??= 90;
-        $this->data['whatsapp_provider'] ??= 'none';
-        $this->data['whatsapp_meta_version'] ??= 'v21.0';
-        $this->data['whatsapp_gateway_preset'] ??= 'fonnte';
-        $this->data['whatsapp_waha_session'] ??= 'default';
     }
 
     public function form(Schema $schema): Schema
@@ -266,6 +293,27 @@ class SiteSettings extends Page implements HasForms
                     Toggle::make('notify_scheduled')->label(__('fields.schedule_notifications'))->default(true), Toggle::make('notify_published')->label(__('fields.published_notifications'))->default(true),
                 ]),
             ]),
+            Tab::make(__('admin.client_billing'))->icon('heroicon-o-briefcase')
+                ->visible(fn () => auth()->user()->can('settings.general.update'))->schema([
+                    $section('client_billing', [
+                        TextInput::make('client_project_code_prefix')->label(__('fields.client_project_code_prefix'))->required()->maxLength(16)->regex('/^[A-Z0-9][A-Z0-9\/_-]*$/i')->default('GVR')->helperText(__('fields.client_project_code_prefix_help')),
+                        TextInput::make('client_invoice_prefix')->label(__('fields.client_invoice_prefix'))->required()->maxLength(24)->regex('/^[A-Z0-9][A-Z0-9\/_-]*$/i')->default('INV/GVR')->helperText(__('fields.client_invoice_prefix_help')),
+                        TextInput::make('client_receipt_prefix')->label(__('fields.client_receipt_prefix'))->required()->maxLength(24)->regex('/^[A-Z0-9][A-Z0-9\/_-]*$/i')->default('KW/GVR')->helperText(__('fields.client_receipt_prefix_help')),
+                        Select::make('client_default_currency')->label(__('fields.client_default_currency'))->options(['IDR' => 'IDR (Rupiah)', 'USD' => 'USD (US Dollar)'])->required()->default('IDR'),
+                        TextInput::make('client_invitation_ttl_days')->label(__('fields.client_invitation_ttl_days'))->integer()->minValue(1)->maxValue(30)->required()->default(7)->helperText(__('fields.client_invitation_ttl_days_help')),
+                    ], 'heroicon-o-document-currency-dollar'),
+                    $section('client_reminders', [
+                        Toggle::make('client_payment_reminder_enabled')->label(__('fields.client_payment_reminder_enabled'))->default(true)->columnSpanFull(),
+                        TextInput::make('client_payment_reminder_days_before')->label(__('fields.client_payment_reminder_days_before'))->integer()->minValue(1)->maxValue(14)->required()->default(3)->helperText(__('fields.client_payment_reminder_days_before_help')),
+                    ], 'heroicon-o-bell-alert'),
+                    $section('client_notifications', [
+                        Toggle::make('client_notify_email_invitations')->label(__('fields.client_notify_email_invitations'))->default(true),
+                        Toggle::make('client_notify_email_estimation')->label(__('fields.client_notify_email_estimation'))->default(true),
+                        Toggle::make('client_notify_email_progress')->label(__('fields.client_notify_email_progress'))->default(true),
+                        Toggle::make('client_notify_email_payments')->label(__('fields.client_notify_email_payments'))->default(true),
+                        Toggle::make('client_notify_email_reviews')->label(__('fields.client_notify_email_reviews'))->default(true),
+                    ], 'heroicon-o-envelope'),
+                ]),
         ])->columnSpanFull()]);
     }
 

@@ -55,14 +55,18 @@ class AuditObserver
 
     public function restored(Model $m): void
     {
-        $this->record($m, 'restored', $m->auditBeforeRestore, $m->getAttributes(), ['deleted_at', 'deleted_by', 'publication_status_id']);
+        $changed = ['deleted_at', 'deleted_by'];
+        if (array_key_exists('publication_status_id', $m->getAttributes())) {
+            $changed[] = 'publication_status_id';
+        }
+        $this->record($m, 'restored', $m->auditBeforeRestore, $m->getAttributes(), $changed);
     }
 
     private function record(Model $m, string $event, array $old, array $new, array $changed): void
     {
         $sanitize = function (array $values) use ($m) {
             foreach ($values as $key => &$value) {
-                if (preg_match('/password|token|secret|recovery|two_factor/i', $key) || ($m instanceof Setting && $key === 'value' && $m->is_secret)) {
+                if (preg_match('/password|token|secret|recovery|two_factor|server_key|api_key|private_key/i', (string) $key) || ($m instanceof Setting && $key === 'value' && $m->is_secret)) {
                     $value = '[REDACTED]';
                 } elseif ($m instanceof Setting && $key === 'value' && $value !== null) {
                     try {

@@ -12,7 +12,7 @@ use Illuminate\Validation\ValidationException;
 class PageTranslation extends BusinessModel
 {
     /** Public paths owned by other routes; a page slug can never take them. */
-    public const RESERVED_SLUGS = ['admin', 'authors', 'blog', 'contact', 'feed', 'livewire', 'preview', 'projects', 'robots', 'search', 'sitemap', 'storage', 'tags', 'up'];
+    public const RESERVED_SLUGS = ['admin', 'authors', 'blog', 'client', 'contact', 'feed', 'livewire', 'preview', 'projects', 'robots', 'search', 'sitemap', 'storage', 'tags', 'up', 'webhooks'];
 
     public bool $resettingForRestore = false;
 
@@ -57,7 +57,7 @@ class PageTranslation extends BusinessModel
             if (! Locales::supports($m->locale)) {
                 throw ValidationException::withMessages(['locale' => __('workflow.unsupported_locale')]);
             }
-            if (in_array($m->slug, self::RESERVED_SLUGS, true)) {
+            if (in_array(strtolower((string) $m->slug), self::RESERVED_SLUGS, true)) {
                 throw ValidationException::withMessages(['slug' => __('workflow.page_slug_reserved')]);
             }
             if (! $m->resettingForRestore && filled($m->slug) && TrashedSlugs::taken($m, $m->slug)) {

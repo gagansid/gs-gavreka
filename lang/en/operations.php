@@ -12,6 +12,7 @@ return [
     'mfa_policy' => 'Required MFA policy',
     'database_or_account_audit' => 'Database or account audit',
     'storage' => 'Writable storage',
+    'client_private_storage' => 'Client project private storage',
     'disk_space' => 'Disk capacity',
     'assets' => 'Built assets',
     'storage_link' => 'Public media link',
