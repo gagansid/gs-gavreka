@@ -2,11 +2,13 @@
 
 namespace App\Providers\Filament;
 
+use App\Filament\Pages\Auth\AccountSecurity;
 use App\Filament\Pages\Auth\Login;
+use App\Filament\Pages\Auth\RecoverAccount;
 use App\Filament\Pages\Dashboard;
-use App\Filament\Pages\MyProfile;
 use App\Filament\Shared\Theme;
 use App\Http\Middleware\RequireConfiguredMfa;
+use App\Http\Middleware\RequireVerifiedChannels;
 use App\Http\Middleware\WebsiteContext;
 use App\Services\SiteSettings;
 use App\Support\Favicon;
@@ -27,13 +29,14 @@ use Illuminate\Cookie\Middleware\EncryptCookies;
 use Illuminate\Foundation\Http\Middleware\VerifyCsrfToken;
 use Illuminate\Routing\Middleware\SubstituteBindings;
 use Illuminate\Session\Middleware\StartSession;
+use Illuminate\Support\Facades\Route;
 use Illuminate\View\Middleware\ShareErrorsFromSession;
 
 class AdminPanelProvider extends PanelProvider
 {
     public function panel(Panel $panel): Panel
     {
-        return $panel->default()->id('admin')->path('admin')->login(Login::class)->passwordReset()->profile()
+        return $panel->default()->id('admin')->path('admin')->login(Login::class)->passwordReset()->profile(AccountSecurity::class, isSimple: false)
             ->multiFactorAuthentication([AppAuthentication::make()->recoverable()->brandName('Gavreka')], isRequired: true)
             ->multiFactorAuthenticationRequiredMiddlewareName(RequireConfiguredMfa::class)
             ->brandName('Gavreka')->brandLogo(fn () => view('filament.brand-logo'))->brandLogoHeight('2rem')->favicon(fn () => Favicon::url())
@@ -41,20 +44,22 @@ class AdminPanelProvider extends PanelProvider
                 'dark' => ThemeMode::Dark,'system' => ThemeMode::System,default => ThemeMode::Light
             }))
             ->sidebarWidth('min(252px, 25vw)')->collapsedSidebarWidth('4rem')->sidebarCollapsibleOnDesktop()->maxContentWidth(Width::Full)
-            ->viteTheme('resources/css/filament/admin/theme.css')->databaseTransactions()
+            ->spa()->viteTheme('resources/css/filament/admin/theme.css')->databaseTransactions()
             ->databaseNotifications()->databaseNotificationsPolling('60s')->globalSearchKeyBindings(['command+k', 'ctrl+k'])
             ->discoverResources(in: app_path('Filament/Resources'), for: 'App\\Filament\\Resources')
             ->discoverPages(in: app_path('Filament/Pages'), for: 'App\\Filament\\Pages')
             ->pages([Dashboard::class])
             ->navigationGroups(array_map(fn ($key) => NavigationGroup::make()->label(fn () => __($key)), ['admin.content', 'ui.taxonomy', 'ui.publishing', 'admin.management', 'ui.system']))
-            ->userMenuItems(['profile' => Action::make('profile')->label(__('ui.account_security'))->icon('heroicon-o-shield-check')->url(fn () => filament()->getProfileUrl()), Action::make('my-profile')->label(__('admin.profile'))->icon('heroicon-o-user-circle')->url(fn () => MyProfile::getUrl())])
+            ->userMenuItems(['profile' => Action::make('profile')->label(__('ui.profile_security'))->icon('heroicon-o-user-circle')->url(fn () => filament()->getProfileUrl())])
+            ->routes(fn () => Route::get('/account-recovery', RecoverAccount::class)->middleware('guest')->name('auth.account-recovery'))
+            ->authenticatedRoutes(fn () => Route::redirect('/my-profile', '/admin/profile'))
             ->renderHook(PanelsRenderHook::HEAD_END, fn () => view('filament.theme-variables'))
+            ->renderHook(PanelsRenderHook::HEAD_END, fn () => view('filament.admin-assets'))
             ->renderHook(PanelsRenderHook::SIDEBAR_START, fn () => view('filament.sidebar-resize'))
             ->renderHook(PanelsRenderHook::SIDEBAR_NAV_START, fn () => view('filament.workspace'))
             ->renderHook(PanelsRenderHook::USER_MENU_BEFORE, fn () => view('filament.topbar-tools'))
-            ->renderHook(PanelsRenderHook::BODY_END, fn () => view('filament.admin-assets'))
             ->renderHook(PanelsRenderHook::FOOTER, fn () => view('filament.footer'))
             ->middleware([EncryptCookies::class, AddQueuedCookiesToResponse::class, StartSession::class, AuthenticateSession::class, ShareErrorsFromSession::class, VerifyCsrfToken::class, SubstituteBindings::class, DisableBladeIconComponents::class, DispatchServingFilamentEvent::class, WebsiteContext::class])
-            ->authMiddleware([Authenticate::class]);
+            ->authMiddleware([Authenticate::class, RequireVerifiedChannels::class]);
     }
 }

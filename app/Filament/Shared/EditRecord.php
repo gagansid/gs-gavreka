@@ -26,6 +26,8 @@ use Filament\Notifications\Notification;
 use Filament\Schemas\Components\Component;
 use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Components\View;
+use Filament\Support\Facades\FilamentView;
+use Filament\Support\Icons\Heroicon;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
@@ -154,10 +156,12 @@ class EditRecord extends \Filament\Resources\Pages\EditRecord
     {
         $actions = $this->workingCopyActions();
         if ($this->getRecord() instanceof ContactMessage) {
-            $actions[] = Action::make('reply')->label(__('editor.reply'))->icon('heroicon-o-paper-airplane')
+            $actions[] = Action::make('reply')->label(__('editor.reply'))->icon(Heroicon::OutlinedPaperAirplane)
                 ->visible(fn () => auth()->user()->can('messages.reply'))
                 ->disabled(fn () => ! ContactReplies::available())->tooltip(fn () => ContactReplies::available() ? null : __('editor.reply_unavailable'))
-                ->modalDescription(fn () => __('editor.reply_help', ['email' => $this->getRecord()->email]))->modalSubmitActionLabel(__('editor.reply_send'))
+                ->modalDescription(fn () => __('editor.reply_help', ['email' => $this->getRecord()->email]))
+                ->modalSubmitAction(fn (Action $action) => $action->icon(Heroicon::OutlinedPaperAirplane))
+                ->modalSubmitActionLabel(__('editor.reply_send'))
                 ->fillForm(fn () => ['subject' => Str::limit('Re: '.$this->getRecord()->subject, 200, '')])
                 ->schema([
                     TextInput::make('subject')->label(__('admin.subject'))->required()->maxLength(200),
@@ -185,8 +189,10 @@ class EditRecord extends \Filament\Resources\Pages\EditRecord
                 ->label(__('editor.preview').' '.strtoupper($translation->locale))->icon('heroicon-o-eye')->color('gray')
                 ->url(route('editor.preview', [$translation->locale, $this->record instanceof Post ? 'blog' : 'projects', $translation->id]))->openUrlInNewTab();
         }
-        $actions[] = Action::make('restoreRevision')->label(__('editor.versions'))->icon('heroicon-o-clock')->color('gray')
-            ->modalDescription(__('editor.restore_help'))->modalSubmitActionLabel(__('editor.restore'))
+        $actions[] = Action::make('restoreRevision')->label(__('editor.versions'))->icon(Heroicon::OutlinedClock)->color('gray')
+            ->modalDescription(__('editor.restore_help'))
+            ->modalSubmitAction(fn (Action $action) => $action->icon(Heroicon::OutlinedArrowUturnLeft))
+            ->modalSubmitActionLabel(__('editor.restore'))
             ->schema([Select::make('revision_id')->label(__('editor.version'))->required()->live()->native()->options(function () {
                 abort_unless(auth()->user()?->is_active && auth()->user()->can('dashboard.access'), 403);
                 Gate::authorize('view', $this->record->fresh());
@@ -204,12 +210,15 @@ class EditRecord extends \Filament\Resources\Pages\EditRecord
                     ContentHistory::restore($this->record, $data['revision_id']);
                 });
                 Notification::make()->title(__('editor.restored'))->success()->send();
-                $this->redirect(static::getResource()::getUrl('edit', ['record' => $this->record]));
+                $url = static::getResource()::getUrl('edit', ['record' => $this->record]);
+                $this->redirect($url, navigate: FilamentView::hasSpaMode($url));
             });
 
-        $actions[] = Action::make('slugAliases')->label(__('editor.slug_aliases'))->icon('heroicon-o-link')->color('gray')
+        $actions[] = Action::make('slugAliases')->label(__('editor.slug_aliases'))->icon(Heroicon::OutlinedLink)->color('gray')
             ->visible(fn () => auth()->user()->can('publication.publish') && ContentHistory::aliases($this->record)->isNotEmpty())
-            ->modalDescription(__('editor.slug_aliases_help'))->modalSubmitActionLabel(__('editor.release_aliases'))
+            ->modalDescription(__('editor.slug_aliases_help'))
+            ->modalSubmitAction(fn (Action $action) => $action->color('danger')->icon(Heroicon::OutlinedTrash))
+            ->modalSubmitActionLabel(__('editor.release_aliases'))
             ->schema([CheckboxList::make('aliases')->label(__('editor.slug_aliases'))->required()->options(fn () => ContentHistory::aliases($this->record)
                 ->mapWithKeys(fn ($alias) => [$alias->id => strtoupper($alias->locale).' · /'.$alias->slug.' → /'.$alias->target.' · '
                     .Carbon::parse($alias->created_at)->timezone(app(SiteSettings::class)->get('timezone', 'Asia/Jakarta'))->format('d M Y H:i')]))])

@@ -76,5 +76,5 @@ function init() {
 window.addEventListener('turnstile-reset', () => widgets.forEach(widget => widget.reset()));
 window.addEventListener('pageshow', event => { if (event.persisted) widgets.forEach(widget => widget.reset()); });
 document.addEventListener('livewire:navigated', init);
-new MutationObserver(init).observe(document.body, { childList: true, subtree: true });
+new MutationObserver(init).observe(document.documentElement, { childList: true, subtree: true });
 init();

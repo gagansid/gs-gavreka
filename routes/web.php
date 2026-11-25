@@ -1,10 +1,15 @@
 <?php
 
+use App\Http\Controllers\Admin\VerifyEmailLinkController;
 use App\Http\Controllers\Website\DiscoveryController;
 use App\Http\Controllers\Website\PreviewController;
 use App\Http\Controllers\Website\SiteController;
 use App\Support\Locales;
 use Illuminate\Support\Facades\Route;
+
+Route::get('/admin/verify-email/{token}', VerifyEmailLinkController::class)
+    ->middleware('throttle:20,1')
+    ->name('admin.verify-email-link');
 
 Route::get('/{locale}/preview/{kind}/{translation}', PreviewController::class)->where(['locale' => Locales::pattern(), 'kind' => 'blog|projects|pages'])->name('editor.preview');
 

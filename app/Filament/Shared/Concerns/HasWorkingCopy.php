@@ -9,6 +9,7 @@ use App\Models\PublicationStatus;
 use Filament\Actions\Action;
 use Filament\Notifications\Notification;
 use Filament\Support\Components\Attributes\Exposed;
+use Filament\Support\Icons\Heroicon;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\Locked;
@@ -105,8 +106,9 @@ trait HasWorkingCopy
                     $saved = $this->saveWorkingCopy();
                     Notification::make()->title(__($saved ? 'editor.copy_saved' : 'editor.copy_not_saved'))->status($saved ? 'success' : 'info')->send();
                 }),
-            Action::make('recoverWorkingCopy')->label(__('editor.recover_copy'))->icon('heroicon-o-arrow-path')->color('gray')
-                ->visible(fn () => $this->workingCopyPending)->requiresConfirmation()->modalDescription(__('editor.copy_help'))->action(function () {
+            Action::make('recoverWorkingCopy')->label(__('editor.recover_copy'))->icon(Heroicon::OutlinedArrowUturnLeft)->color('gray')
+                ->visible(fn () => $this->workingCopyPending)->requiresConfirmation()->modalDescription(__('editor.copy_help'))
+                ->modalSubmitAction(fn (Action $action) => $action->icon(Heroicon::OutlinedArrowUturnLeft))->action(function () {
                     $draft = $this->workingCopyQuery()->firstOrFail();
                     if ($this->getRecord() && ! hash_equals($draft->baseline, $this->editorFingerprint)) {
                         throw ValidationException::withMessages(['data.translations' => __('editor.copy_conflict')]);
@@ -121,10 +123,10 @@ trait HasWorkingCopy
                     $this->workingCopyPending = false;
                     Notification::make()->title(__('editor.copy_recovered'))->success()->send();
                 }),
-            Action::make('inspectWorkingCopy')->label(__('editor.inspect_copy'))->color('gray')->visible(fn () => $this->workingCopyPending)
+            Action::make('inspectWorkingCopy')->label(__('editor.inspect_copy'))->icon(Heroicon::OutlinedEye)->color('gray')->visible(fn () => $this->workingCopyPending)
                 ->modalContent(fn () => view('filament.editor-copy', ['copy' => $this->workingCopyQuery()->firstOrFail()->payload]))->modalSubmitAction(false),
-            Action::make('discardWorkingCopy')->label(__('editor.discard_copy'))->color('gray')->visible(fn () => $this->workingCopyPending)
-                ->requiresConfirmation()->action(function () {
+            Action::make('discardWorkingCopy')->label(__('editor.discard_copy'))->icon(Heroicon::OutlinedTrash)->color('gray')->visible(fn () => $this->workingCopyPending)
+                ->requiresConfirmation()->modalSubmitAction(fn (Action $action) => $action->color('danger')->icon(Heroicon::OutlinedTrash))->action(function () {
                     $this->clearWorkingCopy();
                     $this->workingCopyPending = false;
                 }),

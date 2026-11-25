@@ -19,6 +19,9 @@ class ContactReplyMail extends Mailable
 
     public function content(): Content
     {
-        return new Content(text: 'mail.contact-reply');
+        return new Content(
+            html: 'mail.contact-reply-html',
+            text: 'mail.contact-reply',
+        );
     }
 }

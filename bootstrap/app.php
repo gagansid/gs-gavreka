@@ -18,5 +18,16 @@ return Application::configure(basePath: dirname(__DIR__))
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         $exceptions->respond(fn ($response, $exception, $request) => app(PublicError::class)($response, $request));
-        $exceptions->dontFlash(['form_token', 'website', 'cf-turnstile-response', 'turnstileToken', 'turnstile_secret_key', 'data.turnstile_secret_key']);
+        $exceptions->dontFlash([
+            'form_token',
+            'website',
+            'cf-turnstile-response',
+            'turnstileToken',
+            'turnstile_secret_key',
+            'data.turnstile_secret_key',
+            'whatsapp_token',
+            'data.whatsapp_token',
+            'recovery_code',
+            'data.recovery_code',
+        ]);
     })->create();

@@ -10,6 +10,7 @@ use App\Models\Project;
 use App\Services\MediaLibrary;
 use App\Services\RelationAudit;
 use Filament\Schemas\Components\Component;
+use Filament\Support\Icons\Heroicon;
 
 class CreateRecord extends \Filament\Resources\Pages\CreateRecord
 {
@@ -37,7 +38,10 @@ class CreateRecord extends \Filament\Resources\Pages\CreateRecord
 
     protected function getFormActions(): array
     {
-        return [$this->getCancelFormAction()->label(__('admin.cancel')), $this->getCreateFormAction()->label(__('admin.save'))];
+        return [
+            $this->getCancelFormAction()->label(__('admin.cancel'))->icon(Heroicon::OutlinedXMark),
+            $this->getCreateFormAction()->label(__('admin.save'))->icon(Heroicon::OutlinedCheck),
+        ];
     }
 
     protected function mutateFormDataBeforeCreate(array $data): array

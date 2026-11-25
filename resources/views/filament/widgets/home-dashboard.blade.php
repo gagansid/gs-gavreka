@@ -52,7 +52,7 @@
     <div class="gv-kpis" wire:loading.class="gv-loading">
         @foreach ($d['content'] as $item)
             @php($change = $delta($item['created']))
-            <a class="gv-kpi" href="{{ $item['url'] }}">
+            <a class="gv-kpi" {{ \Filament\Support\generate_href_html($item['url']) }}>
                 <span class="gv-kpi-label">{{ $item['label'] }} <small>{{ __('workspace.parents') }}</small></span>
                 <strong class="gv-kpi-value">{{ number_format($item['total']) }}</strong>
                 <span class="gv-kpi-meta">
@@ -89,7 +89,7 @@
 
         @if ($d['messages'] !== null)
             @php($change = $delta($d['messages']['received'], 'neutral'))
-            <a class="gv-kpi" href="{{ $d['messages']['url'] }}">
+            <a class="gv-kpi" {{ \Filament\Support\generate_href_html($d['messages']['url']) }}>
                 <span class="gv-kpi-label">{{ __('workspace.unread') }}</span>
                 <strong class="gv-kpi-value">{{ number_format($d['messages']['unread']) }}</strong>
                 <span class="gv-kpi-meta">
@@ -199,7 +199,7 @@
                                     @foreach ($d[$key] as $row)
                                         <tr>
                                             <td>
-                                                @if ($row['url'])<a href="{{ $row['url'] }}">{{ $row['title'] }}</a>@else{{ $row['title'] }}@endif
+                                                @if ($row['url'])<a {{ \Filament\Support\generate_href_html($row['url']) }}>{{ $row['title'] }}</a>@else{{ $row['title'] }}@endif
                                                 <small>{{ $row['type'] }}@if ($row['author']) · {{ $row['author'] }}@endif</small>
                                             </td>
                                             <td><x-ui.badge :label="strtoupper($row['locale'])" tone="primary" /></td>
@@ -219,7 +219,7 @@
                 <header class="gv-card-header">
                     <x-filament::icon icon="heroicon-o-clock" class="gv-card-icon" />
                     <div><h2>{{ __('workspace.activity') }}</h2></div>
-                    @if ($d['activityUrl'])<a class="gv-card-link" href="{{ $d['activityUrl'] }}">{{ __('workspace.all_activity') }}</a>@endif
+                    @if ($d['activityUrl'])<a class="gv-card-link" {{ \Filament\Support\generate_href_html($d['activityUrl']) }}>{{ __('workspace.all_activity') }}</a>@endif
                 </header>
                 <div class="gv-card-body gv-flush">
                     <ul class="gv-activity-list">
@@ -244,7 +244,7 @@
                 <div class="gv-card-body">
                     <div class="gv-shortcuts">
                         @foreach ($d['shortcuts'] as [$icon, $label, $url])
-                            <a href="{{ $url }}"><x-filament::icon :icon="$icon" />{{ $label }}</a>
+                            <a {{ \Filament\Support\generate_href_html($url) }}><x-filament::icon :icon="$icon" />{{ $label }}</a>
                         @endforeach
                     </div>
                 </div>

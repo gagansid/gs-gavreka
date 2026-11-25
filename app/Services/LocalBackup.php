@@ -108,8 +108,16 @@ class LocalBackup
             throw new RuntimeException('Restored foreign keys are invalid.');
         }
         $decrypted = 0;
-        foreach (['settings' => ['value'], 'users' => ['app_authentication_secret', 'app_authentication_recovery_codes'], 'website_visits' => ['ip_address'], 'editor_drafts' => ['payload'], 'content_revisions' => ['snapshot']] as $table => $columns) {
+        foreach (['settings' => ['value'], 'users' => ['app_authentication_secret', 'app_authentication_recovery_codes', 'account_recovery_codes'], 'website_visits' => ['ip_address'], 'editor_drafts' => ['payload'], 'content_revisions' => ['snapshot']] as $table => $columns) {
+            $existing = [];
+            $info = $restored->query('PRAGMA table_info("'.$table.'")');
+            while ($info && ($col = $info->fetchArray(SQLITE3_ASSOC))) {
+                $existing[] = $col['name'];
+            }
             foreach ($columns as $column) {
+                if (! in_array($column, $existing, true)) {
+                    continue;
+                }
                 $rows = $restored->query('SELECT "'.$column.'" FROM "'.$table.'" WHERE "'.$column.'" IS NOT NULL');
                 while ($row = $rows->fetchArray(SQLITE3_NUM)) {
                     $encrypter->decryptString($row[0]);

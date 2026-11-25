@@ -12,6 +12,8 @@ class HomeDashboard extends Widget
 {
     protected string $view = 'filament.widgets.home-dashboard';
 
+    protected static bool $isLazy = false;
+
     protected int|string|array $columnSpan = 'full';
 
     public string $period = '30';

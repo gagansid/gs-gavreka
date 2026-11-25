@@ -29,6 +29,10 @@
 .gv-workspace-external{width:14px;height:14px;color:var(--sidebar-text)}
 .fi-sidebar:not(.fi-sidebar-open) :is(.gv-workspace-text,.gv-workspace-external){display:none}
 .fi-sidebar:not(.fi-sidebar-open) .gv-workspace{padding:4px;margin:4px auto 10px;border:0}
+/* Match Filament layout.css specificity to disable its opacity:0 + transition-all content flash on SPA swaps. */
+.fi-body.fi-body-has-sidebar-collapsible-on-desktop .fi-main-ctn,
+.fi-body.fi-body-has-sidebar-fully-collapsible-on-desktop .fi-main-ctn{display:flex;opacity:1;transition:none}
+@media (min-width:64rem){.fi-sidebar:not(.fi-sidebar-open) :is(.fi-sidebar-item-label,.fi-sidebar-item-badge-ctn,.fi-sidebar-group-btn){display:none}}
 
 .fi-topbar-end{gap:12px}
 .gv-theme-toggle{display:grid;place-items:center;width:var(--control-h);height:var(--control-h);border-radius:var(--control-radius);color:var(--text-muted);cursor:pointer;flex:none}
@@ -38,7 +42,7 @@
 .dark .gv-dark-icon{display:block}
 .fi-topbar .fi-user-menu-trigger{display:flex;align-items:center;gap:10px;height:var(--control-h);padding:4px 10px;border-radius:var(--control-radius);color:var(--text-secondary);max-width:260px}
 .fi-topbar .fi-user-menu-trigger:hover{background:var(--bg-surface-secondary)}
-.fi-topbar .fi-user-menu-trigger .fi-avatar{height:32px;width:32px;flex:none;object-fit:cover;border-radius:50%}
+.fi-topbar .fi-user-menu-trigger .fi-avatar{height:32px;width:32px;flex:none;object-fit:cover;border-radius:50%;border:1px solid var(--border-color)}
 .gv-account-name{font-size:14px;max-width:160px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .gv-account-chevron{height:14px;width:14px;flex:none;color:var(--text-muted)}
 .fi-sidebar-item-label{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -104,6 +108,17 @@
    second box: Filament's own .fi-input focus ring and the UA outline are removed here. */
 .fi-body .fi-input-wrp :is(input,textarea,select,button):focus,.fi-body .fi-input-wrp :is(input,textarea,select,button):focus-visible{outline:none;box-shadow:none}
 .fi-body .fi-input-wrp .fi-input-wrp-prefix,.fi-body .fi-input-wrp .fi-input-wrp-suffix{border-inline-width:0}
+/* Keep the wrapper's 1px inset border visible and match its surface when the browser autofills an admin text input. */
+.fi-body:not(:has(.fi-auth-shell)) .fi-input-wrp .fi-input-wrp-content-ctn:has(> input.fi-input){display:flex;align-items:center;align-self:stretch;box-sizing:border-box}
+.fi-body:not(:has(.fi-auth-shell)) .fi-input-wrp .fi-input-wrp-content-ctn:has(> input.fi-input):first-child{padding-inline-start:1px}
+.fi-body:not(:has(.fi-auth-shell)) .fi-input-wrp .fi-input-wrp-content-ctn:has(> input.fi-input):last-child{padding-inline-end:1px}
+.fi-body:not(:has(.fi-auth-shell)) .fi-input-wrp input.fi-input{height:calc(var(--control-h) - 2px);min-height:0;margin-block:1px;border-radius:calc(var(--control-radius) - 1px)}
+.fi-body:not(:has(.fi-auth-shell)) .fi-input-wrp input.fi-input:is(:autofill,:-webkit-autofill){-webkit-text-fill-color:var(--text);caret-color:var(--text);box-shadow:inset 0 0 0 1000px var(--bg-surface);transition:background-color 99999s ease-out 0s}
+.fi-body:not(:has(.fi-auth-shell)) .fi-input-wrp.fi-disabled input.fi-input:is(:autofill,:-webkit-autofill){box-shadow:inset 0 0 0 1000px var(--bg-surface-secondary)}
+.fi-body:not(:has(.fi-auth-shell)) .fi-input-wrp .fi-input-wrp-actions .fi-icon-btn{color:var(--text-muted);background:transparent;border:0;box-shadow:none}
+.fi-body:not(:has(.fi-auth-shell)) .fi-input-wrp .fi-input-wrp-actions .fi-icon-btn:hover{color:var(--primary)}
+.gv-current-password-box{padding:14px 16px;border:1px solid var(--border-color);border-radius:var(--radius);background:var(--bg-surface-secondary)}
+.gv-current-password-box .fi-input-wrp{background-color:var(--bg-surface)}
 /* Size never changes between states: border is a box-shadow, so hover/focus/invalid add no pixels. */
 .fi-body .fi-input-wrp.fi-invalid{background-color:color-mix(in srgb,#d63939 3%,var(--bg-surface))}
 .fi-fo-field-wrp-error-message{font-size:12px;line-height:16px;color:#d12f2f}
@@ -122,6 +137,17 @@
    with Floating UI: flip when space below is short, shift inside the viewport). Cards and forms
    keep overflow visible so the panel is never clipped by a card edge or the form footer. */
 .fi-section,.fi-section-content-ctn,.gv-record-form,.gv-settings-form,.fi-ta-filters,.fi-sc-tabs{overflow:visible}
+/* Keep every select full-width with its clear (×) and chevron (⌄) anchored neatly at the far right corner. */
+.fi-input-wrp-content-ctn>.fi-select-input,.fi-select-input>div,.fi-select-input .fi-select-input-ctn{display:block;width:100%;min-width:0}
+.fi-select-input .fi-select-input-btn{width:100%;padding-inline:12px 34px;background-position:right 10px center;background-size:18px 18px;cursor:pointer}
+.fi-select-input .fi-select-input-btn:disabled{cursor:not-allowed}
+.fi-select-input .fi-select-input-ctn-clearable .fi-select-input-btn{padding-inline-end:56px}
+.fi-select-input .fi-select-input-ctn-clearable .fi-select-input-btn:disabled{padding-inline-end:34px}
+.fi-select-input .fi-select-input-value-ctn{width:100%;min-width:0}
+.fi-select-input .fi-select-input-ctn-multiple .fi-select-input-value-ctn{padding-inline:10px 34px}
+.fi-select-input .fi-select-input-value-remove-btn{position:absolute;inset-inline-end:32px;inset-block:0;margin-block:auto;width:16px;height:16px;--tw-translate-x:0;--tw-translate-y:0;translate:0 0;transform:none;cursor:pointer;color:var(--text-muted)}
+.fi-select-input .fi-select-input-value-remove-btn:hover{color:var(--text)}
+select.fi-select-input{width:100%;padding-inline:12px 34px;background-position:right 10px center;background-size:18px 18px}
 .fi-select-input .fi-dropdown-panel{max-height:min(16rem,50vh);overflow-y:auto;z-index:30}
 .fi-select-input-search-ctn{padding:6px;border-bottom:1px solid var(--border-color-light)}
 .fi-select-input-search-ctn .fi-input{height:var(--control-h);padding-inline:12px;border-radius:var(--control-radius);box-shadow:inset 0 0 0 1px var(--field-border);font-size:var(--control-font)}
@@ -155,7 +181,24 @@
 .fi-fo-file-upload .filepond--root[data-disabled] .filepond--drop-label{cursor:not-allowed}
 .fi-fo-file-upload .filepond--image-preview{background:var(--bg-surface-secondary)}
 /* Variants: proportion only. */
-.gv-upload-avatar .filepond--root{max-width:160px}
+.gv-upload-avatar .filepond--root{max-width:168px;margin-inline:auto}
+.gv-upload-avatar .filepond--panel-root{border-radius:50%}
+.gv-upload-avatar .filepond--drop-label{min-height:0}
+.gv-upload-avatar .filepond--drop-label label{padding:12px}
+.gs-upload-idle-avatar{gap:4px}
+.gs-upload-idle-avatar>svg{width:22px;height:22px}
+.gv-avatar-column .fi-fo-field-label-col{justify-content:center}
+.gv-avatar-column .fi-fo-field-wrp-helper-text{max-width:24ch;margin-inline:auto;text-align:center}
+/* Image editor dialog (avatar circular crop & reposition): centered frame matching Gavreka modal chrome. */
+.fi-fo-file-upload .fi-fo-file-upload-editor{display:flex;align-items:center;justify-content:center}
+.fi-fo-file-upload .fi-fo-file-upload-editor-overlay{-webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px)}
+.fi-fo-file-upload .fi-fo-file-upload-editor-window{max-width:960px;max-height:min(680px,calc(100dvh - 32px));border:1px solid var(--border-color);border-radius:var(--radius-lg);background:var(--bg-surface);box-shadow:0 24px 48px rgb(15 23 42 / .24)}
+.fi-fo-file-upload .fi-fo-file-upload-editor-image-ctn{margin:16px;border-radius:var(--radius);background:var(--body-bg);overflow:hidden}
+.fi-fo-file-upload .fi-fo-file-upload-editor-control-panel{border-inline-start:1px solid var(--border-color);background:var(--bg-surface-secondary)}
+.fi-fo-file-upload .fi-fo-file-upload-editor-control-panel-footer{border-top:1px solid var(--border-color);background:var(--bg-surface)}
+.fi-fo-file-upload .fi-fo-file-upload-editor-control-panel .fi-btn-group{display:flex}
+.fi-fo-file-upload .fi-fo-file-upload-editor-control-panel .fi-btn-group .fi-btn{flex:1;justify-content:center;padding-inline:8px}
+@media (max-width:63.999rem){.fi-fo-file-upload .fi-fo-file-upload-editor-control-panel{border-inline-start:0;border-top:1px solid var(--border-color)}}
 .gv-upload-favicon .filepond--root{max-width:160px}
 .gv-upload-logo .filepond--root{max-width:360px}
 /* Gallery (multiple): compact drop bar on top, uniform 16:10 tiles (common screenshot ratio), readable per-file errors, grab to reorder. */
@@ -396,3 +439,40 @@ polyline.gv-series-1{stroke:var(--series-1)}polyline.gv-series-2{stroke:var(--se
 @media (max-width:48rem){.gv-facts{grid-template-columns:1fr}}
 .gv-matrix th[scope=row]{font-weight:500}.gv-matrix th[scope=row] small{display:block;font-size:11.5px;font-weight:400;color:var(--text-muted);font-family:ui-monospace,monospace}
 .gv-icon-sm{display:inline-block;width:16px;height:16px}
+
+/* ===== Account security (/admin/profile) ==================================================== */
+.gv-security-grid{align-items:start}
+.fi-page-content .gv-security-grid .fi-sc-section:has(>.fi-section:not(.fi-section-not-contained)){height:auto}
+.fi-body .gv-security-form .fi-grid-col+.fi-grid-col .fi-section:not(.fi-aside){border-top:1px solid var(--border-color);border-inline-start:0;height:auto}
+.gv-mfa-card .fi-section-content>.fi-sc{gap:14px}
+.gv-mfa-status{display:grid;gap:8px;padding:12px 14px;border:1px solid var(--border-color);border-radius:var(--radius);background:var(--bg-surface-secondary)}
+.gv-mfa-status-head{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.gv-mfa-recovery-pill{font-size:12px;color:var(--text-muted);font-variant-numeric:tabular-nums}
+.gv-mfa-status-copy{font-size:12.5px;line-height:18px;color:var(--text-secondary)}
+.gv-mfa-actions .fi-ac{display:flex;flex-wrap:wrap;justify-content:flex-start;gap:8px}
+.gv-security-identity{display:flex;align-items:center;gap:12px;padding-bottom:14px;margin-bottom:14px;border-bottom:1px solid var(--border-color-light)}
+.gv-security-avatar{width:48px;height:48px;flex:none;border-radius:50%;object-fit:cover;border:1px solid var(--border-color)}
+.gv-security-identity-text{display:grid;gap:2px;min-width:0}
+.gv-security-identity-text strong{font-size:14px;font-weight:600;color:var(--text);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.gv-security-identity-text span{font-size:12.5px;color:var(--text-muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.gv-security-facts{display:grid;gap:10px;font-size:13px}
+.gv-security-facts>div{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.gv-security-facts dt{font-size:12.5px;color:var(--text-muted)}
+.gv-security-facts dd{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:4px;font-weight:500;color:var(--text);text-align:right}
+.gv-verify-card .fi-section-content>.fi-sc{gap:12px}
+.gv-channel-box{display:grid;gap:10px;padding:12px 14px;border:1px solid var(--border-color);border-radius:var(--radius);background:var(--bg-surface-secondary)}
+.gv-channel-body{display:grid;gap:4px}
+.gv-channel-head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px}
+.gv-channel-title{display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:600;color:var(--text)}
+.gv-channel-icon{width:16px;height:16px;color:var(--primary);flex:none}
+.gv-channel-value{font-size:13px;font-weight:500;color:var(--text);word-break:break-word}
+.gv-channel-help{font-size:12px;line-height:17px;color:var(--text-muted)}
+.gv-recovery-modal{display:grid;gap:14px}
+.gv-recovery-warning{display:flex;align-items:flex-start;gap:10px;padding:11px 13px;border:1px solid color-mix(in srgb,#d97706 32%,transparent);border-left:3px solid #d97706;border-radius:var(--radius);background:color-mix(in srgb,#d97706 8%,var(--bg-surface));font-size:12.5px;line-height:18px;color:var(--text)}
+.gv-recovery-warning-icon{width:18px;height:18px;color:#d97706;flex:none;margin-top:1px}
+.gv-recovery-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:0;padding:0;list-style:none}
+.gv-recovery-grid li{display:flex;align-items:center;justify-content:center;padding:9px 10px;border:1px solid var(--border-color);border-radius:var(--radius);background:var(--bg-surface-secondary)}
+.gv-recovery-grid code{font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace;font-size:13px;font-weight:600;letter-spacing:.06em;color:var(--text);user-select:all}
+.gv-recovery-actions{display:flex;flex-wrap:wrap;gap:8px}
+.gv-recovery-btn,.gv-recovery-btn-inner{display:inline-flex;align-items:center;gap:6px;cursor:pointer;text-decoration:none}
+@media (max-width:30rem){.gv-recovery-grid{grid-template-columns:1fr}}

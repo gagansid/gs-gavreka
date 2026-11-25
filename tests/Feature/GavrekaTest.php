@@ -250,7 +250,7 @@ class GavrekaTest extends TestCase
         $this->get('/admin')->assertRedirect('/admin/login');
         $this->get('/admin/login')->assertOk();
         $this->actingAs($this->user());
-        foreach (['/admin', '/admin/posts', '/admin/posts/create', '/admin/projects/create', '/admin/categories/create', '/admin/tags/create', '/admin/publication-statuses/create', '/admin/publication-status-transitions/create', '/admin/users/create', '/admin/roles/create', '/admin/pages/create', '/admin/media/create', '/admin/site-settings', '/admin/my-profile', '/admin/activities'] as $url) {
+        foreach (['/admin', '/admin/posts', '/admin/posts/create', '/admin/projects/create', '/admin/categories/create', '/admin/tags/create', '/admin/publication-statuses/create', '/admin/publication-status-transitions/create', '/admin/users/create', '/admin/roles/create', '/admin/pages/create', '/admin/media/create', '/admin/site-settings', '/admin/profile', '/admin/activities'] as $url) {
             $r = $this->get($url);
             $this->assertSame(200, $r->status(), $url);
         }

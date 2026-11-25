@@ -69,8 +69,30 @@ class ResourceFields
             ->imageResizeTargetHeight((string) $settings->get('image_max_dimension', 1920))
             ->imageResizeUpscale(false)
             ->panelLayout($config['layout'])->panelAspectRatio($config['ratio'])
-            ->placeholder(self::uploadPlaceholder($types, $maxKb))
+            ->placeholder(self::uploadPlaceholder($types, $maxKb, $variant))
+            ->getUploadedFileUsing(static function (FileUpload $component, string $file, string|array|null $storedFileNames): ?array {
+                $uploaded = $component->getUploadedFile($file, $storedFileNames);
+
+                if ($uploaded !== null && $component->getDiskName() === 'public') {
+                    $uploaded['url'] = asset('storage/'.str_replace(' ', '%20', ltrim($file, '/')));
+                }
+
+                return $uploaded;
+            })
             ->extraAttributes(['class' => 'gv-upload gv-upload-'.$variant]);
+
+        if ($variant === 'avatar') {
+            return $upload
+                ->avatar()
+                ->acceptedFileTypes(array_values(array_unique([...$types, 'image/png'])))
+                ->imageEditor()
+                ->circleCropper()
+                ->imageEditorMode(2)
+                ->imageEditorAspectRatioOptions(['1:1'])
+                ->imageEditorViewportWidth(500)
+                ->imageEditorViewportHeight(500)
+                ->automaticallyOpenImageEditorForAspectRatio();
+        }
 
         // Gallery: uniform 4:3 tiles and a live "n / max" counter next to the label.
         return $variant === 'gallery'
@@ -80,8 +102,15 @@ class ResourceFields
     }
 
     /** FilePond renders this as its idle label; the action span is FilePond's own "browse" trigger. */
-    public static function uploadPlaceholder(array $types, int $maxKb): string
+    public static function uploadPlaceholder(array $types, int $maxKb, string $variant = 'cover'): string
     {
+        if ($variant === 'avatar') {
+            $icon = generate_icon_html(Heroicon::OutlinedCamera)?->toHtml();
+            $hint = '1:1 · '.Number::fileSize($maxKb * 1024);
+
+            return (new HtmlString('<span class="gs-upload-idle gs-upload-idle-avatar">'.$icon.'<span class="filepond--label-action">'.e(__('ui.avatar_choose')).'</span><small>'.e($hint).'</small></span>'))->toHtml();
+        }
+
         $names = collect($types)->map(fn ($type) => strtoupper(str_replace(['image/', 'jpeg'], ['', 'jpg'], $type)))->join(', ');
         $hint = __('admin.upload_hint', ['types' => $names, 'size' => Number::fileSize($maxKb * 1024)]);
         $icon = generate_icon_html(Heroicon::OutlinedArrowUpTray)?->toHtml();
@@ -291,8 +320,15 @@ class ResourceFields
             return [
                 TextInput::make('name')->label(__('admin.name'))->required()->maxLength(150),
                 TextInput::make('email')->label(__('admin.email_address'))->email()->required()->unique(ignoreRecord: true)->maxLength(254)->prefixIcon(Heroicon::OutlinedEnvelope),
-                TextInput::make('password')->label(__('admin.password'))->password()->revealable()->minLength(12)
+                TextInput::make('phone')->label(__('admin.fields.phone'))->tel()->maxLength(32)->placeholder('+62 812 3456 7890')->prefixIcon(Heroicon::OutlinedDevicePhoneMobile)
+                    ->rule(fn () => function (string $attribute, mixed $value, \Closure $fail): void {
+                        if (filled($value) && User::normalizePhone((string) $value) === null) {
+                            $fail(__('security.phone_invalid'));
+                        }
+                    }),
+                TextInput::make('password')->label(__('admin.password'))->password()->revealable()->autocomplete('new-password')->minLength(12)
                     ->required(fn ($operation) => $operation === 'create')->dehydrated(fn ($state) => filled($state))
+                    ->extraInputAttributes(['readonly' => true, 'x-on:focus' => '$el.removeAttribute(\'readonly\')', 'x-on:pointerdown' => '$el.removeAttribute(\'readonly\')', 'data-lpignore' => 'true', 'data-1p-ignore' => 'true'])
                     ->helperText(fn ($operation) => $operation === 'edit' ? __('fields.password_keep') : __('fields.password_rule')),
                 $locale(),
                 Select::make('roles')->label(__('admin.roles'))->relationship('roles', 'name')->multiple()->preload()->required()

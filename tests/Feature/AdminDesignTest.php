@@ -2,11 +2,15 @@
 
 namespace Tests\Feature;
 
+use App\Filament\Pages\Auth\AccountSecurity;
 use App\Filament\Pages\Auth\Login;
+use App\Filament\Pages\Dashboard;
+use App\Filament\Pages\SiteSettings as SiteSettingsPage;
 use App\Filament\Resources\CategoryHandlers\ListRecords;
 use App\Filament\Resources\PostResource;
 use App\Filament\Resources\RoleHandlers\CreateRecord;
 use App\Filament\Shared\Badge;
+use App\Filament\Shared\ResourceFields;
 use App\Filament\Shared\Theme;
 use App\Models\Category;
 use App\Models\Permission;
@@ -21,6 +25,7 @@ use Filament\Facades\Filament;
 use Filament\Tables\Enums\FiltersLayout;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Cookie;
+use Illuminate\Support\Facades\Hash;
 use Livewire\Attributes\Url;
 use Livewire\Livewire;
 use Tests\TestCase;
@@ -139,5 +144,176 @@ class AdminDesignTest extends TestCase
         Livewire::test(CreateRecord::class)->fillForm(['name' => 'Limited writer', 'permissions' => $ids])->call('create')->assertHasNoFormErrors();
         $role = Role::where('name', 'Limited writer')->firstOrFail();
         $this->assertEqualsCanonicalizing($ids, $role->permissions->modelKeys());
+    }
+
+    public function test_admin_panel_uses_spa_navigation_across_menus_dashboard_and_actions(): void
+    {
+        $this->assertTrue(Filament::getPanel('admin')->hasSpaMode());
+
+        $owner = User::factory()->create();
+        $owner->assignRole('Owner');
+        $this->actingAs($owner);
+
+        $post = Post::create(['author_id' => $owner->id]);
+        PostTranslation::create([
+            'post_id' => $post->id,
+            'locale' => 'id',
+            'title' => 'Artikel terjadwal SPA',
+            'slug' => 'artikel-terjadwal-spa',
+            'body' => 'Isi artikel',
+            'publication_status_id' => PublicationStatus::where('code', 'scheduled')->value('id'),
+            'scheduled_at' => now()->addDay(),
+        ]);
+
+        $dashboardHtml = $this->get(Dashboard::getUrl())->assertOk()->getContent();
+        $this->assertStringContainsString('wire:navigate', $dashboardHtml);
+        $this->assertMatchesRegularExpression('#href="[^"]*/admin/navigation-items"[^>]*wire:navigate#', $dashboardHtml);
+        $this->assertMatchesRegularExpression('#<a class="gv-kpi" href="[^"]*/admin/posts" wire:navigate>#', $dashboardHtml);
+        $this->assertMatchesRegularExpression('#<a href="[^"]*/admin/posts/create" wire:navigate>#', $dashboardHtml);
+
+        $scheduledHtml = $this->get('/admin/scheduled-content')->assertOk()->getContent();
+        $this->assertMatchesRegularExpression('#<a href="[^"]*/admin/posts/[^"]+/edit" wire:navigate>Artikel terjadwal SPA</a>#', $scheduledHtml);
+
+        $navListHtml = $this->get('/admin/navigation-items')->assertOk()->getContent();
+        $this->assertMatchesRegularExpression('#href="[^"]*/admin/navigation-items/create"[^>]*wire:navigate#', $navListHtml);
+
+        // Saving non-theme settings or non-topbar profile fields uses SPA navigate; theme/identity changes refresh the shell.
+        Livewire::test(SiteSettingsPage::class)
+            ->fillForm(['site_name' => 'Gavreka Updated'])
+            ->call('save')
+            ->assertHasNoFormErrors()
+            ->assertRedirect(SiteSettingsPage::getUrl());
+        $this->assertTrue((bool) (Livewire::test(SiteSettingsPage::class)->fillForm(['site_name' => 'Gavreka SPA'])->call('save')->effects['redirectUsingNavigate'] ?? false));
+        $this->assertFalse((bool) (Livewire::test(SiteSettingsPage::class)->fillForm(['primary_color' => '#0f766e'])->call('save')->effects['redirectUsingNavigate'] ?? false));
+
+        // Saving public bio stays in-place (no redirect); changing name refreshes persisted topbar.
+        $bioSave = Livewire::test(AccountSecurity::class)->fillForm(['bio' => 'Bio baru'])->call('save')->assertHasNoFormErrors();
+        $this->assertArrayNotHasKey('redirect', $bioSave->effects);
+        $nameSave = Livewire::test(AccountSecurity::class)->fillForm(['name' => 'Nama Baru'])->call('save')->assertHasNoFormErrors();
+        $this->assertSame(AccountSecurity::getUrl(), $nameSave->effects['redirect'] ?? null);
+        $this->assertFalse((bool) ($nameSave->effects['redirectUsingNavigate'] ?? false));
+    }
+
+    public function test_user_avatar_renders_in_admin_topbar_and_supports_circular_position_editor(): void
+    {
+        $owner = User::factory()->create(['avatar' => null]);
+        $owner->assignRole('Owner');
+        $this->actingAs($owner);
+
+        $this->assertNull($owner->getFilamentAvatarUrl());
+
+        $owner->update(['avatar' => 'images/owner-photo.jpg']);
+        $this->assertSame(asset('storage/images/owner-photo.jpg'), $owner->fresh()->getFilamentAvatarUrl());
+        $this->assertSame(asset('storage/images/owner-photo.jpg'), Filament::getUserAvatarUrl($owner->fresh()));
+
+        $this->get(Dashboard::getUrl())
+            ->assertOk()
+            ->assertSee('storage/images/owner-photo.jpg', false);
+
+        $avatarField = ResourceFields::image('avatar');
+        $this->assertTrue($avatarField->hasImageEditor());
+        $this->assertTrue($avatarField->hasCircleCropper());
+        $this->assertTrue($avatarField->shouldAutomaticallyOpenImageEditorForAspectRatio());
+        $this->assertSame(2, $avatarField->getImageEditorMode());
+        $this->assertNotContains('image/svg+xml', $avatarField->getAcceptedFileTypes() ?? []);
+
+        // Clearing an existing avatar forces a full shell refresh so the persisted topbar avatar resets.
+        $clearSave = Livewire::test(AccountSecurity::class)->fillForm(['avatar' => null])->call('save')->assertHasNoFormErrors();
+        $this->assertNull($owner->fresh()->avatar);
+        $this->assertSame(AccountSecurity::getUrl(), $clearSave->effects['redirect'] ?? null);
+        $this->assertFalse((bool) ($clearSave->effects['redirectUsingNavigate'] ?? false));
+    }
+
+    public function test_unified_profile_and_security_page_uses_full_shell_and_preserves_guards(): void
+    {
+        $owner = User::factory()->create(['avatar' => 'images/security-avatar.jpg']);
+        $owner->assignRole('Owner');
+        $this->actingAs($owner);
+
+        $this->assertFalse(AccountSecurity::isSimple());
+        $this->get('/admin/my-profile')->assertRedirect('/admin/profile');
+
+        $html = $this->get('/admin/profile')
+            ->assertOk()
+            ->assertSee('fi-main-sidebar', false)
+            ->assertDontSee('fi-simple-layout', false)
+            ->assertSee(__('ui.profile_security'))
+            ->assertSee(__('ui.security_credentials'))
+            ->assertSee(__('ui.profile_public'))
+            ->assertSee(__('ui.security_password'))
+            ->assertSee(__('ui.security_mfa'))
+            ->assertSee(__('ui.security_summary'))
+            ->assertSee(__('ui.security_mfa_inactive'))
+            ->assertSee('fi-fo-file-upload-editor-circle-cropper', false)
+            ->assertSee('storage/images/security-avatar.jpg', false)
+            ->getContent();
+        $this->assertStringContainsString('gv-mfa-actions', $html);
+        $this->assertStringContainsString('data-lpignore="true"', $html);
+        $this->assertStringContainsString(__('ui.password_new_placeholder'), $html);
+        $this->assertStringContainsString(__('ui.password_confirm_placeholder'), $html);
+
+        $owner->saveAppAuthenticationSecret('SUPERSECRETKEY123');
+        $owner->saveAppAuthenticationRecoveryCodes(['hash-one', 'hash-two']);
+
+        $this->get('/admin/profile')
+            ->assertOk()
+            ->assertSee(__('ui.security_mfa_active'))
+            ->assertSee(__('ui.security_recovery_remaining', ['count' => 2]))
+            ->assertDontSee('SUPERSECRETKEY123')
+            ->assertDontSee('hash-one');
+
+        // Public profile fields save cleanly on the unified page.
+        Livewire::test(AccountSecurity::class)
+            ->fillForm([
+                'bio' => 'Penulis dan pengembang platform.',
+                'website' => 'https://gavreka.test',
+                'github' => 'https://github.com/gavreka',
+                'linkedin' => 'https://linkedin.com/in/gavreka',
+            ])
+            ->call('save')
+            ->assertHasNoFormErrors();
+        $this->assertSame('Penulis dan pengembang platform.', $owner->fresh()->bio);
+        $this->assertSame('https://gavreka.test', $owner->fresh()->website);
+
+        // Password change requires valid current password and updates the password hash cleanly.
+        Livewire::test(AccountSecurity::class)
+            ->fillForm([
+                'name' => $owner->name,
+                'email' => $owner->email,
+                'password' => 'new-secure-password-123',
+                'passwordConfirmation' => 'new-secure-password-123',
+                'currentPassword' => 'wrong-password',
+            ])
+            ->call('save')
+            ->assertHasFormErrors(['currentPassword']);
+
+        Livewire::test(AccountSecurity::class)
+            ->fillForm([
+                'name' => $owner->name,
+                'email' => $owner->email,
+                'password' => 'new-secure-password-123',
+                'passwordConfirmation' => 'new-secure-password-123',
+                'currentPassword' => 'password',
+            ])
+            ->call('save')
+            ->assertHasNoFormErrors();
+        $this->assertTrue(Hash::check('new-secure-password-123', $owner->fresh()->password));
+    }
+
+    public function test_admin_buttons_carry_consistent_action_icons_across_forms_and_settings(): void
+    {
+        $owner = User::factory()->create();
+        $owner->assignRole('Owner');
+        $this->actingAs($owner);
+
+        $settingsHtml = $this->get(SiteSettingsPage::getUrl())->assertOk()->getContent();
+        $this->assertMatchesRegularExpression('#<button[^>]*type="submit"[^>]*>.*?<svg[^>]*>.*?</svg>.*?'.preg_quote(__('admin.save'), '#').'#s', $settingsHtml);
+
+        $createHtml = $this->get('/admin/navigation-items/create')->assertOk()->getContent();
+        $this->assertMatchesRegularExpression('#<button[^>]*type="submit"[^>]*>.*?<svg[^>]*>.*?</svg>.*?'.preg_quote(__('admin.save'), '#').'#s', $createHtml);
+
+        auth()->logout();
+        $recoveryHtml = $this->get('/admin/account-recovery')->assertOk()->getContent();
+        $this->assertMatchesRegularExpression('#<button[^>]*type="submit"[^>]*>.*?<svg[^>]*>.*?</svg>.*?'.preg_quote(__('security.recovery_submit'), '#').'#s', $recoveryHtml);
     }
 }

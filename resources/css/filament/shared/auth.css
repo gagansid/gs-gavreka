@@ -26,6 +26,24 @@
     text-align: right;
 }
 
+.fi-auth-shell .gv-auth-recovery-link {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    margin-top: 16px;
+    padding-top: 14px;
+    border-top: 1px solid var(--site-border);
+    font-size: 12.5px;
+    color: var(--site-muted);
+}
+
+.dark .fi-auth-shell .gv-auth-recovery-link {
+    border-top-color: var(--border-color);
+    color: var(--text-muted);
+}
+
 /* Logo sudah di panel brand (layar lebar); di HP logo Filament tetap tampil di kartu */
 @media (min-width: 900px) {
     .fi-auth-shell .fi-simple-header .fi-logo {

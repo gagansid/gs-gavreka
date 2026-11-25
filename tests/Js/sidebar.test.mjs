@@ -38,3 +38,46 @@ test('persisted excessive widths are clamped and initialization is idempotent',(
     assert.equal(s.events.keydown,original);
     s.events.dblclick();assert.equal(s.style['--sidebar-width'],'252px');
 });
+test('spa swap preserves head width style, desktop open state, collapsed groups, and scroll position',()=>{
+    const style={},documentEvents={},headChildren=[];
+    let navScrollTop=140,sidebarOpen=true,cloakRemoved=false,mainOpen=false;
+    const collapsedItems={style:{}};
+    const openItems={style:{}};
+    const groups=[
+        {dataset:{groupLabel:'Konten'},classList:{classes:new Set(),add(c){this.classes.add(c);}},querySelector:()=>collapsedItems},
+        {dataset:{groupLabel:'Sistem'},classList:{classes:new Set(),add(c){this.classes.add(c);}},querySelector:()=>openItems},
+    ];
+    const sidebar={
+        classList:{contains:c=>c==='fi-sidebar-open'&&sidebarOpen,toggle:(c,v)=>{if(c==='fi-sidebar-open')sidebarOpen=Boolean(v);}},
+        removeAttribute:a=>{if(a==='x-cloak')cloakRemoved=true;},
+        querySelectorAll:()=>groups,
+    };
+    const main={classList:{toggle:(c,v)=>{if(c==='fi-main-ctn-sidebar-open')mainOpen=Boolean(v);}}};
+    const nav={get scrollTop(){return navScrollTop;},set scrollTop(v){navScrollTop=v;}};
+    const head={appendChild:el=>{el.isConnected=true;headChildren.push(el);}};
+    const window={innerWidth:1440,addEventListener(){},Alpine:{store:()=>({isOpen:true})}};
+    const document={
+        head,
+        body:{style:{setProperty:(k,v)=>style[k]=v},classList:{add(){},remove(){}}},
+        createElement:()=>({id:'',textContent:'',isConnected:false}),
+        getElementById:id=>headChildren.find(el=>el.id===id)||null,
+        querySelector:sel=>sel==='#fi-main-sidebar'?sidebar:sel==='.fi-main-ctn'?main:sel==='.fi-main-sidebar .fi-sidebar-nav'?nav:null,
+        querySelectorAll:()=>[],
+        addEventListener:(k,v)=>documentEvents[k]=v,
+    };
+    vm.runInNewContext(source,{window,document,localStorage:{getItem:k=>k==='gavreka.sidebar.width'?'280':k==='filament:sidebar:collapsed_groups'?'["Konten"]':null,setItem(){}}});
+    assert.equal(headChildren.length,1);
+    assert.equal(headChildren[0].textContent,':root{--sidebar-width:280px}');
+    let onSwap;
+    documentEvents['livewire:navigating']({detail:{onSwap:fn=>{onSwap=fn;}}});
+    sidebarOpen=false;navScrollTop=0;
+    onSwap();
+    assert.equal(cloakRemoved,true);
+    assert.equal(sidebarOpen,true);
+    assert.equal(mainOpen,true);
+    assert.equal(navScrollTop,140);
+    assert.equal(groups[0].classList.classes.has('fi-collapsed'),true);
+    assert.equal(collapsedItems.style.display,'none');
+    assert.equal(groups[1].classList.classes.has('fi-collapsed'),false);
+    assert.equal(openItems.style.display,undefined);
+});

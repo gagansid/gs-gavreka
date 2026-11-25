@@ -23,7 +23,19 @@ class ActivityResource extends Resource
 
     protected static string|\BackedEnum|null $navigationIcon = 'heroicon-o-clock';
 
-    public const EVENTS = ['created', 'updated', 'deleted', 'restored', 'force_deleted', 'relations_updated'];
+    public const EVENTS = [
+        'created',
+        'updated',
+        'deleted',
+        'restored',
+        'force_deleted',
+        'relations_updated',
+        'email_verified',
+        'phone_verified',
+        'recovery_codes_generated',
+        'recovery_code_used',
+        'account_recovered',
+    ];
 
     public static function getModelLabel(): string
     {
@@ -60,7 +72,11 @@ class ActivityResource extends Resource
     public static function eventTone(?string $event): string
     {
         return match ($event) {
-            'created', 'restored' => 'success', 'deleted', 'force_deleted' => 'danger', 'relations_updated' => 'primary', default => 'info'
+            'created', 'restored', 'email_verified', 'phone_verified' => 'success',
+            'deleted', 'force_deleted' => 'danger',
+            'recovery_code_used', 'account_recovered' => 'warning',
+            'relations_updated', 'recovery_codes_generated' => 'primary',
+            default => 'info',
         };
     }
 

@@ -23,9 +23,11 @@ class SiteSettings
         return Cache::remember('gavreka.settings', 300, fn () => Setting::where('is_secret', false)->get()->pluck('value', 'key')->all());
     }
 
+    public const SECRET_KEYS = ['smtp_password', 'turnstile_secret_key', 'whatsapp_token'];
+
     public function get(string $key, mixed $default = null): mixed
     {
-        if (in_array($key, ['smtp_password', 'turnstile_secret_key'], true)) {
+        if (in_array($key, self::SECRET_KEYS, true)) {
             return Setting::where('key', $key)->first()?->value ?? $default;
         }
 
@@ -34,6 +36,6 @@ class SiteSettings
 
     public function put(string $key, mixed $value, string $group = 'general', bool $secret = false): void
     {
-        Setting::updateOrCreate(['key' => $key], ['group' => $group, 'value' => $value, 'is_secret' => $secret || in_array($key, ['smtp_password', 'turnstile_secret_key'], true)]);
+        Setting::updateOrCreate(['key' => $key], ['group' => $group, 'value' => $value, 'is_secret' => $secret || in_array($key, self::SECRET_KEYS, true)]);
     }
 }

@@ -7,6 +7,7 @@ use App\Services\UserReferences;
 use Filament\Auth\MultiFactor\App\Contracts\HasAppAuthentication;
 use Filament\Auth\MultiFactor\App\Contracts\HasAppAuthenticationRecovery;
 use Filament\Models\Contracts\FilamentUser;
+use Filament\Models\Contracts\HasAvatar;
 use Filament\Panel;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -16,26 +17,46 @@ use Illuminate\Notifications\Notifiable;
 use Illuminate\Validation\ValidationException;
 use Spatie\Permission\Traits\HasRoles;
 
-class User extends Authenticatable implements FilamentUser, HasAppAuthentication, HasAppAuthenticationRecovery
+class User extends Authenticatable implements FilamentUser, HasAppAuthentication, HasAppAuthenticationRecovery, HasAvatar
 {
     use HasAudit, HasFactory, HasRoles, HasUuids, Notifiable, SoftDeletes;
 
     protected $attributes = ['is_active' => true, 'locale' => 'id'];
 
-    protected $fillable = ['name', 'email', 'password', 'locale', 'is_active', 'bio', 'avatar', 'website', 'github', 'linkedin'];
+    protected $fillable = ['name', 'email', 'phone', 'password', 'locale', 'is_active', 'bio', 'avatar', 'website', 'github', 'linkedin'];
 
-    protected $hidden = ['password', 'remember_token', 'app_authentication_secret', 'app_authentication_recovery_codes'];
+    protected $hidden = ['password', 'remember_token', 'app_authentication_secret', 'app_authentication_recovery_codes', 'account_recovery_codes'];
 
     protected function casts(): array
     {
-        return ['email_verified_at' => 'datetime', 'password' => 'hashed', 'is_active' => 'boolean', 'app_authentication_secret' => 'encrypted', 'app_authentication_recovery_codes' => 'encrypted:array'];
+        return [
+            'email_verified_at' => 'datetime',
+            'phone_verified_at' => 'datetime',
+            'password' => 'hashed',
+            'is_active' => 'boolean',
+            'app_authentication_secret' => 'encrypted',
+            'app_authentication_recovery_codes' => 'encrypted:array',
+            'account_recovery_codes' => 'encrypted:array',
+            'account_recovery_codes_generated_at' => 'datetime',
+        ];
     }
 
     protected static function booted(): void
     {
+        static::saving(function ($user) {
+            if ($user->isDirty('phone')) {
+                $user->phone = filled($user->phone) ? (self::normalizePhone((string) $user->phone) ?? trim((string) $user->phone)) : null;
+            }
+        });
         static::updating(function ($user) {
             if ($user->isDirty('is_active') && ! $user->is_active && $user->isLastActiveOwner()) {
                 throw ValidationException::withMessages(['data.is_active' => __('workflow.owner_required')]);
+            }
+            if ($user->isDirty('email')) {
+                $user->email_verified_at = null;
+            }
+            if ($user->isDirty('phone')) {
+                $user->phone_verified_at = null;
             }
         });
         static::deleting(function ($user) {
@@ -97,6 +118,43 @@ class User extends Authenticatable implements FilamentUser, HasAppAuthentication
     public function saveAppAuthenticationRecoveryCodes(?array $codes): void
     {
         $this->forceFill(['app_authentication_recovery_codes' => $codes])->save();
+    }
+
+    public function getFilamentAvatarUrl(): ?string
+    {
+        return filled($this->avatar) ? asset('storage/'.ltrim($this->avatar, '/')) : null;
+    }
+
+    public static function normalizePhone(?string $raw): ?string
+    {
+        $cleaned = preg_replace('/[\s\-\(\)\.]+/', '', trim((string) $raw));
+        if ($cleaned === '' || $cleaned === null) {
+            return null;
+        }
+        if (str_starts_with($cleaned, '00')) {
+            $cleaned = '+'.substr($cleaned, 2);
+        } elseif (str_starts_with($cleaned, '0')) {
+            $cleaned = '+62'.substr($cleaned, 1);
+        } elseif (! str_starts_with($cleaned, '+') && preg_match('/^[1-9]\d{7,14}$/', $cleaned)) {
+            $cleaned = '+'.$cleaned;
+        }
+
+        return preg_match('/^\+[1-9]\d{7,14}$/', $cleaned) ? $cleaned : null;
+    }
+
+    public function hasVerifiedEmailAddress(): bool
+    {
+        return $this->email_verified_at !== null;
+    }
+
+    public function hasVerifiedPhone(): bool
+    {
+        return filled($this->phone) && $this->phone_verified_at !== null;
+    }
+
+    public function remainingAccountRecoveryCodesCount(): int
+    {
+        return count($this->account_recovery_codes ?? []);
     }
 
     public function canAccessPanel(Panel $panel): bool

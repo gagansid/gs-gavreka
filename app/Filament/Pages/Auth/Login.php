@@ -6,10 +6,12 @@ use App\Services\Turnstile;
 use Filament\Auth\Http\Responses\Contracts\LoginResponse;
 use Filament\Schemas\Components\Component;
 use Filament\Schemas\Components\Grid;
+use Filament\Schemas\Components\RenderHook;
 use Filament\Schemas\Components\View;
 use Filament\Schemas\Schema;
 use Filament\Support\Components\Attributes\Exposed;
 use Filament\Support\Icons\Heroicon;
+use Filament\View\PanelsRenderHook;
 
 class Login extends \Filament\Auth\Pages\Login
 {
@@ -25,6 +27,18 @@ class Login extends \Filament\Auth\Pages\Login
     public function getFormContentComponent(): Component
     {
         return parent::getFormContentComponent()->extraAttributes(['novalidate' => true]);
+    }
+
+    public function content(Schema $schema): Schema
+    {
+        return $schema->components([
+            RenderHook::make(PanelsRenderHook::AUTH_LOGIN_FORM_BEFORE),
+            $this->getFormContentComponent(),
+            $this->getMultiFactorChallengeFormContentComponent(),
+            View::make('filament.auth-recovery-link')
+                ->visible(fn (): bool => blank($this->userUndertakingMultiFactorAuthentication)),
+            RenderHook::make(PanelsRenderHook::AUTH_LOGIN_FORM_AFTER),
+        ]);
     }
 
     public function form(Schema $schema): Schema

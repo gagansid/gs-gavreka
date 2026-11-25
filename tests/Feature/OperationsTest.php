@@ -6,6 +6,7 @@ use App\Models\Post;
 use App\Models\PublicationStatus;
 use App\Models\Setting;
 use App\Models\User;
+use App\Services\AccountRecoveryCodes;
 use App\Services\LocalBackup;
 use App\Services\OperationalHealth;
 use App\Services\SiteSettings;
@@ -46,18 +47,20 @@ class OperationsTest extends TestCase
     {
         $owner = User::factory()->create();
         $owner->assignRole('Owner');
+        $recoveryCodes = app(AccountRecoveryCodes::class)->generate($owner);
         Setting::create(['key' => 'test_secret', 'value' => 'do-not-print', 'is_secret' => true, 'group' => 'security']);
         $backup = app(LocalBackup::class);
         $path = $backup->create();
         $result = $backup->verify($path);
         $this->assertSame(':memory:', $result['restored_to']);
         $this->assertSame(1, $result['counts']['users']);
-        $this->assertGreaterThan(0, $result['encrypted_values_checked']);
+        $this->assertGreaterThan(1, $result['encrypted_values_checked']);
         $this->assertSame('media fixture', file_get_contents($path.'/media/example.txt'));
         $this->assertSame(0600, fileperms($path.'/recovery.json') & 0777);
         $this->assertSame(0700, fileperms($path) & 0777);
         $this->assertSame(1, User::count());
         $this->assertStringNotContainsString('do-not-print', json_encode($result));
+        $this->assertStringNotContainsString($recoveryCodes[0], json_encode($result));
         $this->assertFileDoesNotExist($path.'/.env');
     }
 

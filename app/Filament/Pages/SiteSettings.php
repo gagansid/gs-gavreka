@@ -4,8 +4,11 @@ namespace App\Filament\Pages;
 
 use App\Filament\Shared\Concerns\HasIconBreadcrumbs;
 use App\Filament\Shared\ResourceFields;
+use App\Mail\TestEmailMail;
+use App\Models\User;
 use App\Services\SiteSettings as Settings;
 use App\Services\Turnstile;
+use App\Services\WhatsAppChannel;
 use App\Support\Color;
 use App\Support\UploadLimits;
 use Filament\Actions\Action;
@@ -21,9 +24,13 @@ use Filament\Pages\Page;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Components\Tabs;
 use Filament\Schemas\Components\Tabs\Tab;
+use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Components\Utilities\Set;
 use Filament\Schemas\Components\View;
 use Filament\Schemas\Schema;
+use Filament\Support\Enums\Width;
+use Filament\Support\Facades\FilamentView;
+use Filament\Support\Icons\Heroicon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Lang;
 use Illuminate\Support\Facades\Mail;
@@ -43,11 +50,13 @@ class SiteSettings extends Page implements HasForms
 
     public ?array $data = [];
 
+    private const SECRET_FIELDS = ['smtp_password', 'turnstile_secret_key', 'whatsapp_token'];
+
     private const GROUPS = [
         'appearance' => ['primary_color', 'sidebar_color', 'accent_color', 'public_primary_color', 'logo', 'favicon', 'theme_mode'],
         'general' => ['site_name', 'tagline_id', 'tagline_en', 'hero_title_id', 'hero_title_en', 'hero_desc_id', 'hero_desc_en', 'contact_email', 'social_github', 'social_instagram', 'social_linkedin', 'timezone', 'posts_per_page', 'upload_max_kb', 'media_types', 'image_max_dimension', 'date_format', 'time_format', 'seo_description_id', 'seo_description_en', 'share_image', 'search_indexing', 'maintenance', 'maintenance_message_id', 'maintenance_message_en', 'trash_retention_days', 'audit_retention_days', 'analytics_retention_days'],
-        'security' => ['require_2fa', 'turnstile_login_enabled', 'turnstile_contact_enabled', 'turnstile_site_key', 'turnstile_secret_key', 'turnstile_hostnames'],
-        'email' => ['mail_from_name', 'mail_from_address', 'smtp_host', 'smtp_port', 'smtp_username', 'smtp_password', 'smtp_scheme', 'notify_in_review', 'notify_needs_revision', 'notify_scheduled', 'notify_published'],
+        'security' => ['require_2fa', 'require_email_verification', 'require_phone_verification', 'turnstile_login_enabled', 'turnstile_contact_enabled', 'turnstile_site_key', 'turnstile_secret_key', 'turnstile_hostnames'],
+        'email' => ['mail_from_name', 'mail_from_address', 'smtp_host', 'smtp_port', 'smtp_username', 'smtp_password', 'smtp_scheme', 'whatsapp_provider', 'whatsapp_meta_phone_id', 'whatsapp_meta_version', 'whatsapp_meta_template', 'whatsapp_gateway_preset', 'whatsapp_gateway_url', 'whatsapp_waha_session', 'whatsapp_token', 'notify_in_review', 'notify_needs_revision', 'notify_scheduled', 'notify_published'],
     ];
 
     public static function canAccess(): bool
@@ -73,9 +82,14 @@ class SiteSettings extends Page implements HasForms
     public function mount(): void
     {
         $this->form->fill(array_replace(['media_types' => ['image/jpeg', 'image/png', 'image/webp']], app(Settings::class)->all()));
-        $this->data['smtp_password'] = null;
-        $this->data['turnstile_secret_key'] = null;
+        foreach (self::SECRET_FIELDS as $secret) {
+            $this->data[$secret] = null;
+        }
         $this->data['analytics_retention_days'] ??= 90;
+        $this->data['whatsapp_provider'] ??= 'none';
+        $this->data['whatsapp_meta_version'] ??= 'v21.0';
+        $this->data['whatsapp_gateway_preset'] ??= 'fonnte';
+        $this->data['whatsapp_waha_session'] ??= 'default';
     }
 
     public function form(Schema $schema): Schema
@@ -152,13 +166,18 @@ class SiteSettings extends Page implements HasForms
                 ], 'heroicon-o-photo'),
             ]),
             $tab('security', 'heroicon-o-shield-check', [
-                $section('mfa', [Toggle::make('require_2fa')->label(__('fields.require_2fa'))->helperText(__('fields.require_2fa_help'))->columnSpanFull()]),
+                $section('mfa', [
+                    Toggle::make('require_2fa')->label(__('fields.require_2fa'))->helperText(__('fields.require_2fa_help'))->columnSpanFull(),
+                    Toggle::make('require_email_verification')->label(__('fields.require_email_verification'))->helperText(__('fields.require_email_verification_help'))->columnSpanFull(),
+                    Toggle::make('require_phone_verification')->label(__('fields.require_phone_verification'))->helperText(__('fields.require_phone_verification_help'))->columnSpanFull(),
+                ], 'heroicon-o-lock-closed'),
                 Section::make(__('turnstile.title'))->description(__('turnstile.description'))
                     ->icon('heroicon-o-shield-check')->columns(2)->columnSpanFull()->schema([
                         Toggle::make('turnstile_login_enabled')->label(__('turnstile.login'))->default(false),
                         Toggle::make('turnstile_contact_enabled')->label(__('turnstile.contact'))->default(false),
                         TextInput::make('turnstile_site_key')->label('Site Key')->maxLength(255)->regex('/^[a-zA-Z0-9_-]+$/')->helperText(__('turnstile.site_help')),
-                        TextInput::make('turnstile_secret_key')->label('Secret Key')->password()->revealable()->maxLength(255)->regex('/^[a-zA-Z0-9_-]+$/')->helperText(__('turnstile.secret_help')),
+                        TextInput::make('turnstile_secret_key')->label('Secret Key')->password()->revealable()->autocomplete('new-password')->maxLength(255)->regex('/^[a-zA-Z0-9_-]+$/')->helperText(__('turnstile.secret_help'))
+                            ->extraInputAttributes(['readonly' => true, 'x-on:focus' => '$el.removeAttribute(\'readonly\')', 'x-on:pointerdown' => '$el.removeAttribute(\'readonly\')', 'data-lpignore' => 'true', 'data-1p-ignore' => 'true']),
                         Textarea::make('turnstile_hostnames')->label(__('turnstile.hostnames'))->rows(2)->maxLength(2000)->columnSpanFull()->helperText(__('turnstile.hostnames_help'))
                             ->rules([fn () => function ($attribute, $value, $fail) {
                                 foreach (Turnstile::hostnames((string) $value) as $host) {
@@ -174,9 +193,74 @@ class SiteSettings extends Page implements HasForms
                 $section('sender', [$input('mail_from_name'), $input('mail_from_address')->email()]),
                 $section('smtp', [
                     $input('smtp_host'), TextInput::make('smtp_port')->label(__('fields.smtp_port'))->numeric()->minValue(1)->maxValue(65535),
-                    $input('smtp_username'), $input('smtp_password')->password()->revealable()->helperText(__('fields.smtp_password_help')),
+                    $input('smtp_username'), $input('smtp_password')->password()->revealable()->autocomplete('new-password')->helperText(__('fields.smtp_password_help'))
+                        ->extraInputAttributes(['readonly' => true, 'x-on:focus' => '$el.removeAttribute(\'readonly\')', 'x-on:pointerdown' => '$el.removeAttribute(\'readonly\')', 'data-lpignore' => 'true', 'data-1p-ignore' => 'true']),
                     Select::make('smtp_scheme')->label(__('fields.smtp_scheme'))->options(['smtp' => 'SMTP / STARTTLS', 'smtps' => 'SMTPS'])->default('smtp'),
                 ]),
+                $section('whatsapp', [
+                    Select::make('whatsapp_provider')
+                        ->label(__('fields.whatsapp_provider'))
+                        ->options([
+                            'none' => __('security.whatsapp_provider_none'),
+                            'meta' => __('security.whatsapp_provider_meta'),
+                            'http' => __('security.whatsapp_provider_http'),
+                        ])
+                        ->default('none')
+                        ->live()
+                        ->columnSpanFull(),
+                    TextInput::make('whatsapp_meta_phone_id')
+                        ->label(__('fields.whatsapp_meta_phone_id'))
+                        ->maxLength(64)
+                        ->regex('/^[0-9]+$/')
+                        ->helperText(__('fields.whatsapp_meta_phone_id_help'))
+                        ->visible(fn (Get $get): bool => $get('whatsapp_provider') === 'meta'),
+                    TextInput::make('whatsapp_meta_version')
+                        ->label(__('fields.whatsapp_meta_version'))
+                        ->maxLength(16)
+                        ->default('v21.0')
+                        ->placeholder('v21.0')
+                        ->visible(fn (Get $get): bool => $get('whatsapp_provider') === 'meta'),
+                    TextInput::make('whatsapp_meta_template')
+                        ->label(__('fields.whatsapp_meta_template'))
+                        ->maxLength(128)
+                        ->helperText(__('fields.whatsapp_meta_template_help'))
+                        ->visible(fn (Get $get): bool => $get('whatsapp_provider') === 'meta')
+                        ->columnSpanFull(),
+                    Select::make('whatsapp_gateway_preset')
+                        ->label(__('fields.whatsapp_gateway_preset'))
+                        ->options([
+                            'fonnte' => 'Fonnte',
+                            'wablas' => 'Wablas',
+                            'waha' => 'WAHA (Self-hosted)',
+                            'generic' => __('security.whatsapp_preset_generic'),
+                        ])
+                        ->default('fonnte')
+                        ->live()
+                        ->visible(fn (Get $get): bool => $get('whatsapp_provider') === 'http'),
+                    TextInput::make('whatsapp_gateway_url')
+                        ->label(__('fields.whatsapp_gateway_url'))
+                        ->url()
+                        ->rules(['url:http,https'])
+                        ->maxLength(255)
+                        ->placeholder('https://api.fonnte.com/send')
+                        ->helperText(__('fields.whatsapp_gateway_url_help'))
+                        ->visible(fn (Get $get): bool => $get('whatsapp_provider') === 'http'),
+                    TextInput::make('whatsapp_waha_session')
+                        ->label(__('fields.whatsapp_waha_session'))
+                        ->maxLength(80)
+                        ->default('default')
+                        ->visible(fn (Get $get): bool => $get('whatsapp_provider') === 'http' && $get('whatsapp_gateway_preset') === 'waha'),
+                    TextInput::make('whatsapp_token')
+                        ->label(__('fields.whatsapp_token'))
+                        ->password()
+                        ->revealable()
+                        ->autocomplete('new-password')
+                        ->maxLength(512)
+                        ->helperText(__('fields.whatsapp_token_help'))
+                        ->extraInputAttributes(['readonly' => true, 'x-on:focus' => '$el.removeAttribute(\'readonly\')', 'x-on:pointerdown' => '$el.removeAttribute(\'readonly\')', 'data-lpignore' => 'true', 'data-1p-ignore' => 'true'])
+                        ->visible(fn (Get $get): bool => in_array($get('whatsapp_provider'), ['meta', 'http'], true))
+                        ->columnSpanFull(),
+                ], 'heroicon-o-chat-bubble-left-right'),
                 $section('notifications', [
                     Toggle::make('notify_in_review')->label(__('fields.review_notifications'))->default(true), Toggle::make('notify_needs_revision')->label(__('fields.revision_notifications'))->default(true),
                     Toggle::make('notify_scheduled')->label(__('fields.schedule_notifications'))->default(true), Toggle::make('notify_published')->label(__('fields.published_notifications'))->default(true),
@@ -189,55 +273,179 @@ class SiteSettings extends Page implements HasForms
     {
         abort_unless(static::canAccess(), 403);
         $data = $this->form->getState();
-        if (auth()->user()->can('settings.security.update') && (($data['turnstile_login_enabled'] ?? false) || ($data['turnstile_contact_enabled'] ?? false))) {
-            $errors = [];
+        $settings = app(Settings::class);
+        $user = auth()->user();
+        $errors = [];
+
+        if ($user->can('settings.security.update') && (($data['turnstile_login_enabled'] ?? false) || ($data['turnstile_contact_enabled'] ?? false))) {
             foreach (['turnstile_site_key', 'turnstile_hostnames', 'turnstile_secret_key'] as $key) {
                 $value = $data[$key] ?? null;
                 if ($key === 'turnstile_secret_key' && blank($value)) {
-                    $value = app(Settings::class)->get($key);
+                    $value = $settings->get($key);
                 }
                 if (blank($value)) {
                     $errors['data.'.$key] = __('turnstile.configuration_required');
                 }
             }
-            if ($errors) {
-                throw ValidationException::withMessages($errors);
+        }
+
+        if ($user->can('settings.email.update')) {
+            $waProvider = (string) ($data['whatsapp_provider'] ?? 'none');
+            $waToken = filled($data['whatsapp_token'] ?? null) ? (string) $data['whatsapp_token'] : (string) $settings->get('whatsapp_token', '');
+
+            if ($waProvider === 'meta') {
+                if (blank($data['whatsapp_meta_phone_id'] ?? null)) {
+                    $errors['data.whatsapp_meta_phone_id'] = __('security.whatsapp_config_required');
+                }
+                if ($waToken === '') {
+                    $errors['data.whatsapp_token'] = __('security.whatsapp_config_required');
+                }
+            } elseif ($waProvider === 'http') {
+                $url = trim((string) ($data['whatsapp_gateway_url'] ?? ''));
+                if ($url === '' || ! filter_var($url, FILTER_VALIDATE_URL)) {
+                    $errors['data.whatsapp_gateway_url'] = __('security.whatsapp_config_required');
+                }
+                if ($waToken === '') {
+                    $errors['data.whatsapp_token'] = __('security.whatsapp_config_required');
+                }
             }
         }
-        DB::transaction(function () use ($data) {
+
+        if ($user->can('settings.security.update')) {
+            if ((bool) ($data['require_email_verification'] ?? false)) {
+                $effectiveSmtp = $user->can('settings.email.update')
+                    ? ($data['smtp_host'] ?? null)
+                    : $settings->get('smtp_host');
+
+                if (blank($effectiveSmtp)) {
+                    $errors['data.require_email_verification'] = __('security.policy_email_requires_smtp');
+                } elseif (! $user instanceof User || ! $user->hasVerifiedEmailAddress()) {
+                    $errors['data.require_email_verification'] = __('security.policy_email_requires_self_verified');
+                }
+            }
+
+            if ((bool) ($data['require_phone_verification'] ?? false)) {
+                if (! $this->effectiveWhatsAppReady($data, $settings, $user)) {
+                    $errors['data.require_phone_verification'] = __('security.policy_phone_requires_whatsapp');
+                } elseif (! $user instanceof User || ! $user->hasVerifiedPhone()) {
+                    $errors['data.require_phone_verification'] = __('security.policy_phone_requires_self_verified');
+                }
+            }
+        }
+
+        if ($errors) {
+            throw ValidationException::withMessages($errors);
+        }
+
+        $themeKeys = ['primary_color', 'sidebar_color', 'accent_color', 'theme_mode'];
+        $beforeTheme = array_map(fn (string $key) => $settings->get($key), $themeKeys);
+        DB::transaction(function () use ($data, $settings, $user) {
             foreach (self::GROUPS as $group => $keys) {
-                if (! auth()->user()->can('settings.'.$group.'.update')) {
+                if (! $user->can('settings.'.$group.'.update')) {
                     continue;
-                }foreach ($keys as $key) {
+                }
+                foreach ($keys as $key) {
                     if (array_key_exists($key, $data)) {
-                        if (in_array($key, ['smtp_password', 'turnstile_secret_key'], true) && blank($data[$key])) {
+                        $isSecret = in_array($key, self::SECRET_FIELDS, true);
+                        if ($isSecret && blank($data[$key])) {
                             continue;
-                        }app(Settings::class)->put($key, $data[$key], $group, in_array($key, ['smtp_password', 'turnstile_secret_key'], true));
+                        }
+                        $settings->put($key, $data[$key], $group, $isSecret);
                     }
                 }
             }
         });
+        $afterTheme = array_map(fn (string $key) => $settings->get($key), $themeKeys);
         Notification::make()->title(__('admin.saved'))->success()->send();
-        $this->redirect(static::getUrl());
+        $url = static::getUrl();
+        $this->redirect($url, navigate: $beforeTheme === $afterTheme && FilamentView::hasSpaMode($url));
     }
 
     protected function getHeaderActions(): array
     {
         return [
-            Action::make('reset')->label(__('admin.reset'))->icon('heroicon-o-arrow-path')->color('gray')->visible(fn () => auth()->user()->can('settings.appearance.update'))->requiresConfirmation()->action(function () {
-                foreach (['primary_color' => '#2d4282', 'sidebar_color' => '#2d4282', 'accent_color' => '#b8c0d4', 'public_primary_color' => '#2d4282'] as $k => $v) {
-                    app(Settings::class)->put($k, $v, 'appearance');
-                }$this->redirect(static::getUrl());
-            }),
-            Action::make('test_email')->label(__('fields.test_email'))->icon('heroicon-o-paper-airplane')->color('gray')->visible(fn () => auth()->user()->can('settings.email.update'))->requiresConfirmation()->action(function () {
-                try {
-                    Mail::raw('Gavreka: konfigurasi email berhasil digunakan.', fn ($m) => $m->to(auth()->user()->email)->subject('Gavreka — email test'));
-                    Notification::make()->title(__('fields.test_email_sent'))->success()->send();
-                } catch (\Throwable $e) {
-                    report($e);
-                    Notification::make()->title(__('fields.test_email_failed'))->danger()->send();
-                }
-            }),
+            Action::make('reset')->label(__('admin.reset'))->icon(Heroicon::OutlinedArrowPath)->color('gray')->visible(fn () => auth()->user()->can('settings.appearance.update'))->requiresConfirmation()
+                ->modalSubmitAction(fn (Action $action) => $action->icon(Heroicon::OutlinedArrowPath))->action(function () {
+                    $themeKeys = ['primary_color', 'sidebar_color', 'accent_color'];
+                    $beforeTheme = array_map(fn (string $key) => app(Settings::class)->get($key), $themeKeys);
+                    foreach (['primary_color' => '#2d4282', 'sidebar_color' => '#2d4282', 'accent_color' => '#b8c0d4', 'public_primary_color' => '#2d4282'] as $k => $v) {
+                        app(Settings::class)->put($k, $v, 'appearance');
+                    }
+                    $afterTheme = array_map(fn (string $key) => app(Settings::class)->get($key), $themeKeys);
+                    $url = static::getUrl();
+                    $this->redirect($url, navigate: $beforeTheme === $afterTheme && FilamentView::hasSpaMode($url));
+                }),
+            Action::make('test_email')->label(__('fields.test_email'))->icon(Heroicon::OutlinedPaperAirplane)->color('gray')->visible(fn () => auth()->user()->can('settings.email.update'))->requiresConfirmation()
+                ->modalSubmitAction(fn (Action $action) => $action->icon(Heroicon::OutlinedPaperAirplane))->action(function () {
+                    try {
+                        /** @var User $user */
+                        $user = auth()->user();
+                        Mail::to($user->email)->send(new TestEmailMail($user));
+                        Notification::make()->title(__('fields.test_email_sent'))->success()->send();
+                    } catch (\Throwable $e) {
+                        report($e);
+                        Notification::make()->title(__('fields.test_email_failed'))->danger()->send();
+                    }
+                }),
+            Action::make('test_whatsapp')
+                ->label(__('fields.test_whatsapp'))
+                ->icon(Heroicon::OutlinedChatBubbleLeftRight)
+                ->color('gray')
+                ->visible(fn () => auth()->user()->can('settings.email.update'))
+                ->modalWidth(Width::Medium)
+                ->modalIcon(Heroicon::OutlinedChatBubbleLeftRight)
+                ->modalHeading(__('fields.test_whatsapp'))
+                ->modalDescription(__('security.whatsapp_test_modal_desc'))
+                ->modalSubmitAction(fn (Action $action) => $action->icon(Heroicon::OutlinedPaperAirplane))
+                ->schema([
+                    TextInput::make('phone')
+                        ->label(__('admin.fields.phone'))
+                        ->tel()
+                        ->required()
+                        ->maxLength(32)
+                        ->default(fn (): ?string => auth()->user()?->phone)
+                        ->placeholder('+62 812 3456 7890')
+                        ->prefixIcon(Heroicon::OutlinedDevicePhoneMobile)
+                        ->rule(fn () => function (string $attribute, mixed $value, \Closure $fail): void {
+                            if (User::normalizePhone((string) $value) === null) {
+                                $fail(__('security.phone_invalid'));
+                            }
+                        }),
+                ])
+                ->action(function (array $data): void {
+                    if (app(WhatsAppChannel::class)->sendTest((string) $data['phone'])) {
+                        Notification::make()->title(__('fields.test_whatsapp_sent'))->success()->send();
+
+                        return;
+                    }
+
+                    Notification::make()->title(__('fields.test_whatsapp_failed'))->danger()->send();
+                }),
         ];
+    }
+
+    private function effectiveWhatsAppReady(array $data, Settings $settings, User $user): bool
+    {
+        if (! $user->can('settings.email.update')) {
+            return app(WhatsAppChannel::class)->available();
+        }
+
+        $provider = (string) ($data['whatsapp_provider'] ?? $settings->get('whatsapp_provider', 'none'));
+        $token = filled($data['whatsapp_token'] ?? null) ? (string) $data['whatsapp_token'] : (string) $settings->get('whatsapp_token', '');
+        if ($token === '') {
+            return false;
+        }
+
+        if ($provider === 'meta') {
+            return filled($data['whatsapp_meta_phone_id'] ?? $settings->get('whatsapp_meta_phone_id'));
+        }
+
+        if ($provider === 'http') {
+            $url = trim((string) ($data['whatsapp_gateway_url'] ?? $settings->get('whatsapp_gateway_url', '')));
+
+            return $url !== '' && (bool) filter_var($url, FILTER_VALIDATE_URL);
+        }
+
+        return false;
     }
 }
