@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Admin\VerifyEmailLinkController;
+use App\Http\Controllers\Client\ClientInvitationController;
 use App\Http\Controllers\Website\DiscoveryController;
 use App\Http\Controllers\Website\PreviewController;
 use App\Http\Controllers\Website\SiteController;
@@ -32,10 +33,30 @@ if ($adminDomain !== null) {
     $registerAdminRoutes();
 }
 
-if ($clientDomain !== null) {
-    Route::domain($clientDomain)->group(function (): void {
+$registerClientRoutes = function () use ($clientDomain): void {
+    $invitePrefix = $clientDomain !== null ? '/invite/{token}' : '/client/invite/{token}';
+
+    Route::get($invitePrefix, [ClientInvitationController::class, 'show'])
+        ->middleware('throttle:client-invite')
+        ->name('client.invite.show');
+
+    Route::post($invitePrefix, [ClientInvitationController::class, 'accept'])
+        ->middleware('throttle:client-invite')
+        ->name('client.invite.accept');
+
+    Route::post($invitePrefix.'/switch', [ClientInvitationController::class, 'switchAccount'])
+        ->middleware('throttle:client-invite')
+        ->name('client.invite.switch');
+
+    if ($clientDomain !== null) {
         Route::get('/robots.txt', [DiscoveryController::class, 'disallowRobots']);
-    });
+    }
+};
+
+if ($clientDomain !== null) {
+    Route::domain($clientDomain)->group($registerClientRoutes);
+} else {
+    $registerClientRoutes();
 }
 
 $registerPublicRoutes = function (): void {

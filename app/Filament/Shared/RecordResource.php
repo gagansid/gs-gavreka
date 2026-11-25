@@ -29,6 +29,8 @@ class RecordResource extends Resource
             'NavigationItem' => Heroicon::OutlinedBars3,
             'ContactMessage' => Heroicon::OutlinedEnvelope,
             'ContactStatus' => Heroicon::OutlinedInboxStack,
+            'BuyerProfile' => Heroicon::OutlinedBuildingOffice2,
+            'ClientInvitation' => Heroicon::OutlinedEnvelopeOpen,
             'ClientProjectStatus' => Heroicon::OutlinedBriefcase,
             'ClientPaymentStatus' => Heroicon::OutlinedBanknotes,
             'PublicationStatusTransition','ClientProjectStatusTransition' => Heroicon::OutlinedArrowsRightLeft,
@@ -103,6 +105,7 @@ class RecordResource extends Resource
     {
         return __(match (static::prefix()) {
             'posts','projects','pages','media' => 'admin.content',
+            'buyers','client_invitations','client_projects','client_payments','client_reviews' => 'admin.client_projects',
             'taxonomy' => 'ui.taxonomy',
             'statuses' => 'ui.publishing',
             default => 'admin.management',
@@ -111,7 +114,7 @@ class RecordResource extends Resource
 
     public static function getNavigationSort(): ?int
     {
-        return array_search(class_basename(static::getModel()), ['Post', 'Project', 'Page', 'NavigationItem', 'Media', 'Category', 'Tag', 'PublicationStatus', 'PublicationStatusTransition', 'ProjectStatus', 'ContactStatus', 'ClientProjectStatus', 'ClientProjectStatusTransition', 'ClientPaymentStatus', 'ContactMessage', 'User', 'Role'], true) ?: 0;
+        return array_search(class_basename(static::getModel()), ['Post', 'Project', 'Page', 'NavigationItem', 'Media', 'BuyerProfile', 'ClientInvitation', 'Category', 'Tag', 'PublicationStatus', 'PublicationStatusTransition', 'ProjectStatus', 'ContactStatus', 'ClientProjectStatus', 'ClientProjectStatusTransition', 'ClientPaymentStatus', 'ContactMessage', 'User', 'Role'], true) ?: 0;
     }
 
     public static function getModelLabel(): string

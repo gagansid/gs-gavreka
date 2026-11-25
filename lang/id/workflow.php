@@ -29,6 +29,10 @@ return [
         'project_membership' => 'keanggotaan proyek',
         'contact_assignment' => 'penanggung jawab pesan kontak',
         'revisions' => 'riwayat versi konten',
+        'buyer_profile' => 'profil buyer',
+        'buyer_handler' => 'penugasan PIC buyer',
+        'client_invitations' => 'riwayat undangan buyer',
+        'client_project_buyers' => 'keanggotaan buyer proyek klien',
         'audit' => 'kolom audit pembuat/pengubah/penghapus data',
     ],
 ];

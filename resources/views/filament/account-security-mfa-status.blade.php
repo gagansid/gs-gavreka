@@ -11,5 +11,5 @@
             <span class="gv-mfa-recovery-pill">{{ __('ui.security_recovery_remaining', ['count' => $recoveryCount]) }}</span>
         @endif
     </div>
-    <p class="gv-mfa-status-copy">{{ $enabled ? __('ui.security_mfa_active_help') : __('ui.security_mfa_inactive_help') }}</p>
+    <p class="gv-mfa-status-copy">{{ $enabled ? ($activeHelp ?? __('ui.security_mfa_active_help')) : ($inactiveHelp ?? __('ui.security_mfa_inactive_help')) }}</p>
 </div>

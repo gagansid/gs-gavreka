@@ -3,10 +3,13 @@
 namespace App\Services;
 
 use App\Models\Activity;
+use App\Models\BuyerProfile;
 use App\Models\Category;
+use App\Models\ClientInvitation;
 use App\Models\ClientInvitationStatus;
 use App\Models\ClientMilestoneStatus;
 use App\Models\ClientPaymentStatus;
+use App\Models\ClientProjectBuyer;
 use App\Models\ClientProjectStatus;
 use App\Models\ClientProjectStatusTransition;
 use App\Models\ContactMessage;
@@ -40,6 +43,7 @@ class Retention
     /** Children before parents and content before masters, so freed masters can be pruned in the same run. */
     public const TRASH_MODELS = [
         PostTranslation::class, ProjectTranslation::class, PageTranslation::class, PublicationStatusTransition::class, ClientProjectStatusTransition::class,
+        ClientProjectBuyer::class, ClientInvitation::class, BuyerProfile::class,
         Post::class, Project::class, Page::class, NavigationItem::class, ContactReply::class, ContactMessage::class, Media::class,
         Tag::class, Category::class, PublicationStatus::class, ProjectStatus::class, ContactStatus::class,
         ClientInvitationStatus::class, ClientProjectStatus::class, ClientMilestoneStatus::class, ClientPaymentStatus::class,

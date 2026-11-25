@@ -7,5 +7,6 @@
 @import '../shared/gavreka.css';
 @source '../../../../app/Filament/**/*';
 @source '../../../../resources/views/filament/**/*';
+@source '../../../../resources/views/client/**/*';
 @source '../../../../resources/views/vendor/**/*';
 @source '../../../../resources/views/components/ui/**/*';

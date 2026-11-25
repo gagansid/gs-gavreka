@@ -39,8 +39,26 @@ final class RoleAssignments
         return Role::with('permissions')->whereIn('id', $changed)->get()->reject(fn (Role $role) => self::canAssign($role))->pluck('name')->values()->all();
     }
 
+    /** @param array<int, string|int> $selected */
+    public static function hasMixedPortalAndInternalRoles(array $selected): bool
+    {
+        $ids = array_values(array_unique(array_map('strval', $selected)));
+        if (count($ids) < 2) {
+            return false;
+        }
+
+        $roles = Role::with('permissions')->whereIn('id', $ids)->get();
+        $hasInternal = $roles->contains(fn (Role $role): bool => $role->permissions->contains('name', 'dashboard.access'));
+        $hasBuyerPortal = $roles->contains(fn (Role $role): bool => $role->permissions->contains('name', 'client_portal.access'));
+
+        return $hasInternal && $hasBuyerPortal;
+    }
+
     public static function sync(User $user, array $selected): void
     {
+        if (self::hasMixedPortalAndInternalRoles($selected)) {
+            throw ValidationException::withMessages(['data.roles' => __('client.role_mix_forbidden')]);
+        }
         if ($locked = self::lockedChanges($user, $selected)) {
             throw ValidationException::withMessages(['data.roles' => __('workflow.role_assign_denied', ['roles' => implode(', ', $locked)])]);
         }

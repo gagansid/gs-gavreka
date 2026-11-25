@@ -57,6 +57,7 @@ final class AdminDefaults
         'sendEmailVerification' => Heroicon::OutlinedPaperAirplane, 'verifyEmailCode' => Heroicon::OutlinedCheckCircle,
         'sendWhatsAppVerification' => Heroicon::OutlinedChatBubbleLeftRight, 'verifyWhatsAppCode' => Heroicon::OutlinedCheckCircle,
         'generateAccountRecoveryCodes' => Heroicon::OutlinedKey,
+        'inviteBuyer' => Heroicon::OutlinedPaperAirplane, 'resend' => Heroicon::OutlinedPaperAirplane, 'revoke' => Heroicon::OutlinedNoSymbol,
         'confirm' => Heroicon::OutlinedCheck, 'back' => Heroicon::OutlinedArrowLeft,
         // Repeater/builder "add item" buttons.
         'add' => Heroicon::OutlinedPlus, 'addBetween' => Heroicon::OutlinedPlus,

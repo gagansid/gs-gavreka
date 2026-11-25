@@ -30,5 +30,7 @@ return Application::configure(basePath: dirname(__DIR__))
             'data.whatsapp_token',
             'recovery_code',
             'data.recovery_code',
+            'token',
+            'plain_url',
         ]);
     })->create();

@@ -4,12 +4,16 @@ namespace App\Providers;
 
 use App\Filament\Shared\AdminDefaults;
 use App\Filament\Shared\Icons;
+use App\Models\BuyerProfile;
+use App\Models\ClientInvitation;
 use App\Models\ContactMessage;
 use App\Models\PostTranslation;
 use App\Models\ProjectTranslation;
 use App\Models\WebsiteVisit;
 use App\Observers\ContactMessageObserver;
 use App\Observers\PublishingObserver;
+use App\Policies\BuyerProfilePolicy;
+use App\Policies\ClientInvitationPolicy;
 use App\Policies\RecordPolicy;
 use App\Policies\WebsiteVisitPolicy;
 use App\Services\Analytics\VisitRecorder;
@@ -40,8 +44,12 @@ class AppServiceProvider extends ServiceProvider
             Limit::perMinute(5)->by('minute:'.VisitRecorder::hash((string) $request->ip())),
             Limit::perDay(20)->by('day:'.VisitRecorder::hash((string) $request->ip())),
         ]);
+        RateLimiter::for('client-login', fn (Request $request) => Limit::perMinute(5)->by('client-login:'.VisitRecorder::hash((string) $request->ip())));
+        RateLimiter::for('client-invite', fn (Request $request) => Limit::perMinute(20)->by('client-invite:'.VisitRecorder::hash((string) $request->ip())));
         ContactMessage::observe(ContactMessageObserver::class);
         Gate::policy(WebsiteVisit::class, WebsiteVisitPolicy::class);
+        Gate::policy(BuyerProfile::class, BuyerProfilePolicy::class);
+        Gate::policy(ClientInvitation::class, ClientInvitationPolicy::class);
         PostTranslation::observe(PublishingObserver::class);
         ProjectTranslation::observe(PublishingObserver::class);
 

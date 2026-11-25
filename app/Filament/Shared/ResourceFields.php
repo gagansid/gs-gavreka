@@ -382,6 +382,11 @@ class ResourceFields
                 Select::make('roles')->label(__('admin.roles'))->relationship('roles', 'name')->multiple()->preload()->required()
                     ->disabled(fn () => ! auth()->user()->can('access.update'))->dehydrated(fn () => auth()->user()->can('access.update'))
                     ->rule(fn ($record) => function (string $attribute, $value, \Closure $fail) use ($record) {
+                        if (RoleAssignments::hasMixedPortalAndInternalRoles((array) $value)) {
+                            $fail(__('client.role_mix_forbidden'));
+
+                            return;
+                        }
                         if ($locked = RoleAssignments::lockedChanges($record, (array) $value)) {
                             $fail(__('workflow.role_assign_denied', ['roles' => implode(', ', $locked)]));
                         }

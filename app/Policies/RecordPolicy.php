@@ -21,6 +21,7 @@ class RecordPolicy
             'Post','PostTranslation' => 'posts', 'Project','ProjectTranslation' => 'projects',
             'Category','Tag' => 'taxonomy','PublicationStatus','ProjectStatus','ContactStatus','PublicationStatusTransition','ClientInvitationStatus','ClientProjectStatus','ClientProjectStatusTransition','ClientMilestoneStatus','ClientPaymentStatus' => 'statuses',
             'Page','PageTranslation','NavigationItem' => 'pages','ContactMessage','ContactReply' => 'messages','Activity' => 'audit',
+            'BuyerProfile' => 'buyers','ClientInvitation' => 'client_invitations',
             'Role','Permission' => 'access','Setting' => 'settings','Media' => 'media','User' => 'users', default => 'restricted',
         };
     }

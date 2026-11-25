@@ -23,6 +23,10 @@ class EnforceDomainSurface
             abort(404);
         }
 
+        if (SurfaceDomains::isPublicHost($request) && SurfaceDomains::clientDomain() !== null && $request->is('client', 'client/*')) {
+            abort(404);
+        }
+
         $response = $next($request);
 
         if (SurfaceDomains::isPrivateSurface($request) && ! $response->headers->has('X-Robots-Tag')) {

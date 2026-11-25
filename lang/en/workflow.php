@@ -29,6 +29,10 @@ return [
         'project_membership' => 'project membership',
         'contact_assignment' => 'contact message assignee',
         'revisions' => 'content version history',
+        'buyer_profile' => 'buyer profile',
+        'buyer_handler' => 'buyer PIC assignment',
+        'client_invitations' => 'buyer invitation history',
+        'client_project_buyers' => 'client project buyer membership',
         'audit' => 'record audit columns (created/updated/deleted by)',
     ],
 ];

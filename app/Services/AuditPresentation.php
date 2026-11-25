@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Filament\Resources\ActivityResource;
 use App\Models\Activity;
 use App\Models\Category;
+use App\Models\ClientInvitationStatus;
 use App\Models\ClientProjectStatus;
 use App\Models\ProjectStatus;
 use App\Models\PublicationStatus;
@@ -21,9 +22,9 @@ class AuditPresentation
 {
     private const IMAGE_FIELDS = ['cover_image', 'gallery', 'path', 'avatar', 'logo', 'favicon', 'share_image'];
 
-    private const USER_FIELDS = ['author_id', 'owner_id', 'created_by', 'updated_by', 'deleted_by'];
+    private const USER_FIELDS = ['author_id', 'owner_id', 'user_id', 'invited_by', 'revoked_by', 'created_by', 'updated_by', 'deleted_by'];
 
-    private const STATUS_FIELDS = ['publication_status_id', 'from_status_id', 'to_status_id'];
+    private const STATUS_FIELDS = ['publication_status_id', 'from_status_id', 'to_status_id', 'invitation_status_id'];
 
     public static function images(string $key, mixed $value, array $snapshot): array
     {
@@ -157,6 +158,7 @@ class AuditPresentation
         if ($statuses = $ids(self::STATUS_FIELDS)) {
             $names += PublicationStatus::withTrashed()->whereIn('id', $statuses)->get()->mapWithKeys(fn ($s) => [$s->id => $s->label])->all();
             $names += ClientProjectStatus::withTrashed()->whereIn('id', $statuses)->get()->mapWithKeys(fn ($s) => [$s->id => $s->label])->all();
+            $names += ClientInvitationStatus::withTrashed()->whereIn('id', $statuses)->get()->mapWithKeys(fn ($s) => [$s->id => $s->label])->all();
         }
         if ($projectStatuses = $ids(['project_status_id'])) {
             $names += ProjectStatus::withTrashed()->whereIn('id', $projectStatuses)->get()->mapWithKeys(fn ($s) => [$s->id => $s->label])->all();

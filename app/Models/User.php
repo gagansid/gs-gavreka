@@ -95,6 +95,23 @@ class User extends Authenticatable implements FilamentUser, HasAppAuthentication
         return $this->belongsToMany(Project::class);
     }
 
+    public function buyerProfile()
+    {
+        return $this->hasOne(BuyerProfile::class);
+    }
+
+    public function handledBuyers()
+    {
+        return $this->belongsToMany(BuyerProfile::class, 'buyer_handlers', 'user_id', 'buyer_profile_id')
+            ->withPivot(['is_primary'])
+            ->withTimestamps();
+    }
+
+    public function clientProjectMemberships()
+    {
+        return $this->hasMany(ClientProjectBuyer::class, 'user_id');
+    }
+
     public function getAppAuthenticationSecret(): ?string
     {
         return $this->app_authentication_secret;

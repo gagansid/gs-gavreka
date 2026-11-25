@@ -316,6 +316,16 @@ class ResourceTable
             $filters[] = $select('allowed_actor', __('fields.allowed_actor'))->options(collect(ClientProjectStatusTransition::ACTORS)->mapWithKeys(fn ($a) => [$a => __('fields.actors.'.$a)]));
         }
         if ($name === 'User') {
+            $filters[] = $select('account_type', __('client.account_type'))
+                ->options([
+                    'internal' => __('client.account_type_internal'),
+                    'buyer' => __('client.account_type_buyer'),
+                ])
+                ->query(fn (Builder $query, array $data): Builder => match ($data['value'] ?? null) {
+                    'buyer' => $query->whereHas('roles', fn (Builder $r) => $r->where('name', 'Buyer')),
+                    'internal' => $query->whereDoesntHave('roles', fn (Builder $r) => $r->where('name', 'Buyer')),
+                    default => $query,
+                });
             $filters[] = $select('roles', __('admin.roles'))->relationship('roles', 'name')->preload();
             $filters[] = $select('locale', __('admin.language'))->options($locales);
         }
