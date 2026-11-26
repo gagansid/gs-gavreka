@@ -111,6 +111,61 @@ class ClientProjectPolicy
             && ($user->can('client_projects.collaborate_all') || $this->isAssignee($user, $project));
     }
 
+    public function viewProgress(User $user, ClientProject $project): bool
+    {
+        return $this->view($user, $project) && $user->can('client_progress.view');
+    }
+
+    public function createProgress(User $user, ClientProject $project): bool
+    {
+        return $user->is_active
+            && ! $user->trashed()
+            && $user->can('dashboard.access')
+            && $user->can('client_progress.create')
+            && ($user->can('client_projects.collaborate_all') || $this->isAssignee($user, $project));
+    }
+
+    public function updateProgress(User $user, ClientProject $project): bool
+    {
+        return $user->is_active
+            && ! $user->trashed()
+            && $user->can('dashboard.access')
+            && $user->can('client_progress.update')
+            && ($user->can('client_projects.collaborate_all') || $this->isAssignee($user, $project));
+    }
+
+    public function deleteProgress(User $user, ClientProject $project): bool
+    {
+        return $user->is_active
+            && ! $user->trashed()
+            && $user->can('dashboard.access')
+            && $user->can('client_progress.delete')
+            && ($user->can('client_projects.collaborate_all') || $this->isAssignee($user, $project));
+    }
+
+    public function commentProgress(User $user, ClientProject $project): bool
+    {
+        return $user->is_active
+            && ! $user->trashed()
+            && $user->can('dashboard.access')
+            && $user->can('client_progress.comment')
+            && ($user->can('client_projects.collaborate_all') || $this->isAssignee($user, $project));
+    }
+
+    public function viewInternalNotes(User $user, ClientProject $project): bool
+    {
+        return $this->view($user, $project) && $user->can('client_progress.internal_note');
+    }
+
+    public function postInternalNote(User $user, ClientProject $project): bool
+    {
+        return $user->is_active
+            && ! $user->trashed()
+            && $user->can('dashboard.access')
+            && $user->can('client_progress.internal_note')
+            && ($user->can('client_projects.collaborate_all') || $this->isAssignee($user, $project));
+    }
+
     public function accessAsBuyer(User $user, ClientProject $project): bool
     {
         if (! $user->is_active || $user->trashed() || ! $user->can('client_portal.access') || $user->can('dashboard.access')) {

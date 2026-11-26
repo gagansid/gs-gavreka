@@ -4,9 +4,11 @@ namespace App\Filament\Client\Pages;
 
 use App\Filament\Client\Resources\ClientProjectResource;
 use App\Filament\Shared\Concerns\HasIconBreadcrumbs;
+use App\Models\ClientChecklistItem;
 use App\Models\ClientProject;
 use App\Models\ClientProjectAddendum;
 use App\Models\User;
+use App\Services\ClientProgressCalculator;
 use App\Services\SiteSettings;
 use Filament\Facades\Filament;
 use Filament\Pages\Dashboard;
@@ -49,13 +51,28 @@ class ClientDashboard extends Dashboard
                 'status',
                 'assignees' => fn ($q) => $q->select(['users.id', 'users.name', 'users.avatar']),
                 'addendums' => fn ($q) => $q->where('status', ClientProjectAddendum::STATUS_PROPOSED),
+                'milestones.status',
+                'checklistItems' => fn ($q) => $q->select([
+                    'id', 'client_project_id', 'client_milestone_id', 'title', 'sort_order',
+                    'is_completed', 'buyer_check_status', 'created_at',
+                ]),
+                'progressUpdates' => fn ($q) => $q
+                    ->where('requires_buyer_check', true)
+                    ->select(['id', 'client_project_id', 'title', 'requires_buyer_check', 'published_at', 'created_at'])
+                    ->latest('published_at')
+                    ->latest('created_at'),
             ])
             ->latest('updated_at')
             ->get();
 
+        $calculator = app(ClientProgressCalculator::class);
+        $progressByProject = [];
         $actionNeededItems = [];
         foreach ($projects as $project) {
             $projectUrl = ClientProjectResource::getUrl('view', ['record' => $project], panel: 'client');
+            $progressUrl = $projectUrl.'?tab=progress';
+            $summary = $calculator->summary($project);
+            $progressByProject[$project->id] = $summary;
 
             if ($project->hasPendingEstimationForBuyer()) {
                 $actionNeededItems[] = [
@@ -84,6 +101,35 @@ class ClientDashboard extends Dashboard
                     'url' => $projectUrl,
                 ];
             }
+
+            $awaitingChecklistCount = $project->checklistItems
+                ->filter(fn (ClientChecklistItem $item): bool => $item->isAwaitingBuyerCheck())
+                ->count();
+            if ($awaitingChecklistCount > 0) {
+                $actionNeededItems[] = [
+                    'type' => 'checklist_check',
+                    'tone' => 'warning',
+                    'badge' => __('client.action_needed_checklist_badge'),
+                    'project_code' => $project->code,
+                    'project_title' => $project->title,
+                    'description' => __('client.action_needed_checklist_desc', ['count' => $awaitingChecklistCount]),
+                    'cta_label' => __('client.check_progress_cta'),
+                    'url' => $progressUrl,
+                ];
+            }
+
+            foreach ($project->progressUpdates->take(3) as $update) {
+                $actionNeededItems[] = [
+                    'type' => 'progress_check',
+                    'tone' => 'primary',
+                    'badge' => __('client.action_needed_progress_badge'),
+                    'project_code' => $project->code,
+                    'project_title' => $project->title,
+                    'description' => __('client.action_needed_progress_desc', ['title' => $update->title]),
+                    'cta_label' => __('client.check_progress_cta'),
+                    'url' => $progressUrl,
+                ];
+            }
         }
 
         $activeProjectsCount = $projects
@@ -97,6 +143,7 @@ class ClientDashboard extends Dashboard
             'user' => $user,
             'profile' => $profile,
             'projects' => $projects,
+            'progressByProject' => $progressByProject,
             'actionNeededItems' => $actionNeededItems,
             'activeProjectsCount' => $activeProjectsCount,
             'actionNeededCount' => count($actionNeededItems),

@@ -5,10 +5,16 @@ namespace App\Filament\Client\Resources\ClientProjectResource\Pages;
 use App\Filament\Client\Resources\ClientProjectResource;
 use App\Filament\Shared\Concerns\HasIconBreadcrumbs;
 use App\Filament\Shared\ResourceTable;
+use App\Models\ClientAttachment;
+use App\Models\ClientChecklistItem;
+use App\Models\ClientProgressComment;
+use App\Models\ClientProgressUpdate;
 use App\Models\ClientProject;
 use App\Models\ClientProjectAddendum;
 use App\Models\ClientProjectStatus;
 use App\Models\User;
+use App\Services\ClientProgressCalculator;
+use App\Services\ClientProgressService;
 use App\Services\ClientProjectWorkflow;
 use App\Services\ContentRenderer;
 use App\Services\SiteSettings;
@@ -20,6 +26,8 @@ use Filament\Resources\Pages\ViewRecord;
 use Filament\Support\Enums\Width;
 use Filament\Support\Icons\Heroicon;
 use Illuminate\Contracts\Support\Htmlable;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\ValidationException;
 
@@ -32,6 +40,15 @@ class ViewClientProject extends ViewRecord
     protected string $view = 'filament.client.project-view';
 
     public string $activeTab = 'overview';
+
+    /** @var array<string, string> */
+    public array $inlineCommentBody = [];
+
+    /** @var array<string, bool> */
+    public array $inlineCommentRevision = [];
+
+    /** @var array<string, mixed> */
+    public array $inlineCommentFiles = [];
 
     private const ALLOWED_TABS = ['overview', 'progress', 'payments', 'files', 'reviews'];
 
@@ -47,6 +64,11 @@ class ViewClientProject extends ViewRecord
         $project = $this->getRecord();
 
         abort_unless($buyer instanceof User && Gate::forUser($buyer)->allows('accessAsBuyer', $project), 404);
+
+        $requestedTab = (string) request()->query('tab', '');
+        if ($requestedTab !== '') {
+            $this->setTab($requestedTab);
+        }
     }
 
     protected function fillForm(): void
@@ -124,12 +146,137 @@ class ViewClientProject extends ViewRecord
             ->sortByDesc(fn (User $member): int => (int) ($member->pivot?->is_primary ?? false))
             ->values();
 
+        /** @var User $buyer */
+        $buyer = Filament::auth()->user();
+
+        $milestones = $record->milestones()
+            ->select([
+                'id', 'client_project_id', 'title', 'description', 'sort_order',
+                'weight_percent', 'due_date', 'assignee_id', 'milestone_status_id', 'created_at',
+            ])
+            ->with([
+                'status',
+                'assignee' => fn ($q) => $q->select(['users.id', 'users.name']),
+                'checklistItems' => fn ($q) => $q
+                    ->select([
+                        'id', 'client_project_id', 'client_milestone_id', 'title', 'description',
+                        'sort_order', 'is_completed', 'completed_at', 'buyer_check_status',
+                        'buyer_checked_at', 'buyer_checked_by', 'buyer_check_note', 'created_at',
+                    ])
+                    ->with(['buyerChecker' => fn ($u) => $u->select(['users.id', 'users.name'])]),
+            ])
+            ->get();
+
+        $allChecklistItems = $record->checklistItems()
+            ->select([
+                'id', 'client_project_id', 'client_milestone_id', 'title', 'description',
+                'sort_order', 'is_completed', 'completed_at', 'buyer_check_status',
+                'buyer_checked_at', 'buyer_checked_by', 'buyer_check_note', 'created_at',
+            ])
+            ->with(['buyerChecker' => fn ($u) => $u->select(['users.id', 'users.name'])])
+            ->get();
+
+        $unassignedChecklistItems = $allChecklistItems->whereNull('client_milestone_id')->values();
+        $record->setRelation('milestones', $milestones);
+        $record->setRelation('checklistItems', $allChecklistItems);
+
+        $progressSummary = app(ClientProgressCalculator::class)->summary($record);
+
+        // Strict anti-leak: ONLY visibleToBuyer() comments and attachments are ever loaded here.
+        $progressUpdates = $record->progressUpdates()
+            ->select([
+                'id', 'client_project_id', 'client_milestone_id', 'author_id', 'title',
+                'body_markdown', 'preview_url', 'requires_buyer_check', 'published_at', 'created_at',
+            ])
+            ->with([
+                'author' => fn ($q) => $q->select(['users.id', 'users.name', 'users.avatar']),
+                'milestone' => fn ($q) => $q->select(['id', 'title']),
+                'attachments' => fn ($q) => $q->visibleToBuyer()->select([
+                    'id', 'client_project_id', 'attachable_type', 'attachable_id',
+                    'disk', 'path', 'original_name', 'mime_type', 'size_bytes', 'is_internal', 'uploaded_by', 'created_at',
+                ]),
+                'comments' => fn ($q) => $q
+                    ->visibleToBuyer()
+                    ->select([
+                        'id', 'client_project_id', 'commentable_type', 'commentable_id', 'author_id',
+                        'body', 'is_internal', 'is_revision_request', 'resolved_at', 'resolved_by', 'edited_at', 'created_at',
+                    ])
+                    ->with([
+                        'author' => fn ($u) => $u->select(['users.id', 'users.name']),
+                        'resolver' => fn ($u) => $u->select(['users.id', 'users.name']),
+                        'attachments' => fn ($a) => $a->visibleToBuyer()->select([
+                            'id', 'client_project_id', 'attachable_type', 'attachable_id',
+                            'disk', 'path', 'original_name', 'mime_type', 'size_bytes', 'is_internal', 'uploaded_by', 'created_at',
+                        ]),
+                    ]),
+            ])
+            ->get();
+
+        $visibleFiles = $record->attachments()
+            ->visibleToBuyer()
+            ->select([
+                'id', 'client_project_id', 'attachable_type', 'attachable_id',
+                'disk', 'path', 'original_name', 'mime_type', 'size_bytes', 'is_internal', 'uploaded_by', 'created_at',
+            ])
+            ->with([
+                'uploader' => fn ($q) => $q->select(['users.id', 'users.name']),
+                'attachable',
+            ])
+            ->get()
+            ->filter(function (ClientAttachment $att): bool {
+                if ($att->is_internal) {
+                    return false;
+                }
+                if ($att->attachable_type === ClientProgressComment::class) {
+                    return $att->attachable instanceof ClientProgressComment && ! $att->attachable->is_internal;
+                }
+                if ($att->attachable_type === ClientProgressUpdate::class) {
+                    return $att->attachable instanceof ClientProgressUpdate;
+                }
+
+                return true;
+            })
+            ->values();
+
+        $fileGroups = [
+            [
+                'label' => __('client.file_group_updates'),
+                'items' => $visibleFiles->where('attachable_type', ClientProgressUpdate::class)->values(),
+            ],
+            [
+                'label' => __('client.file_group_comments'),
+                'items' => $visibleFiles->where('attachable_type', ClientProgressComment::class)->values(),
+            ],
+            [
+                'label' => __('client.file_group_other'),
+                'items' => $visibleFiles->reject(fn (ClientAttachment $a): bool => in_array($a->attachable_type, [
+                    ClientProgressUpdate::class,
+                    ClientProgressComment::class,
+                ], true))->values(),
+            ],
+        ];
+
+        $progressService = app(ClientProgressService::class);
+        $authorRoleBadges = [];
+        $authors = collect()
+            ->merge($progressUpdates->pluck('author'))
+            ->merge($progressUpdates->flatMap(fn (ClientProgressUpdate $u) => $u->comments->pluck('author')))
+            ->merge($visibleFiles->pluck('uploader'))
+            ->filter(fn (mixed $u): bool => $u instanceof User)
+            ->unique('id');
+        foreach ($authors as $author) {
+            $authorRoleBadges[$author->id] = $progressService->authorRoleBadge($author, $record);
+        }
+
+        $pendingProgressChecksCount = $progressUpdates->where('requires_buyer_check', true)->count();
+
         $zone = ResourceTable::zone();
         $dateTimeFormat = ResourceTable::dateTimeFormat();
         $dateFormat = (string) app(SiteSettings::class)->get('date_format', 'd M Y');
 
         return [
             'record' => $record,
+            'buyer' => $buyer,
             'scopeHtml' => filled($record->scope_markdown) ? ContentRenderer::render($record->scope_markdown) : null,
             'stepper' => $this->buildStepper($record),
             'items' => $items,
@@ -141,6 +288,14 @@ class ViewClientProject extends ViewRecord
             'taxAmount' => $taxAmount,
             'approvedAddendums' => $approvedAddendums,
             'assignees' => $assignees,
+            'progressSummary' => $progressSummary,
+            'milestones' => $milestones,
+            'unassignedChecklistItems' => $unassignedChecklistItems,
+            'progressUpdates' => $progressUpdates,
+            'pendingProgressChecksCount' => $pendingProgressChecksCount,
+            'fileGroups' => $fileGroups,
+            'totalFilesCount' => $visibleFiles->count(),
+            'authorRoleBadges' => $authorRoleBadges,
             'zone' => $zone,
             'dateTimeFormat' => $dateTimeFormat,
             'dateFormat' => $dateFormat,
@@ -285,6 +440,213 @@ class ViewClientProject extends ViewRecord
                     false,
                     $data['decision_note'] ?? null,
                 );
+            });
+    }
+
+    public function verifyChecklistItem(string $itemId): void
+    {
+        try {
+            /** @var User $buyer */
+            $buyer = Filament::auth()->user();
+            /** @var ClientProject $record */
+            $record = $this->getRecord();
+            abort_unless(Gate::forUser($buyer)->allows('accessAsBuyer', $record), 404);
+
+            $item = ClientChecklistItem::query()
+                ->where('client_project_id', $record->id)
+                ->whereKey($itemId)
+                ->firstOrFail();
+
+            app(ClientProgressService::class)->buyerCheckItem(
+                $item,
+                $buyer,
+                ClientChecklistItem::BUYER_CHECK_VERIFIED,
+            );
+            $this->refreshSafeRecord();
+
+            Notification::make()
+                ->success()
+                ->title(__('client.checklist_verified_notice'))
+                ->send();
+        } catch (ValidationException $e) {
+            Notification::make()
+                ->danger()
+                ->title(collect($e->errors())->flatten()->first() ?: __('client.checklist_must_be_completed_first'))
+                ->send();
+        }
+    }
+
+    public function requestChecklistRevisionAction(): Action
+    {
+        return Action::make('requestChecklistRevision')
+            ->label(__('client.request_item_revision_btn'))
+            ->icon(Heroicon::OutlinedArrowPath)
+            ->color('danger')
+            ->modalWidth(Width::Medium)
+            ->modalIcon(Heroicon::OutlinedArrowPath)
+            ->modalIconColor('danger')
+            ->modalHeading(__('client.request_item_revision_heading'))
+            ->modalDescription(__('client.request_item_revision_desc'))
+            ->modalSubmitAction(fn (Action $action) => $action->color('danger')->icon(Heroicon::OutlinedArrowPath))
+            ->modalSubmitActionLabel(__('client.send_revision_request'))
+            ->schema([
+                Textarea::make('note')
+                    ->label(__('client.revision_note'))
+                    ->required()
+                    ->minLength(3)
+                    ->maxLength(2000)
+                    ->rows(4)
+                    ->placeholder(__('client.revision_note_placeholder')),
+            ])
+            ->action(function (array $data, array $arguments): void {
+                try {
+                    /** @var User $buyer */
+                    $buyer = Filament::auth()->user();
+                    /** @var ClientProject $record */
+                    $record = $this->getRecord();
+                    abort_unless(Gate::forUser($buyer)->allows('accessAsBuyer', $record), 404);
+
+                    $item = ClientChecklistItem::query()
+                        ->where('client_project_id', $record->id)
+                        ->whereKey((string) ($arguments['item'] ?? ''))
+                        ->firstOrFail();
+
+                    app(ClientProgressService::class)->buyerCheckItem(
+                        $item,
+                        $buyer,
+                        ClientChecklistItem::BUYER_CHECK_NEEDS_REVISION,
+                        (string) ($data['note'] ?? ''),
+                    );
+                    $this->refreshSafeRecord();
+
+                    Notification::make()
+                        ->success()
+                        ->title(__('client.checklist_revision_sent_notice'))
+                        ->send();
+                } catch (ValidationException $e) {
+                    $mapped = [];
+                    foreach ($e->errors() as $key => $messages) {
+                        $field = str_starts_with($key, 'mountedActions.') ? $key : 'mountedActions.0.data.'.$key;
+                        $mapped[$field] = $messages;
+                    }
+                    throw ValidationException::withMessages($mapped);
+                }
+            });
+    }
+
+    public function submitInlineComment(string $updateId): void
+    {
+        /** @var User $buyer */
+        $buyer = Filament::auth()->user();
+        /** @var ClientProject $record */
+        $record = $this->getRecord();
+        abort_unless(Gate::forUser($buyer)->allows('accessAsBuyer', $record), 404);
+
+        $update = ClientProgressUpdate::query()
+            ->where('client_project_id', $record->id)
+            ->whereKey($updateId)
+            ->firstOrFail();
+
+        $body = trim((string) ($this->inlineCommentBody[$updateId] ?? ''));
+        $isRevision = (bool) ($this->inlineCommentRevision[$updateId] ?? false);
+        $files = array_values(array_filter(
+            Arr::wrap($this->inlineCommentFiles[$updateId] ?? []),
+            fn (mixed $f): bool => $f instanceof UploadedFile,
+        ));
+
+        $this->resetErrorBag([
+            'inlineCommentBody.'.$updateId,
+            'inlineCommentFiles.'.$updateId,
+        ]);
+
+        try {
+            app(ClientProgressService::class)->postComment(
+                $update,
+                $buyer,
+                $body,
+                isInternal: false,
+                isRevisionRequest: $isRevision,
+                files: $files,
+            );
+
+            unset($this->inlineCommentBody[$updateId], $this->inlineCommentRevision[$updateId], $this->inlineCommentFiles[$updateId]);
+            $this->refreshSafeRecord();
+
+            Notification::make()
+                ->success()
+                ->title($isRevision ? __('client.revision_comment_posted_notice') : __('client.comment_posted_notice'))
+                ->send();
+        } catch (ValidationException $e) {
+            foreach ($e->errors() as $field => $messages) {
+                $targetKey = $field === 'attachments'
+                    ? 'inlineCommentFiles.'.$updateId
+                    : 'inlineCommentBody.'.$updateId;
+                foreach ($messages as $msg) {
+                    $this->addError($targetKey, $msg);
+                }
+            }
+        }
+    }
+
+    public function editBuyerCommentAction(): Action
+    {
+        return Action::make('editBuyerComment')
+            ->label(__('admin.edit'))
+            ->icon(Heroicon::OutlinedPencilSquare)
+            ->modalWidth(Width::Medium)
+            ->modalHeading(__('client.edit_comment_heading'))
+            ->modalDescription(__('client.edit_comment_window_hint'))
+            ->modalSubmitActionLabel(__('admin.save'))
+            ->fillForm(function (array $arguments): array {
+                /** @var User $buyer */
+                $buyer = Filament::auth()->user();
+                /** @var ClientProject $record */
+                $record = $this->getRecord();
+                abort_unless(Gate::forUser($buyer)->allows('accessAsBuyer', $record), 404);
+
+                $comment = ClientProgressComment::query()
+                    ->visibleToBuyer()
+                    ->where('client_project_id', $record->id)
+                    ->where('author_id', $buyer->id)
+                    ->whereKey((string) ($arguments['comment'] ?? ''))
+                    ->firstOrFail();
+
+                return ['body' => $comment->body];
+            })
+            ->schema([
+                Textarea::make('body')
+                    ->label(__('client.comment_body'))
+                    ->required()
+                    ->rows(4)
+                    ->maxLength(10000),
+            ])
+            ->action(function (array $data, array $arguments): void {
+                try {
+                    /** @var User $buyer */
+                    $buyer = Filament::auth()->user();
+                    /** @var ClientProject $record */
+                    $record = $this->getRecord();
+                    abort_unless(Gate::forUser($buyer)->allows('accessAsBuyer', $record), 404);
+
+                    $comment = ClientProgressComment::query()
+                        ->visibleToBuyer()
+                        ->where('client_project_id', $record->id)
+                        ->where('author_id', $buyer->id)
+                        ->whereKey((string) ($arguments['comment'] ?? ''))
+                        ->firstOrFail();
+
+                    app(ClientProgressService::class)->editComment($comment, $buyer, (string) ($data['body'] ?? ''));
+                    $this->refreshSafeRecord();
+
+                    Notification::make()->success()->title(__('client.comment_edited_notice'))->send();
+                } catch (ValidationException $e) {
+                    $mapped = [];
+                    foreach ($e->errors() as $key => $messages) {
+                        $field = str_starts_with($key, 'mountedActions.') ? $key : 'mountedActions.0.data.'.$key;
+                        $mapped[$field] = $messages;
+                    }
+                    throw ValidationException::withMessages($mapped);
+                }
             });
     }
 

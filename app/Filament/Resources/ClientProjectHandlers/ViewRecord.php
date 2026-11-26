@@ -7,18 +7,31 @@ use App\Filament\Resources\ClientInvitationResource;
 use App\Filament\Resources\ClientProjectResource;
 use App\Filament\Shared\Concerns\HasIconBreadcrumbs;
 use App\Filament\Shared\ResourceTable;
+use App\Models\ClientChecklistItem;
+use App\Models\ClientMilestone;
+use App\Models\ClientMilestoneStatus;
+use App\Models\ClientProgressComment;
+use App\Models\ClientProgressUpdate;
 use App\Models\ClientProject;
 use App\Models\ClientProjectAddendum;
 use App\Models\ClientProjectBuyer;
+use App\Models\ClientProjectRevision;
 use App\Models\User;
+use App\Services\ClientAttachmentService;
 use App\Services\ClientInvitationService;
+use App\Services\ClientProgressCalculator;
+use App\Services\ClientProgressService;
 use App\Services\ClientProjectWorkflow;
 use App\Services\ContentRenderer;
 use App\Services\SiteSettings;
 use App\Support\Locales;
 use App\Support\Money;
+use App\Support\UploadLimits;
 use Filament\Actions\Action;
 use Filament\Forms\Components\Checkbox;
+use Filament\Forms\Components\DatePicker;
+use Filament\Forms\Components\FileUpload;
+use Filament\Forms\Components\MarkdownEditor;
 use Filament\Forms\Components\Repeater;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
@@ -32,7 +45,10 @@ use Filament\Support\Enums\Width;
 use Filament\Support\Icons\Heroicon;
 use Illuminate\Contracts\Support\Htmlable;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Number;
 use Illuminate\Validation\ValidationException;
 
 class ViewRecord extends BaseViewRecord
@@ -45,7 +61,21 @@ class ViewRecord extends BaseViewRecord
 
     public string $activeTab = 'overview';
 
+    public string $quickChecklistTitle = '';
+
+    public string $quickChecklistMilestoneId = '';
+
     private const ALLOWED_TABS = ['overview', 'progress', 'discussion', 'payments', 'team', 'reviews'];
+
+    public function mount(int|string $record): void
+    {
+        parent::mount($record);
+
+        $requestedTab = (string) request()->query('tab', '');
+        if ($requestedTab !== '') {
+            $this->setTab($requestedTab);
+        }
+    }
 
     protected function fillForm(): void
     {
@@ -160,6 +190,14 @@ class ViewRecord extends BaseViewRecord
         $isActiveCollaborator = Gate::forUser($user)->allows('isActiveCollaborator', $record);
         $canSeePaymentsTab = $this->canSeePaymentsTab();
 
+        $canViewProgress = Gate::forUser($user)->allows('viewProgress', $record);
+        $canCreateProgress = ! $record->trashed() && Gate::forUser($user)->allows('createProgress', $record);
+        $canUpdateProgress = ! $record->trashed() && Gate::forUser($user)->allows('updateProgress', $record);
+        $canDeleteProgress = ! $record->trashed() && Gate::forUser($user)->allows('deleteProgress', $record);
+        $canCommentProgress = ! $record->trashed() && Gate::forUser($user)->allows('commentProgress', $record);
+        $canViewInternalNotes = Gate::forUser($user)->allows('viewInternalNotes', $record);
+        $canPostInternalNote = ! $record->trashed() && Gate::forUser($user)->allows('postInternalNote', $record);
+
         if ($this->activeTab === 'payments' && ! $canSeePaymentsTab) {
             $this->activeTab = 'overview';
         }
@@ -176,6 +214,59 @@ class ViewRecord extends BaseViewRecord
             ? (int) $addendums->where('status', ClientProjectAddendum::STATUS_APPROVED)->sum('amount_delta')
             : 0;
 
+        $milestones = $record->milestones()
+            ->with([
+                'status',
+                'assignee',
+                'checklistItems.assignee',
+                'checklistItems.completer',
+                'checklistItems.buyerChecker',
+            ])
+            ->get();
+        $allChecklistItems = $record->checklistItems()
+            ->with(['assignee', 'completer', 'buyerChecker'])
+            ->get();
+        $unassignedChecklistItems = $allChecklistItems->whereNull('client_milestone_id')->values();
+        $record->setRelation('milestones', $milestones);
+        $record->setRelation('checklistItems', $allChecklistItems);
+
+        $progressSummary = app(ClientProgressCalculator::class)->summary($record);
+
+        $progressUpdates = $record->progressUpdates()
+            ->with(['author', 'milestone', 'attachments'])
+            ->withCount(['comments as buyer_comments_count' => fn ($q) => $q->visibleToBuyer()])
+            ->get();
+
+        $publicComments = $record->progressComments()
+            ->visibleToBuyer()
+            ->with(['author', 'resolver', 'attachments', 'commentable', 'revision'])
+            ->latest('created_at')
+            ->get();
+
+        $internalNotes = $canViewInternalNotes
+            ? $record->progressComments()
+                ->internalOnly()
+                ->with(['author', 'resolver', 'attachments', 'commentable'])
+                ->latest('created_at')
+                ->get()
+            : collect();
+
+        $revisions = $record->revisions()
+            ->with(['milestone', 'requester', 'resolver', 'sourceComment'])
+            ->get();
+
+        $progressService = app(ClientProgressService::class);
+        $authorRoleBadges = [];
+        $authors = collect()
+            ->merge($progressUpdates->pluck('author'))
+            ->merge($publicComments->pluck('author'))
+            ->merge($internalNotes->pluck('author'))
+            ->filter(fn (mixed $u): bool => $u instanceof User)
+            ->unique('id');
+        foreach ($authors as $author) {
+            $authorRoleBadges[$author->id] = $progressService->authorRoleBadge($author, $record);
+        }
+
         $zone = ResourceTable::zone();
         $dateTimeFormat = ResourceTable::dateTimeFormat();
         $dateFormat = (string) app(SiteSettings::class)->get('date_format', 'd M Y');
@@ -186,6 +277,7 @@ class ViewRecord extends BaseViewRecord
 
         return [
             'record' => $record,
+            'currentUser' => $user,
             'scopeHtml' => filled($record->scope_markdown) ? ContentRenderer::render($record->scope_markdown) : null,
             'canViewFinancials' => $canViewFinancials,
             'canManageFinancials' => $canManageFinancials && ! $record->trashed() && ! in_array($record->status?->code, ['cancelled', 'completed'], true),
@@ -194,6 +286,21 @@ class ViewRecord extends BaseViewRecord
             'canInviteBuyer' => $canInviteBuyer && ! $record->trashed() && $record->status?->code !== 'cancelled',
             'canSeePaymentsTab' => $canSeePaymentsTab,
             'isActiveCollaborator' => $isActiveCollaborator,
+            'canViewProgress' => $canViewProgress,
+            'canCreateProgress' => $canCreateProgress,
+            'canUpdateProgress' => $canUpdateProgress,
+            'canDeleteProgress' => $canDeleteProgress,
+            'canCommentProgress' => $canCommentProgress,
+            'canViewInternalNotes' => $canViewInternalNotes,
+            'canPostInternalNote' => $canPostInternalNote,
+            'progressSummary' => $progressSummary,
+            'milestones' => $milestones,
+            'unassignedChecklistItems' => $unassignedChecklistItems,
+            'progressUpdates' => $progressUpdates,
+            'publicComments' => $publicComments,
+            'internalNotes' => $internalNotes,
+            'revisions' => $revisions,
+            'authorRoleBadges' => $authorRoleBadges,
             'assignees' => $assignees,
             'buyerAccesses' => $record->buyerAccesses()->with(['user', 'inviter', 'revoker'])->latest('created_at')->get(),
             'invitations' => $record->invitations()->with('status')->latest('created_at')->get(),
@@ -584,6 +691,678 @@ class ViewRecord extends BaseViewRecord
     public function showInvitationLinkAction(): Action
     {
         return ClientInvitationResource::makeShowInvitationLinkAction();
+    }
+
+    public function addQuickChecklistItem(): void
+    {
+        $title = trim($this->quickChecklistTitle);
+        if ($title === '') {
+            $this->addError('quickChecklistTitle', __('validation.required', ['attribute' => __('client.checklist_title')]));
+
+            return;
+        }
+
+        $this->resetErrorBag('quickChecklistTitle');
+
+        /** @var ClientProject $record */
+        $record = $this->getRecord();
+        /** @var User $actor */
+        $actor = auth()->user();
+
+        try {
+            app(ClientProgressService::class)->createChecklistItem($record, $actor, [
+                'title' => $title,
+                'client_milestone_id' => $this->quickChecklistMilestoneId ?: null,
+            ]);
+            $this->quickChecklistTitle = '';
+            Notification::make()->success()->title(__('client.checklist_added_notice'))->send();
+        } catch (ValidationException $e) {
+            $this->addError('quickChecklistTitle', collect($e->errors())->flatten()->first() ?: __('admin.saved'));
+        }
+    }
+
+    public function toggleChecklistItem(string $itemId): void
+    {
+        /** @var ClientProject $record */
+        $record = $this->getRecord();
+        /** @var User $actor */
+        $actor = auth()->user();
+
+        $item = ClientChecklistItem::query()
+            ->where('client_project_id', $record->id)
+            ->whereKey($itemId)
+            ->firstOrFail();
+
+        app(ClientProgressService::class)->toggleChecklistCompletion($item, $actor, ! $item->is_completed);
+        Notification::make()
+            ->success()
+            ->title($item->is_completed ? __('client.checklist_reopened_notice') : __('client.checklist_completed_notice'))
+            ->send();
+    }
+
+    public function createMilestoneAction(): Action
+    {
+        return Action::make('createMilestone')
+            ->label(__('client.add_milestone'))
+            ->icon(Heroicon::OutlinedFlag)
+            ->color('primary')
+            ->modalWidth(Width::Large)
+            ->modalIcon(Heroicon::OutlinedFlag)
+            ->modalHeading(__('client.add_milestone_heading'))
+            ->modalDescription(__('client.add_milestone_desc'))
+            ->modalSubmitActionLabel(__('admin.save'))
+            ->schema(fn (): array => $this->milestoneFormSchema())
+            ->action(function (array $data): void {
+                try {
+                    /** @var ClientProject $record */
+                    $record = $this->getRecord();
+                    /** @var User $actor */
+                    $actor = auth()->user();
+                    app(ClientProgressService::class)->createMilestone($record, $actor, $data);
+                    Notification::make()->success()->title(__('client.milestone_saved_notice'))->send();
+                } catch (ValidationException $e) {
+                    $this->rethrowMappedModalValidation($e);
+                }
+            });
+    }
+
+    public function editMilestoneAction(): Action
+    {
+        return Action::make('editMilestone')
+            ->label(__('admin.edit'))
+            ->icon(Heroicon::OutlinedPencilSquare)
+            ->modalWidth(Width::Large)
+            ->modalHeading(__('client.edit_milestone_heading'))
+            ->modalSubmitActionLabel(__('admin.save'))
+            ->fillForm(function (array $arguments): array {
+                $milestone = $this->findProjectMilestone((string) ($arguments['milestone'] ?? ''));
+
+                return [
+                    'title' => $milestone->title,
+                    'description' => $milestone->description,
+                    'milestone_status_id' => $milestone->milestone_status_id,
+                    'assignee_id' => $milestone->assignee_id,
+                    'weight_percent' => $milestone->weight_percent,
+                    'due_date' => $milestone->due_date?->format('Y-m-d'),
+                    'sort_order' => $milestone->sort_order,
+                ];
+            })
+            ->schema(fn (): array => $this->milestoneFormSchema())
+            ->action(function (array $data, array $arguments): void {
+                try {
+                    /** @var User $actor */
+                    $actor = auth()->user();
+                    $milestone = $this->findProjectMilestone((string) ($arguments['milestone'] ?? ''));
+                    app(ClientProgressService::class)->updateMilestone($milestone, $actor, $data);
+                    Notification::make()->success()->title(__('admin.saved'))->send();
+                } catch (ValidationException $e) {
+                    $this->rethrowMappedModalValidation($e);
+                }
+            });
+    }
+
+    public function deleteMilestoneAction(): Action
+    {
+        return Action::make('deleteMilestone')
+            ->label(__('admin.delete'))
+            ->icon(Heroicon::OutlinedTrash)
+            ->color('danger')
+            ->requiresConfirmation()
+            ->modalIcon(Heroicon::OutlinedTrash)
+            ->modalIconColor('danger')
+            ->modalHeading(__('client.delete_milestone_heading'))
+            ->modalDescription(__('client.delete_milestone_desc'))
+            ->modalSubmitAction(fn (Action $action) => $action->color('danger')->icon(Heroicon::OutlinedTrash))
+            ->action(function (array $arguments): void {
+                /** @var User $actor */
+                $actor = auth()->user();
+                $milestone = $this->findProjectMilestone((string) ($arguments['milestone'] ?? ''));
+                app(ClientProgressService::class)->deleteMilestone($milestone, $actor);
+                Notification::make()->success()->title(__('client.milestone_deleted_notice'))->send();
+            });
+    }
+
+    public function createChecklistItemAction(): Action
+    {
+        return Action::make('createChecklistItem')
+            ->label(__('client.add_checklist_item'))
+            ->icon(Heroicon::OutlinedClipboardDocumentCheck)
+            ->color('primary')
+            ->modalWidth(Width::Large)
+            ->modalIcon(Heroicon::OutlinedClipboardDocumentCheck)
+            ->modalHeading(__('client.add_checklist_item_heading'))
+            ->modalSubmitActionLabel(__('admin.save'))
+            ->fillForm(fn (array $arguments): array => [
+                'client_milestone_id' => $arguments['milestone'] ?? null,
+            ])
+            ->schema(fn (): array => $this->checklistFormSchema())
+            ->action(function (array $data): void {
+                try {
+                    /** @var ClientProject $record */
+                    $record = $this->getRecord();
+                    /** @var User $actor */
+                    $actor = auth()->user();
+                    app(ClientProgressService::class)->createChecklistItem($record, $actor, $data);
+                    Notification::make()->success()->title(__('client.checklist_added_notice'))->send();
+                } catch (ValidationException $e) {
+                    $this->rethrowMappedModalValidation($e);
+                }
+            });
+    }
+
+    public function editChecklistItemAction(): Action
+    {
+        return Action::make('editChecklistItem')
+            ->label(__('admin.edit'))
+            ->icon(Heroicon::OutlinedPencilSquare)
+            ->modalWidth(Width::Large)
+            ->modalHeading(__('client.edit_checklist_item_heading'))
+            ->modalSubmitActionLabel(__('admin.save'))
+            ->fillForm(function (array $arguments): array {
+                $item = $this->findProjectChecklistItem((string) ($arguments['item'] ?? ''));
+
+                return [
+                    'title' => $item->title,
+                    'description' => $item->description,
+                    'client_milestone_id' => $item->client_milestone_id,
+                    'assignee_id' => $item->assignee_id,
+                    'sort_order' => $item->sort_order,
+                ];
+            })
+            ->schema(fn (): array => $this->checklistFormSchema())
+            ->action(function (array $data, array $arguments): void {
+                try {
+                    /** @var User $actor */
+                    $actor = auth()->user();
+                    $item = $this->findProjectChecklistItem((string) ($arguments['item'] ?? ''));
+                    app(ClientProgressService::class)->updateChecklistItem($item, $actor, $data);
+                    Notification::make()->success()->title(__('admin.saved'))->send();
+                } catch (ValidationException $e) {
+                    $this->rethrowMappedModalValidation($e);
+                }
+            });
+    }
+
+    public function deleteChecklistItemAction(): Action
+    {
+        return Action::make('deleteChecklistItem')
+            ->label(__('admin.delete'))
+            ->icon(Heroicon::OutlinedTrash)
+            ->color('danger')
+            ->requiresConfirmation()
+            ->modalIcon(Heroicon::OutlinedTrash)
+            ->modalIconColor('danger')
+            ->modalHeading(__('client.delete_checklist_item_heading'))
+            ->modalDescription(__('client.delete_checklist_item_desc'))
+            ->modalSubmitAction(fn (Action $action) => $action->color('danger')->icon(Heroicon::OutlinedTrash))
+            ->action(function (array $arguments): void {
+                /** @var User $actor */
+                $actor = auth()->user();
+                $item = $this->findProjectChecklistItem((string) ($arguments['item'] ?? ''));
+                app(ClientProgressService::class)->deleteChecklistItem($item, $actor);
+                Notification::make()->success()->title(__('client.checklist_deleted_notice'))->send();
+            });
+    }
+
+    public function createProgressUpdateAction(): Action
+    {
+        return Action::make('createProgressUpdate')
+            ->label(__('client.post_progress_update'))
+            ->icon(Heroicon::OutlinedNewspaper)
+            ->color('primary')
+            ->modalWidth(Width::TwoExtraLarge)
+            ->modalIcon(Heroicon::OutlinedNewspaper)
+            ->modalHeading(__('client.post_progress_update_heading'))
+            ->modalDescription(__('client.post_progress_update_desc'))
+            ->modalSubmitActionLabel(__('client.publish_progress_update'))
+            ->schema(fn (): array => [
+                TextInput::make('title')
+                    ->label(__('client.progress_update_title'))
+                    ->required()
+                    ->maxLength(255),
+                Select::make('client_milestone_id')
+                    ->label(__('client.milestone'))
+                    ->placeholder(__('client.optional_placeholder'))
+                    ->options(fn (): array => $this->milestoneOptions())
+                    ->searchable(),
+                MarkdownEditor::make('body_markdown')
+                    ->label(__('client.progress_update_body'))
+                    ->required()
+                    ->disableToolbarButtons(['attachFiles'])
+                    ->helperText(__('client.scope_markdown_help')),
+                TextInput::make('preview_url')
+                    ->label(__('client.preview_url'))
+                    ->placeholder('https://staging.example.com')
+                    ->maxLength(500)
+                    ->prefixIcon(Heroicon::OutlinedGlobeAlt)
+                    ->helperText(__('client.preview_url_help'))
+                    ->rule(fn () => function (string $attribute, mixed $value, \Closure $fail): void {
+                        if (filled($value) && ! ClientProgressUpdate::isSafePreviewUrl((string) $value)) {
+                            $fail(__('client.preview_url_invalid'));
+                        }
+                    }),
+                Toggle::make('requires_buyer_check')
+                    ->label(__('client.requires_buyer_check_label'))
+                    ->helperText(__('client.requires_buyer_check_help'))
+                    ->default(false),
+                $this->privateAttachmentUploadField(internal: false),
+            ])
+            ->action(function (array $data): void {
+                try {
+                    /** @var ClientProject $record */
+                    $record = $this->getRecord();
+                    /** @var User $actor */
+                    $actor = auth()->user();
+                    $files = $this->extractUploadedFiles($data['attachments'] ?? null);
+                    app(ClientProgressService::class)->createProgressUpdate($record, $actor, $data, $files);
+                    Notification::make()->success()->title(__('client.progress_update_posted_notice'))->send();
+                } catch (ValidationException $e) {
+                    $this->rethrowMappedModalValidation($e);
+                }
+            });
+    }
+
+    public function deleteProgressUpdateAction(): Action
+    {
+        return Action::make('deleteProgressUpdate')
+            ->label(__('admin.delete'))
+            ->icon(Heroicon::OutlinedTrash)
+            ->color('danger')
+            ->requiresConfirmation()
+            ->modalIcon(Heroicon::OutlinedTrash)
+            ->modalIconColor('danger')
+            ->modalHeading(__('client.delete_progress_update_heading'))
+            ->modalDescription(__('client.delete_progress_update_desc'))
+            ->modalSubmitAction(fn (Action $action) => $action->color('danger')->icon(Heroicon::OutlinedTrash))
+            ->action(function (array $arguments): void {
+                /** @var ClientProject $record */
+                $record = $this->getRecord();
+                /** @var User $actor */
+                $actor = auth()->user();
+                $update = ClientProgressUpdate::query()
+                    ->where('client_project_id', $record->id)
+                    ->whereKey((string) ($arguments['update'] ?? ''))
+                    ->firstOrFail();
+
+                app(ClientProgressService::class)->deleteProgressUpdate($update, $actor);
+                Notification::make()->success()->title(__('client.progress_update_deleted_notice'))->send();
+            });
+    }
+
+    public function postProjectCommentAction(): Action
+    {
+        return Action::make('postProjectComment')
+            ->label(__('client.add_project_comment'))
+            ->icon(Heroicon::OutlinedChatBubbleLeftRight)
+            ->color('primary')
+            ->modalWidth(Width::Large)
+            ->modalIcon(Heroicon::OutlinedChatBubbleLeftRight)
+            ->modalHeading(__('client.add_project_comment_heading'))
+            ->modalDescription(__('client.add_project_comment_desc'))
+            ->modalSubmitActionLabel(__('client.send_comment'))
+            ->fillForm(function (array $arguments): array {
+                /** @var ClientProject $record */
+                $record = $this->getRecord();
+                $type = (string) ($arguments['target_type'] ?? '');
+                $id = (string) ($arguments['target_id'] ?? '');
+                if ($type !== '' && $id !== '') {
+                    return ['target_ref' => $type.':'.$id];
+                }
+
+                $latestUpdate = $record->progressUpdates()->first();
+
+                return ['target_ref' => $latestUpdate ? 'update:'.$latestUpdate->id : 'project:'.$record->id];
+            })
+            ->schema(fn (): array => [
+                Select::make('target_ref')
+                    ->label(__('client.comment_thread_target'))
+                    ->options(fn (): array => $this->commentTargetOptions())
+                    ->required()
+                    ->searchable(),
+                Textarea::make('body')
+                    ->label(__('client.comment_body'))
+                    ->required()
+                    ->rows(4)
+                    ->maxLength(10000),
+                $this->privateAttachmentUploadField(internal: false),
+            ])
+            ->action(function (array $data): void {
+                try {
+                    /** @var User $actor */
+                    $actor = auth()->user();
+                    $target = $this->resolveTargetRef((string) ($data['target_ref'] ?? ''));
+                    $files = $this->extractUploadedFiles($data['attachments'] ?? null);
+                    app(ClientProgressService::class)->postComment(
+                        $target,
+                        $actor,
+                        (string) ($data['body'] ?? ''),
+                        isInternal: false,
+                        isRevisionRequest: false,
+                        files: $files,
+                    );
+                    Notification::make()->success()->title(__('client.comment_posted_notice'))->send();
+                } catch (ValidationException $e) {
+                    $this->rethrowMappedModalValidation($e);
+                }
+            });
+    }
+
+    public function postInternalNoteAction(): Action
+    {
+        return Action::make('postInternalNote')
+            ->label(__('client.add_internal_note'))
+            ->icon(Heroicon::OutlinedLockClosed)
+            ->color('warning')
+            ->modalWidth(Width::Large)
+            ->modalIcon(Heroicon::OutlinedLockClosed)
+            ->modalIconColor('warning')
+            ->modalHeading(__('client.add_internal_note_heading'))
+            ->modalDescription(__('client.internal_private_banner_copy'))
+            ->modalSubmitActionLabel(__('client.save_internal_note'))
+            ->schema(fn (): array => [
+                Textarea::make('body')
+                    ->label(__('client.internal_note_body'))
+                    ->required()
+                    ->rows(4)
+                    ->maxLength(10000),
+                $this->privateAttachmentUploadField(internal: true),
+            ])
+            ->action(function (array $data): void {
+                try {
+                    /** @var ClientProject $record */
+                    $record = $this->getRecord();
+                    /** @var User $actor */
+                    $actor = auth()->user();
+                    $files = $this->extractUploadedFiles($data['attachments'] ?? null);
+                    app(ClientProgressService::class)->postComment(
+                        $record,
+                        $actor,
+                        (string) ($data['body'] ?? ''),
+                        isInternal: true,
+                        isRevisionRequest: false,
+                        files: $files,
+                    );
+                    Notification::make()->success()->title(__('client.internal_note_saved_notice'))->send();
+                } catch (ValidationException $e) {
+                    $this->rethrowMappedModalValidation($e);
+                }
+            });
+    }
+
+    public function editCommentAction(): Action
+    {
+        return Action::make('editComment')
+            ->label(__('admin.edit'))
+            ->icon(Heroicon::OutlinedPencilSquare)
+            ->modalWidth(Width::Medium)
+            ->modalHeading(__('client.edit_comment_heading'))
+            ->modalDescription(__('client.edit_comment_window_hint'))
+            ->modalSubmitActionLabel(__('admin.save'))
+            ->fillForm(function (array $arguments): array {
+                $comment = $this->findProjectComment((string) ($arguments['comment'] ?? ''));
+
+                return ['body' => $comment->body];
+            })
+            ->schema([
+                Textarea::make('body')
+                    ->label(__('client.comment_body'))
+                    ->required()
+                    ->rows(4)
+                    ->maxLength(10000),
+            ])
+            ->action(function (array $data, array $arguments): void {
+                try {
+                    /** @var User $actor */
+                    $actor = auth()->user();
+                    $comment = $this->findProjectComment((string) ($arguments['comment'] ?? ''));
+                    app(ClientProgressService::class)->editComment($comment, $actor, (string) ($data['body'] ?? ''));
+                    Notification::make()->success()->title(__('client.comment_edited_notice'))->send();
+                } catch (ValidationException $e) {
+                    $this->rethrowMappedModalValidation($e);
+                }
+            });
+    }
+
+    public function resolveCommentAction(): Action
+    {
+        return Action::make('resolveComment')
+            ->label(__('client.mark_resolved'))
+            ->icon(Heroicon::OutlinedCheckCircle)
+            ->color('success')
+            ->requiresConfirmation()
+            ->modalIcon(Heroicon::OutlinedCheckCircle)
+            ->modalIconColor('success')
+            ->modalHeading(__('client.resolve_comment_heading'))
+            ->modalDescription(__('client.resolve_comment_desc'))
+            ->modalSubmitActionLabel(__('client.mark_resolved'))
+            ->action(function (array $arguments): void {
+                /** @var User $actor */
+                $actor = auth()->user();
+                $comment = $this->findProjectComment((string) ($arguments['comment'] ?? ''));
+                app(ClientProgressService::class)->resolveComment($comment, $actor);
+                Notification::make()->success()->title(__('client.comment_resolved_notice'))->send();
+            });
+    }
+
+    public function resolveRevisionAction(): Action
+    {
+        return Action::make('resolveRevision')
+            ->label(__('client.resolve_revision_btn'))
+            ->icon(Heroicon::OutlinedCheckCircle)
+            ->color('success')
+            ->modalWidth(Width::Medium)
+            ->modalIcon(Heroicon::OutlinedCheckCircle)
+            ->modalIconColor('success')
+            ->modalHeading(__('client.resolve_revision_heading'))
+            ->modalDescription(__('client.resolve_revision_desc'))
+            ->modalSubmitActionLabel(__('client.resolve_revision_btn'))
+            ->schema([
+                Textarea::make('resolution_note')
+                    ->label(__('client.resolution_note_optional'))
+                    ->rows(3)
+                    ->maxLength(2000),
+            ])
+            ->action(function (array $data, array $arguments): void {
+                try {
+                    /** @var ClientProject $record */
+                    $record = $this->getRecord();
+                    /** @var User $actor */
+                    $actor = auth()->user();
+                    $revision = ClientProjectRevision::query()
+                        ->where('client_project_id', $record->id)
+                        ->whereKey((string) ($arguments['revision'] ?? ''))
+                        ->firstOrFail();
+
+                    app(ClientProgressService::class)->resolveRevision($revision, $actor, $data['resolution_note'] ?? null);
+                    Notification::make()->success()->title(__('client.revision_resolved_notice'))->send();
+                } catch (ValidationException $e) {
+                    $this->rethrowMappedModalValidation($e);
+                }
+            });
+    }
+
+    /** @return array<int, Component> */
+    private function milestoneFormSchema(): array
+    {
+        $dateFormat = (string) app(SiteSettings::class)->get('date_format', 'd M Y');
+
+        return [
+            TextInput::make('title')
+                ->label(__('client.milestone_title'))
+                ->required()
+                ->maxLength(255),
+            Select::make('milestone_status_id')
+                ->label(__('admin.status'))
+                ->options(fn (): array => ClientMilestoneStatus::query()->where('is_active', true)->orderBy('sort_order')->get()->pluck('label', 'id')->all())
+                ->default(fn (): ?string => ClientMilestoneStatus::query()->where('code', 'pending')->value('id'))
+                ->required(),
+            Select::make('assignee_id')
+                ->label(__('client.assignee_label'))
+                ->placeholder(__('client.optional_placeholder'))
+                ->options(fn (): array => $this->projectAssigneeOptions())
+                ->searchable(),
+            TextInput::make('weight_percent')
+                ->label(__('client.weight_percent'))
+                ->integer()
+                ->minValue(0)
+                ->maxValue(100)
+                ->suffix('%')
+                ->helperText(__('client.weight_percent_help')),
+            DatePicker::make('due_date')
+                ->label(__('client.due_date'))
+                ->displayFormat($dateFormat),
+            TextInput::make('sort_order')
+                ->label(__('admin.sort_order'))
+                ->integer()
+                ->minValue(0)
+                ->default(0),
+            Textarea::make('description')
+                ->label(__('admin.description'))
+                ->rows(3)
+                ->maxLength(5000),
+        ];
+    }
+
+    /** @return array<int, Component> */
+    private function checklistFormSchema(): array
+    {
+        return [
+            TextInput::make('title')
+                ->label(__('client.checklist_title'))
+                ->required()
+                ->maxLength(255),
+            Select::make('client_milestone_id')
+                ->label(__('client.milestone'))
+                ->placeholder(__('client.checklist_no_milestone'))
+                ->options(fn (): array => $this->milestoneOptions())
+                ->searchable(),
+            Select::make('assignee_id')
+                ->label(__('client.assignee_label'))
+                ->placeholder(__('client.optional_placeholder'))
+                ->options(fn (): array => $this->projectAssigneeOptions())
+                ->searchable(),
+            TextInput::make('sort_order')
+                ->label(__('admin.sort_order'))
+                ->integer()
+                ->minValue(0)
+                ->default(0),
+            Textarea::make('description')
+                ->label(__('admin.description'))
+                ->rows(3)
+                ->maxLength(2000),
+        ];
+    }
+
+    private function privateAttachmentUploadField(bool $internal): FileUpload
+    {
+        $maxKb = UploadLimits::effectiveKb();
+
+        return FileUpload::make('attachments')
+            ->label($internal ? __('client.internal_attachments') : __('client.attachments'))
+            ->multiple()
+            ->storeFiles(false)
+            ->acceptedFileTypes(ClientAttachmentService::acceptedMimes(true))
+            ->maxSize($maxKb)
+            ->maxFiles(8)
+            ->helperText(__('client.attachments_internal_help', ['max' => Number::fileSize($maxKb * 1024)]));
+    }
+
+    /** @return list<UploadedFile> */
+    private function extractUploadedFiles(mixed $raw): array
+    {
+        return array_values(array_filter(
+            Arr::wrap($raw),
+            fn (mixed $file): bool => $file instanceof UploadedFile,
+        ));
+    }
+
+    /** @return array<string, string> */
+    private function projectAssigneeOptions(): array
+    {
+        /** @var ClientProject $record */
+        $record = $this->getRecord();
+        $record->loadMissing('assignees');
+
+        return $record->assignees
+            ->sortByDesc(fn (User $member): int => (int) ($member->pivot?->is_primary ?? false))
+            ->mapWithKeys(fn (User $member): array => [
+                $member->id => $member->pivot?->is_primary
+                    ? $member->name.' ('.__('client.lead_pic').')'
+                    : $member->name,
+            ])
+            ->all();
+    }
+
+    /** @return array<string, string> */
+    private function milestoneOptions(): array
+    {
+        /** @var ClientProject $record */
+        $record = $this->getRecord();
+
+        return $record->milestones()->pluck('title', 'id')->all();
+    }
+
+    /** @return array<string, string> */
+    private function commentTargetOptions(): array
+    {
+        /** @var ClientProject $record */
+        $record = $this->getRecord();
+        $options = ['project:'.$record->id => __('client.comment_on_project')];
+
+        foreach ($record->progressUpdates()->get(['id', 'title']) as $update) {
+            $options['update:'.$update->id] = __('client.comment_on_update', ['title' => $update->title]);
+        }
+        foreach ($record->milestones()->get(['id', 'title']) as $milestone) {
+            $options['milestone:'.$milestone->id] = __('client.comment_on_milestone', ['title' => $milestone->title]);
+        }
+
+        return $options;
+    }
+
+    private function resolveTargetRef(string $ref): Model
+    {
+        /** @var ClientProject $record */
+        $record = $this->getRecord();
+        [$type, $id] = array_pad(explode(':', $ref, 2), 2, '');
+
+        return match ($type) {
+            'update' => ClientProgressUpdate::query()->where('client_project_id', $record->id)->whereKey($id)->firstOrFail(),
+            'milestone' => ClientMilestone::query()->where('client_project_id', $record->id)->whereKey($id)->firstOrFail(),
+            default => $record,
+        };
+    }
+
+    private function findProjectMilestone(string $id): ClientMilestone
+    {
+        /** @var ClientProject $record */
+        $record = $this->getRecord();
+
+        return ClientMilestone::query()
+            ->where('client_project_id', $record->id)
+            ->whereKey($id)
+            ->firstOrFail();
+    }
+
+    private function findProjectChecklistItem(string $id): ClientChecklistItem
+    {
+        /** @var ClientProject $record */
+        $record = $this->getRecord();
+
+        return ClientChecklistItem::query()
+            ->where('client_project_id', $record->id)
+            ->whereKey($id)
+            ->firstOrFail();
+    }
+
+    private function findProjectComment(string $id): ClientProgressComment
+    {
+        /** @var ClientProject $record */
+        $record = $this->getRecord();
+
+        return ClientProgressComment::query()
+            ->where('client_project_id', $record->id)
+            ->whereKey($id)
+            ->firstOrFail();
     }
 
     /** @return array<int, Component> */

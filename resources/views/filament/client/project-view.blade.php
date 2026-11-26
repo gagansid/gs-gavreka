@@ -17,7 +17,10 @@
 <x-filament-panels::page>
     <div class="gv-stack">
         {{-- Action Needed Banner --}}
-        @if ($d['hasPendingEstimation'] || $d['proposedAddendums']->isNotEmpty())
+        @php
+            $hasProgressActions = ($d['progressSummary']['awaiting_buyer_check_items'] ?? 0) > 0 || ($d['pendingProgressChecksCount'] ?? 0) > 0;
+        @endphp
+        @if ($d['hasPendingEstimation'] || $d['proposedAddendums']->isNotEmpty() || $hasProgressActions)
             <div class="gv-action-banner" role="region" aria-label="{{ __('client.action_needed_widget_title') }}">
                 <div class="gv-action-banner-body">
                     <x-filament::icon icon="heroicon-o-bell-alert" class="gv-action-banner-icon" />
@@ -28,8 +31,13 @@
                                 {{ __('client.action_needed_banner_both', ['count' => $d['proposedAddendums']->count()]) }}
                             @elseif ($d['hasPendingEstimation'])
                                 {{ __('client.action_needed_estimation_desc') }}
-                            @else
+                            @elseif ($d['proposedAddendums']->isNotEmpty())
                                 {{ __('client.action_needed_banner_addendums', ['count' => $d['proposedAddendums']->count()]) }}
+                            @else
+                                {{ __('client.action_needed_banner_progress', [
+                                    'checklist' => $d['progressSummary']['awaiting_buyer_check_items'],
+                                    'updates' => $d['pendingProgressChecksCount'],
+                                ]) }}
                             @endif
                         </p>
                     </div>
@@ -52,6 +60,15 @@
                             icon="heroicon-o-chat-bubble-bottom-center-text"
                         >
                             {{ __('client.request_estimation_adjustment') }}
+                        </x-filament::button>
+                    @elseif ($hasProgressActions && $activeTab !== 'progress')
+                        <x-filament::button
+                            wire:click="setTab('progress')"
+                            size="sm"
+                            color="primary"
+                            icon="heroicon-o-clipboard-document-check"
+                        >
+                            {{ __('client.check_progress_cta') }}
                         </x-filament::button>
                     @endif
                 </div>
@@ -372,20 +389,9 @@
                     </div>
                 @endif
 
-                {{-- TAB 2: Progres & Check Progres (Fase 4) --}}
+                {{-- TAB 2: Progres & Check Progres --}}
                 @if ($activeTab === 'progress')
-                    <section class="gv-card">
-                        <header class="gv-card-header">
-                            <x-filament::icon icon="heroicon-o-clipboard-document-check" class="gv-card-icon" />
-                            <div>
-                                <h2>{{ __('client.buyer_tab_progress') }}</h2>
-                                <p>{{ __('client.placeholder_phase4_progress_desc') }}</p>
-                            </div>
-                        </header>
-                        <div class="gv-card-body">
-                            <div class="gv-empty"><p>{{ __('client.buyer_placeholder_progress') }}</p></div>
-                        </div>
-                    </section>
+                    @include('filament.client.partials.project-progress-tab', ['d' => $d])
                 @endif
 
                 {{-- TAB 3: Pembayaran & Invoice (Fase 5) --}}
@@ -404,20 +410,9 @@
                     </section>
                 @endif
 
-                {{-- TAB 4: Berkas & Deliverable (Fase 4) --}}
+                {{-- TAB 4: Berkas & Deliverable --}}
                 @if ($activeTab === 'files')
-                    <section class="gv-card">
-                        <header class="gv-card-header">
-                            <x-filament::icon icon="heroicon-o-folder-arrow-down" class="gv-card-icon" />
-                            <div>
-                                <h2>{{ __('client.buyer_tab_files') }}</h2>
-                                <p>{{ __('client.buyer_placeholder_files_desc') }}</p>
-                            </div>
-                        </header>
-                        <div class="gv-card-body">
-                            <div class="gv-empty"><p>{{ __('client.buyer_placeholder_files') }}</p></div>
-                        </div>
-                    </section>
+                    @include('filament.client.partials.project-files-tab', ['d' => $d])
                 @endif
 
                 {{-- TAB 5: Review & Penilaian (Fase 6) --}}
@@ -455,6 +450,10 @@
                             <div>
                                 <dt>{{ __('admin.status') }}</dt>
                                 <dd><x-ui.badge :label="$status?->label ?? '—'" :tone="$status?->color ?? 'gray'" /></dd>
+                            </div>
+                            <div>
+                                <dt>{{ __('client.progress_label') }}</dt>
+                                <dd>{{ $d['progressSummary']['percent'] }}% ({{ $d['progressSummary']['completed_items'] }}/{{ $d['progressSummary']['total_items'] }})</dd>
                             </div>
                             <div>
                                 <dt>{{ __('client.active_total_amount') }}</dt>
@@ -533,4 +532,6 @@
             </aside>
         </div>
     </div>
+
+    @include('filament.shared.image-viewer-modal')
 </x-filament-panels::page>

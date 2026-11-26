@@ -45,6 +45,10 @@
                     @endif
                 </div>
                 <div class="gv-workspace-meta-stats">
+                    <span>
+                        <small>{{ __('client.progress_label') }}</small>
+                        <strong>{{ $d['progressSummary']['percent'] }}% ({{ $d['progressSummary']['completed_items'] }}/{{ $d['progressSummary']['total_items'] }})</strong>
+                    </span>
                     @if ($d['canViewFinancials'])
                         <span>
                             <small>{{ __('client.active_total_amount') }}</small>
@@ -413,42 +417,14 @@
             </div>
         @endif
 
-        {{-- TAB 2: Tahapan & Check Progres (Placeholder Fase 4) --}}
+        {{-- TAB 2: Tahapan & Check Progres --}}
         @if ($activeTab === 'progress')
-            <section class="gv-card">
-                <header class="gv-card-header">
-                    <x-filament::icon icon="heroicon-o-clipboard-document-check" class="gv-card-icon" />
-                    <div>
-                        <h2>{{ __('client.tab_progress_checklist') }}</h2>
-                        <p>{{ __('client.placeholder_phase4_progress_desc') }}</p>
-                    </div>
-                    <x-ui.badge :label="__('client.coming_in_phase', ['phase' => 4])" tone="gray" />
-                </header>
-                <div class="gv-card-body">
-                    <div class="gv-empty">
-                        <p>{{ __('client.placeholder_phase4_progress_body') }}</p>
-                    </div>
-                </div>
-            </section>
+            @include('filament.admin.partials.project-progress-tab', ['d' => $d])
         @endif
 
-        {{-- TAB 3: Diskusi & Revisi (Placeholder Fase 4) --}}
+        {{-- TAB 3: Diskusi & Revisi --}}
         @if ($activeTab === 'discussion')
-            <section class="gv-card">
-                <header class="gv-card-header">
-                    <x-filament::icon icon="heroicon-o-chat-bubble-left-right" class="gv-card-icon" />
-                    <div>
-                        <h2>{{ __('client.tab_discussion_revisions') }}</h2>
-                        <p>{{ __('client.placeholder_phase4_discussion_desc') }}</p>
-                    </div>
-                    <x-ui.badge :label="__('client.coming_in_phase', ['phase' => 4])" tone="gray" />
-                </header>
-                <div class="gv-card-body">
-                    <div class="gv-empty">
-                        <p>{{ __('client.placeholder_phase4_discussion_body') }}</p>
-                    </div>
-                </div>
-            </section>
+            @include('filament.admin.partials.project-discussion-tab', ['d' => $d])
         @endif
 
         {{-- TAB 4: Pembayaran & Termin (Hidden from Developer, Placeholder Fase 5) --}}
@@ -679,4 +655,6 @@
             </section>
         @endif
     </div>
+
+    @include('filament.shared.image-viewer-modal')
 </x-filament-panels::page>

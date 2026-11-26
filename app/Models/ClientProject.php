@@ -114,6 +114,24 @@ class ClientProject extends BusinessModel
 
         static::deleting(function (self $project): void {
             if ($project->isForceDeleting()) {
+                foreach ($project->attachments()->withTrashed()->get() as $attachment) {
+                    $attachment->forceDelete();
+                }
+                foreach ($project->revisions()->withTrashed()->get() as $revision) {
+                    $revision->forceDelete();
+                }
+                foreach ($project->progressComments()->withTrashed()->get() as $comment) {
+                    $comment->forceDelete();
+                }
+                foreach ($project->progressUpdates()->withTrashed()->get() as $update) {
+                    $update->forceDelete();
+                }
+                foreach ($project->checklistItems()->withTrashed()->get() as $checklistItem) {
+                    $checklistItem->forceDelete();
+                }
+                foreach ($project->milestones()->withTrashed()->get() as $milestone) {
+                    $milestone->forceDelete();
+                }
                 foreach ($project->items()->withTrashed()->get() as $item) {
                     $item->forceDelete();
                 }
@@ -192,6 +210,45 @@ class ClientProject extends BusinessModel
     public function invitations(): HasMany
     {
         return $this->hasMany(ClientInvitation::class, 'client_project_id')
+            ->latest('created_at');
+    }
+
+    public function milestones(): HasMany
+    {
+        return $this->hasMany(ClientMilestone::class, 'client_project_id')
+            ->orderBy('sort_order')
+            ->orderBy('created_at');
+    }
+
+    public function checklistItems(): HasMany
+    {
+        return $this->hasMany(ClientChecklistItem::class, 'client_project_id')
+            ->orderBy('sort_order')
+            ->orderBy('created_at');
+    }
+
+    public function progressUpdates(): HasMany
+    {
+        return $this->hasMany(ClientProgressUpdate::class, 'client_project_id')
+            ->latest('published_at')
+            ->latest('created_at');
+    }
+
+    public function progressComments(): HasMany
+    {
+        return $this->hasMany(ClientProgressComment::class, 'client_project_id')
+            ->orderBy('created_at');
+    }
+
+    public function revisions(): HasMany
+    {
+        return $this->hasMany(ClientProjectRevision::class, 'client_project_id')
+            ->orderByDesc('round_number');
+    }
+
+    public function attachments(): HasMany
+    {
+        return $this->hasMany(ClientAttachment::class, 'client_project_id')
             ->latest('created_at');
     }
 

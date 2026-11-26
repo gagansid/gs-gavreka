@@ -143,7 +143,11 @@
                             @php
                                 $projectUrl = ClientProjectResource::getUrl('view', ['record' => $project], panel: 'client');
                                 $lead = $project->primaryAssignee() ?? $project->assignees->first();
-                                $needsAction = $project->hasPendingEstimationForBuyer() || $project->addendums->isNotEmpty();
+                                $pSummary = $d['progressByProject'][$project->id] ?? ['percent' => 0, 'completed_items' => 0, 'total_items' => 0, 'awaiting_buyer_check_items' => 0];
+                                $needsAction = $project->hasPendingEstimationForBuyer()
+                                    || $project->addendums->isNotEmpty()
+                                    || ($pSummary['awaiting_buyer_check_items'] ?? 0) > 0
+                                    || $project->progressUpdates->isNotEmpty();
                             @endphp
                             <article class="gv-buyer-project-card">
                                 <div class="gv-buyer-project-card-top">
@@ -165,6 +169,18 @@
 
                                 @if (filled($project->summary))
                                     <p class="gv-buyer-project-card-summary">{{ \Illuminate\Support\Str::limit($project->summary, 140) }}</p>
+                                @endif
+
+                                @if ($pSummary['total_items'] > 0 || $pSummary['percent'] > 0)
+                                    <div class="gv-mini-progress">
+                                        <div class="gv-mini-progress-head">
+                                            <span>{{ __('client.progress_label') }}</span>
+                                            <strong>{{ $pSummary['percent'] }}% ({{ $pSummary['completed_items'] }}/{{ $pSummary['total_items'] }})</strong>
+                                        </div>
+                                        <div class="gv-progress-track gv-progress-track-sm">
+                                            <div class="gv-progress-fill" style="width: {{ $pSummary['percent'] }}%;"></div>
+                                        </div>
+                                    </div>
                                 @endif
 
                                 <dl class="gv-buyer-project-card-meta">

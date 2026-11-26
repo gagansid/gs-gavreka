@@ -5,14 +5,20 @@ namespace App\Services;
 use App\Models\Activity;
 use App\Models\BuyerProfile;
 use App\Models\Category;
+use App\Models\ClientAttachment;
+use App\Models\ClientChecklistItem;
 use App\Models\ClientInvitation;
 use App\Models\ClientInvitationStatus;
+use App\Models\ClientMilestone;
 use App\Models\ClientMilestoneStatus;
 use App\Models\ClientPaymentStatus;
+use App\Models\ClientProgressComment;
+use App\Models\ClientProgressUpdate;
 use App\Models\ClientProject;
 use App\Models\ClientProjectAddendum;
 use App\Models\ClientProjectBuyer;
 use App\Models\ClientProjectItem;
+use App\Models\ClientProjectRevision;
 use App\Models\ClientProjectStatus;
 use App\Models\ClientProjectStatusTransition;
 use App\Models\ContactMessage;
@@ -46,6 +52,7 @@ class Retention
     /** Children before parents and content before masters, so freed masters can be pruned in the same run. */
     public const TRASH_MODELS = [
         PostTranslation::class, ProjectTranslation::class, PageTranslation::class, PublicationStatusTransition::class, ClientProjectStatusTransition::class,
+        ClientAttachment::class, ClientProjectRevision::class, ClientProgressComment::class, ClientProgressUpdate::class, ClientChecklistItem::class, ClientMilestone::class,
         ClientProjectItem::class, ClientProjectAddendum::class, ClientProjectBuyer::class, ClientInvitation::class, ClientProject::class, BuyerProfile::class,
         Post::class, Project::class, Page::class, NavigationItem::class, ContactReply::class, ContactMessage::class, Media::class,
         Tag::class, Category::class, PublicationStatus::class, ProjectStatus::class, ContactStatus::class,

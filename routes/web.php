@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Admin\VerifyEmailLinkController;
 use App\Http\Controllers\Client\ClientInvitationController;
+use App\Http\Controllers\ClientAttachmentController;
 use App\Http\Controllers\Website\DiscoveryController;
 use App\Http\Controllers\Website\PreviewController;
 use App\Http\Controllers\Website\SiteController;
@@ -17,6 +18,9 @@ $registerAdminRoutes = function () use ($adminDomain): void {
     Route::get($adminDomain !== null ? '/verify-email/{token}' : '/admin/verify-email/{token}', VerifyEmailLinkController::class)
         ->middleware('throttle:20,1')
         ->name('admin.verify-email-link');
+
+    Route::get($adminDomain !== null ? '/client-attachments/{attachment}' : '/admin/client-attachments/{attachment}', [ClientAttachmentController::class, 'show'])
+        ->name('admin.client-attachments.show');
 
     Route::get('/{locale}/preview/{kind}/{translation}', PreviewController::class)
         ->where(['locale' => Locales::pattern(), 'kind' => 'blog|projects|pages'])
@@ -47,6 +51,9 @@ $registerClientRoutes = function () use ($clientDomain): void {
     Route::post($invitePrefix.'/switch', [ClientInvitationController::class, 'switchAccount'])
         ->middleware('throttle:client-invite')
         ->name('client.invite.switch');
+
+    Route::get($clientDomain !== null ? '/attachments/{attachment}' : '/client/attachments/{attachment}', [ClientAttachmentController::class, 'show'])
+        ->name('client.attachments.show');
 
     if ($clientDomain !== null) {
         Route::get('/robots.txt', [DiscoveryController::class, 'disallowRobots']);

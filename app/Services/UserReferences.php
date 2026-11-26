@@ -19,6 +19,7 @@ class UserReferences
         'client_invitation_statuses', 'client_project_statuses', 'client_project_status_transitions', 'client_milestone_statuses', 'client_payment_statuses',
         'buyer_profiles', 'client_invitations', 'client_project_buyers',
         'client_projects', 'client_project_items', 'client_project_addendums',
+        'client_milestones', 'client_checklist_items', 'client_progress_updates', 'client_progress_comments', 'client_project_revisions', 'client_attachments',
         'categories', 'tags', 'posts', 'projects', 'post_translations', 'project_translations', 'pages', 'page_translations',
         'media', 'settings', 'contact_messages', 'contact_statuses', 'contact_replies', 'navigation_items',
     ];
@@ -40,6 +41,12 @@ class UserReferences
             'client_project_assignees' => fn () => Schema::hasTable('client_project_assignees') && DB::table('client_project_assignees')->where('user_id', $id)->exists(),
             'client_project_approvals' => fn () => Schema::hasTable('client_projects') && DB::table('client_projects')->where('estimation_approved_by', $id)->exists(),
             'client_addendum_decisions' => fn () => Schema::hasTable('client_project_addendums') && DB::table('client_project_addendums')->where('decided_by', $id)->exists(),
+            'client_milestones' => fn () => Schema::hasTable('client_milestones') && DB::table('client_milestones')->where('assignee_id', $id)->exists(),
+            'client_checklist_items' => fn () => Schema::hasTable('client_checklist_items') && DB::table('client_checklist_items')->where(fn ($q) => $q->where('assignee_id', $id)->orWhere('completed_by', $id)->orWhere('buyer_checked_by', $id))->exists(),
+            'client_progress_updates' => fn () => Schema::hasTable('client_progress_updates') && DB::table('client_progress_updates')->where('author_id', $id)->exists(),
+            'client_progress_comments' => fn () => Schema::hasTable('client_progress_comments') && DB::table('client_progress_comments')->where(fn ($q) => $q->where('author_id', $id)->orWhere('resolved_by', $id))->exists(),
+            'client_project_revisions' => fn () => Schema::hasTable('client_project_revisions') && DB::table('client_project_revisions')->where(fn ($q) => $q->where('requested_by', $id)->orWhere('resolved_by', $id))->exists(),
+            'client_attachments' => fn () => Schema::hasTable('client_attachments') && DB::table('client_attachments')->where('uploaded_by', $id)->exists(),
             'audit' => fn () => self::auditReferenced($id),
         ];
 
