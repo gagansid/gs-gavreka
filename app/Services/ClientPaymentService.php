@@ -1,0 +1,1074 @@
+<?php
+
+namespace App\Services;
+
+use App\Models\ClientMilestone;
+use App\Models\ClientPaymentStatus;
+use App\Models\ClientPaymentSubmission;
+use App\Models\ClientPaymentTerm;
+use App\Models\ClientPaymentTransaction;
+use App\Models\ClientPaymentWebhookLog;
+use App\Models\ClientProject;
+use App\Models\PaymentGateway;
+use App\Models\User;
+use App\Services\Payments\PaymentGatewayRegistry;
+use App\Support\Locales;
+use App\Support\Money;
+use Filament\Notifications\Notification;
+use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Http\Request;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Facades\Validator;
+use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
+
+/**
+ * Coordinates installment terms, multi-gateway online checkout, cryptographic webhook verification,
+ * manual bank transfer proof review, refunds, and connection tests.
+ */
+class ClientPaymentService
+{
+    public function __construct(
+        private SiteSettings $settings,
+        private PaymentGatewayRegistry $registry,
+        private ClientAttachmentService $attachments,
+    ) {}
+
+    public function generateInvoiceNumber(?int $year = null): string
+    {
+        $rawPrefix = strtoupper(trim((string) $this->settings->get('client_invoice_prefix', 'INV/GVR')));
+        $prefix = preg_replace('/[^A-Z0-9\/_-]+/', '', $rawPrefix) ?: 'INV/GVR';
+        $prefix = substr($prefix, 0, 24);
+        $year ??= (int) now('UTC')->format('Y');
+
+        return $this->nextSequenceNumber('invoice_number', $prefix.'/'.$year.'/');
+    }
+
+    public function generateReceiptNumber(bool $isSandbox = false, ?int $year = null): string
+    {
+        $rawPrefix = strtoupper(trim((string) $this->settings->get('client_receipt_prefix', 'KW/GVR')));
+        $prefix = preg_replace('/[^A-Z0-9\/_-]+/', '', $rawPrefix) ?: 'KW/GVR';
+        $prefix = substr($prefix, 0, 24);
+        $year ??= (int) now('UTC')->format('Y');
+        $pattern = $isSandbox ? $prefix.'/'.$year.'/SB-' : $prefix.'/'.$year.'/';
+
+        return $this->nextSequenceNumber('receipt_number', $pattern);
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     */
+    public function createTerm(ClientProject $project, User $actor, array $data): ClientPaymentTerm
+    {
+        abort_unless(Gate::forUser($actor)->allows('createForProject', [ClientPaymentTerm::class, $project]), 403);
+
+        $term = DB::transaction(function () use ($project, $data): ClientPaymentTerm {
+            $lockedProject = ClientProject::query()
+                ->whereKey($project->getKey())
+                ->lockForUpdate()
+                ->firstOrFail();
+
+            [$validated, $amount, $percentage] = $this->validateTermPayload($lockedProject, $data);
+
+            $existingBilled = $this->activeBilledAmount($lockedProject);
+            $activeTotal = max(0, (int) $lockedProject->active_total_amount);
+
+            if ($activeTotal <= 0 || ($existingBilled + $amount) > $activeTotal) {
+                $remaining = max(0, $activeTotal - $existingBilled);
+                throw ValidationException::withMessages([
+                    'amount' => __('client.payment_terms_exceed_project_total', [
+                        'remaining' => Money::format($remaining, $lockedProject->currency),
+                        'total' => Money::format($activeTotal, $lockedProject->currency),
+                    ]),
+                ]);
+            }
+
+            $unpaidStatusId = ClientPaymentStatus::query()->where('code', 'unpaid')->firstOrFail()->id;
+
+            return ClientPaymentTerm::create([
+                'client_project_id' => $lockedProject->id,
+                'client_milestone_id' => $validated['client_milestone_id'] ?? null,
+                'invoice_number' => $this->generateInvoiceNumber(),
+                'title' => trim((string) $validated['title']),
+                'description' => filled($validated['description'] ?? null) ? trim((string) $validated['description']) : null,
+                'sort_order' => (int) ($validated['sort_order'] ?? ($lockedProject->paymentTerms()->count() + 1)),
+                'percentage' => $percentage,
+                'amount' => $amount,
+                'currency' => Money::normalizeCurrency($lockedProject->currency),
+                'issued_at' => now('UTC'),
+                'due_date' => filled($validated['due_date'] ?? null) ? Carbon::parse((string) $validated['due_date'])->toDateString() : null,
+                'payment_status_id' => $unpaidStatusId,
+            ]);
+        });
+
+        $this->notifyProjectBuyers(
+            $project->fresh(['buyerAccesses.user']),
+            'info',
+            'client.notify_invoice_issued_title',
+            'client.notify_invoice_issued_body',
+            [
+                'invoice' => $term->invoice_number,
+                'title' => $term->title,
+                'amount' => Money::format((int) $term->amount, $term->currency),
+            ],
+        );
+
+        return $term->fresh(['status', 'project', 'milestone']);
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     */
+    public function updateTerm(ClientPaymentTerm $term, User $actor, array $data): ClientPaymentTerm
+    {
+        abort_unless(Gate::forUser($actor)->allows('update', $term), 403);
+
+        return DB::transaction(function () use ($term, $data): ClientPaymentTerm {
+            $lockedTerm = ClientPaymentTerm::query()
+                ->whereKey($term->getKey())
+                ->lockForUpdate()
+                ->with('status')
+                ->firstOrFail();
+
+            if ($lockedTerm->isPaid() || $lockedTerm->isRefunded()) {
+                throw ValidationException::withMessages(['amount' => __('client.payment_term_paid_locked')]);
+            }
+
+            $lockedProject = ClientProject::query()
+                ->whereKey($lockedTerm->client_project_id)
+                ->lockForUpdate()
+                ->firstOrFail();
+
+            [$validated, $amount, $percentage] = $this->validateTermPayload($lockedProject, $data);
+
+            $otherBilled = $this->activeBilledAmount($lockedProject, $lockedTerm->id);
+            $activeTotal = max(0, (int) $lockedProject->active_total_amount);
+
+            if ($activeTotal <= 0 || ($otherBilled + $amount) > $activeTotal) {
+                $remaining = max(0, $activeTotal - $otherBilled);
+                throw ValidationException::withMessages([
+                    'amount' => __('client.payment_terms_exceed_project_total', [
+                        'remaining' => Money::format($remaining, $lockedProject->currency),
+                        'total' => Money::format($activeTotal, $lockedProject->currency),
+                    ]),
+                ]);
+            }
+
+            $lockedTerm->update([
+                'client_milestone_id' => $validated['client_milestone_id'] ?? null,
+                'title' => trim((string) $validated['title']),
+                'description' => filled($validated['description'] ?? null) ? trim((string) $validated['description']) : null,
+                'sort_order' => (int) ($validated['sort_order'] ?? $lockedTerm->sort_order),
+                'percentage' => $percentage,
+                'amount' => $amount,
+                'due_date' => filled($validated['due_date'] ?? null) ? Carbon::parse((string) $validated['due_date'])->toDateString() : null,
+            ]);
+
+            return $lockedTerm->fresh(['status', 'project', 'milestone']);
+        });
+    }
+
+    /**
+     * Initiates a checkout session with an active payment gateway (online or manual transfer).
+     *
+     * @return array{
+     *   transaction: ?ClientPaymentTransaction,
+     *   is_manual: bool,
+     *   checkout_url: ?string,
+     *   snap_token: ?string,
+     *   manual_details: ?array<string, mixed>
+     * }
+     */
+    public function initiateGatewayCheckout(
+        ClientPaymentTerm $term,
+        PaymentGateway $gateway,
+        User $buyer,
+    ): array {
+        abort_unless(Gate::forUser($buyer)->allows('accessAsBuyer', $term), 403);
+
+        $term->loadMissing(['status', 'project.buyerProfile.user']);
+
+        if (! $term->isPayable()) {
+            throw ValidationException::withMessages([
+                'payment_gateway_id' => __('client.payment_term_not_payable'),
+            ]);
+        }
+
+        if (! $gateway->is_active || $gateway->trashed()) {
+            throw ValidationException::withMessages([
+                'payment_gateway_id' => __('client.gateway_inactive_error'),
+            ]);
+        }
+
+        if (! $gateway->supportsCurrency($term->currency)) {
+            throw ValidationException::withMessages([
+                'payment_gateway_id' => __('client.gateway_currency_unsupported', ['currency' => $term->currency]),
+            ]);
+        }
+
+        if ($gateway->isManual()) {
+            return [
+                'transaction' => null,
+                'is_manual' => true,
+                'checkout_url' => null,
+                'snap_token' => null,
+                'manual_details' => $gateway->manualTransferDetails(),
+            ];
+        }
+
+        $mode = $gateway->mode;
+        if (! $gateway->hasRequiredCredentialsFor($mode)) {
+            throw ValidationException::withMessages([
+                'payment_gateway_id' => __('client.gateway_credentials_incomplete'),
+            ]);
+        }
+
+        $orderId = sprintf(
+            'GVR-%s-%s-%s',
+            $mode === PaymentGateway::MODE_PRODUCTION ? 'LV' : 'SB',
+            now('UTC')->format('YmdHis'),
+            strtoupper(Str::random(6)),
+        );
+
+        $tx = DB::transaction(fn (): ClientPaymentTransaction => ClientPaymentTransaction::create([
+            'client_payment_term_id' => $term->id,
+            'payment_gateway_id' => $gateway->id,
+            'initiated_by' => $buyer->id,
+            'order_id' => $orderId,
+            'driver' => $gateway->driver,
+            'mode' => $mode,
+            'amount' => (int) $term->amount,
+            'currency' => Money::normalizeCurrency($term->currency),
+            'status' => ClientPaymentTransaction::STATUS_PENDING,
+        ]));
+
+        $driver = $this->registry->driver($gateway->driver);
+        $urls = [
+            'return_url' => route('payments.return', ['transaction' => $tx->id]),
+            'webhook_url' => $gateway->webhookUrl(),
+        ];
+
+        try {
+            $result = $driver->createCheckout($gateway, $term, $tx, $urls);
+        } catch (\Throwable $e) {
+            $tx->update([
+                'status' => ClientPaymentTransaction::STATUS_FAILED,
+                'raw_response_summary' => ['error' => mb_substr($e->getMessage(), 0, 240)],
+            ]);
+
+            throw ValidationException::withMessages([
+                'payment_gateway_id' => __('client.gateway_checkout_failed'),
+            ]);
+        }
+
+        $tx->update([
+            'checkout_url' => $result['checkout_url'],
+            'snap_token' => $result['snap_token'],
+            'provider_reference' => $result['provider_reference'],
+            'expires_at' => $result['expires_at'],
+            'raw_response_summary' => $result['summary'],
+        ]);
+
+        return [
+            'transaction' => $tx->fresh(),
+            'is_manual' => false,
+            'checkout_url' => $tx->checkout_url,
+            'snap_token' => $tx->snap_token,
+            'manual_details' => null,
+        ];
+    }
+
+    /**
+     * Server-to-server webhook processor with cryptographic signature validation,
+     * strict order_id/amount/currency/mode matching, and idempotent DB locking.
+     *
+     * @return array{http_status: int, processing_status: string, message: string, log: ClientPaymentWebhookLog}
+     */
+    public function handleWebhook(PaymentGateway $gateway, Request $request): array
+    {
+        $driver = $this->registry->driver($gateway->driver);
+        $parsed = $driver->verifyAndParseWebhook($gateway, $request);
+
+        if (! $parsed['signature_valid']) {
+            $log = $this->recordWebhookLog([
+                'payment_gateway_id' => $gateway->id,
+                'driver' => $gateway->driver,
+                'mode' => null,
+                'event_type' => $parsed['event_type'],
+                'external_order_id' => $parsed['order_id'],
+                'signature_valid' => false,
+                'processing_status' => ClientPaymentWebhookLog::STATUS_REJECTED_SIGNATURE,
+                'http_status' => 401,
+                'sanitized_payload' => $parsed['sanitized_payload'],
+                'error_message' => $parsed['error'] ?: 'Invalid webhook signature.',
+            ]);
+
+            return [
+                'http_status' => 401,
+                'processing_status' => ClientPaymentWebhookLog::STATUS_REJECTED_SIGNATURE,
+                'message' => 'Invalid signature.',
+                'log' => $log,
+            ];
+        }
+
+        $notifyPaidTerm = null;
+
+        $outcome = DB::transaction(function () use ($gateway, $parsed, &$notifyPaidTerm): array {
+            $orderId = $parsed['order_id'];
+            $tx = filled($orderId)
+                ? ClientPaymentTransaction::query()
+                    ->where('order_id', $orderId)
+                    ->lockForUpdate()
+                    ->first()
+                : null;
+
+            if (! $tx || $tx->payment_gateway_id !== $gateway->id) {
+                $log = $this->recordWebhookLog([
+                    'payment_gateway_id' => $gateway->id,
+                    'driver' => $gateway->driver,
+                    'mode' => $parsed['mode'],
+                    'event_type' => $parsed['event_type'],
+                    'external_order_id' => $orderId,
+                    'signature_valid' => true,
+                    'processing_status' => ClientPaymentWebhookLog::STATUS_REJECTED_MISMATCH,
+                    'http_status' => 422,
+                    'sanitized_payload' => $parsed['sanitized_payload'],
+                    'error_message' => 'Transaction not found for gateway.',
+                ]);
+
+                return [
+                    'http_status' => 422,
+                    'processing_status' => ClientPaymentWebhookLog::STATUS_REJECTED_MISMATCH,
+                    'message' => 'Unknown order_id.',
+                    'log' => $log,
+                ];
+            }
+
+            // Anti-spoofing: mode, amount, and currency MUST match the locked transaction exactly.
+            $modeMismatch = $parsed['mode'] === null || $parsed['mode'] !== $tx->mode;
+            $amountMismatch = $parsed['amount'] === null || (int) $parsed['amount'] !== (int) $tx->amount;
+            $currencyMismatch = strtoupper((string) $parsed['currency']) !== strtoupper((string) $tx->currency);
+
+            if ($modeMismatch || $amountMismatch || $currencyMismatch) {
+                $reasons = [];
+                if ($modeMismatch) {
+                    $reasons[] = "mode mismatch ({$parsed['mode']} vs {$tx->mode})";
+                }
+                if ($amountMismatch) {
+                    $reasons[] = "amount mismatch ({$parsed['amount']} vs {$tx->amount})";
+                }
+                if ($currencyMismatch) {
+                    $reasons[] = "currency mismatch ({$parsed['currency']} vs {$tx->currency})";
+                }
+
+                $log = $this->recordWebhookLog([
+                    'payment_gateway_id' => $gateway->id,
+                    'client_payment_transaction_id' => $tx->id,
+                    'driver' => $gateway->driver,
+                    'mode' => $parsed['mode'],
+                    'event_type' => $parsed['event_type'],
+                    'external_order_id' => $orderId,
+                    'signature_valid' => true,
+                    'processing_status' => ClientPaymentWebhookLog::STATUS_REJECTED_MISMATCH,
+                    'http_status' => 422,
+                    'sanitized_payload' => $parsed['sanitized_payload'],
+                    'error_message' => implode('; ', $reasons),
+                ]);
+
+                return [
+                    'http_status' => 422,
+                    'processing_status' => ClientPaymentWebhookLog::STATUS_REJECTED_MISMATCH,
+                    'message' => 'Transaction payload mismatch.',
+                    'log' => $log,
+                ];
+            }
+
+            $term = ClientPaymentTerm::query()
+                ->whereKey($tx->client_payment_term_id)
+                ->lockForUpdate()
+                ->with('status')
+                ->firstOrFail();
+
+            // Idempotency: duplicate paid callbacks return 200 OK without duplicating receipts or alerts.
+            if ($parsed['status'] === ClientPaymentTransaction::STATUS_PAID && ($tx->isPaid() || $term->isPaid())) {
+                $log = $this->recordWebhookLog([
+                    'payment_gateway_id' => $gateway->id,
+                    'client_payment_transaction_id' => $tx->id,
+                    'driver' => $gateway->driver,
+                    'mode' => $parsed['mode'],
+                    'event_type' => $parsed['event_type'],
+                    'external_order_id' => $orderId,
+                    'signature_valid' => true,
+                    'processing_status' => ClientPaymentWebhookLog::STATUS_IGNORED_DUPLICATE,
+                    'http_status' => 200,
+                    'sanitized_payload' => $parsed['sanitized_payload'],
+                    'error_message' => null,
+                ]);
+
+                return [
+                    'http_status' => 200,
+                    'processing_status' => ClientPaymentWebhookLog::STATUS_IGNORED_DUPLICATE,
+                    'message' => 'Already settled.',
+                    'log' => $log,
+                ];
+            }
+
+            if ($parsed['status'] === ClientPaymentTransaction::STATUS_PAID) {
+                if ($term->isCancelled() || $term->isRefunded()) {
+                    $log = $this->recordWebhookLog([
+                        'payment_gateway_id' => $gateway->id,
+                        'client_payment_transaction_id' => $tx->id,
+                        'driver' => $gateway->driver,
+                        'mode' => $parsed['mode'],
+                        'event_type' => $parsed['event_type'],
+                        'external_order_id' => $orderId,
+                        'signature_valid' => true,
+                        'processing_status' => ClientPaymentWebhookLog::STATUS_REJECTED_MISMATCH,
+                        'http_status' => 422,
+                        'sanitized_payload' => $parsed['sanitized_payload'],
+                        'error_message' => 'Cannot settle a cancelled or refunded payment term.',
+                    ]);
+
+                    return [
+                        'http_status' => 422,
+                        'processing_status' => ClientPaymentWebhookLog::STATUS_REJECTED_MISMATCH,
+                        'message' => 'Term is closed.',
+                        'log' => $log,
+                    ];
+                }
+
+                $now = now('UTC');
+                $paidStatusId = ClientPaymentStatus::query()->where('code', 'paid')->firstOrFail()->id;
+
+                $tx->update([
+                    'status' => ClientPaymentTransaction::STATUS_PAID,
+                    'payment_channel' => $parsed['channel'] ?: $tx->payment_channel,
+                    'provider_reference' => $parsed['provider_reference'] ?: $tx->provider_reference,
+                    'paid_at' => $now,
+                ]);
+
+                $term->update([
+                    'payment_status_id' => $paidStatusId,
+                    'paid_at' => $now,
+                    'paid_mode' => $tx->mode,
+                    'payment_gateway_id' => $gateway->id,
+                    'receipt_number' => $term->receipt_number ?: $this->generateReceiptNumber($tx->isSandbox()),
+                ]);
+
+                $notifyPaidTerm = $term->fresh(['project.assignees', 'project.buyerAccesses.user', 'paymentGateway']);
+            } elseif (
+                in_array($parsed['status'], [
+                    ClientPaymentTransaction::STATUS_EXPIRED,
+                    ClientPaymentTransaction::STATUS_FAILED,
+                    ClientPaymentTransaction::STATUS_CANCELLED,
+                ], true)
+                && $tx->status === ClientPaymentTransaction::STATUS_PENDING
+            ) {
+                $tx->update([
+                    'status' => $parsed['status'],
+                    'payment_channel' => $parsed['channel'] ?: $tx->payment_channel,
+                    'provider_reference' => $parsed['provider_reference'] ?: $tx->provider_reference,
+                ]);
+            } elseif ($parsed['status'] === ClientPaymentTransaction::STATUS_PENDING) {
+                $tx->update([
+                    'payment_channel' => $parsed['channel'] ?: $tx->payment_channel,
+                    'provider_reference' => $parsed['provider_reference'] ?: $tx->provider_reference,
+                ]);
+            }
+
+            $log = $this->recordWebhookLog([
+                'payment_gateway_id' => $gateway->id,
+                'client_payment_transaction_id' => $tx->id,
+                'driver' => $gateway->driver,
+                'mode' => $parsed['mode'],
+                'event_type' => $parsed['event_type'],
+                'external_order_id' => $orderId,
+                'signature_valid' => true,
+                'processing_status' => ClientPaymentWebhookLog::STATUS_PROCESSED,
+                'http_status' => 200,
+                'sanitized_payload' => $parsed['sanitized_payload'],
+                'error_message' => null,
+            ]);
+
+            return [
+                'http_status' => 200,
+                'processing_status' => ClientPaymentWebhookLog::STATUS_PROCESSED,
+                'message' => 'OK',
+                'log' => $log,
+            ];
+        });
+
+        if ($notifyPaidTerm instanceof ClientPaymentTerm && $notifyPaidTerm->project instanceof ClientProject) {
+            $modeLabel = $notifyPaidTerm->isSandboxPaid() ? ' [SANDBOX]' : '';
+            $params = [
+                'invoice' => $notifyPaidTerm->invoice_number,
+                'receipt' => (string) $notifyPaidTerm->receipt_number,
+                'amount' => Money::format((int) $notifyPaidTerm->amount, $notifyPaidTerm->currency),
+                'mode' => $modeLabel,
+            ];
+
+            $this->notifyProjectBuyers(
+                $notifyPaidTerm->project,
+                'success',
+                'client.notify_payment_settled_title',
+                'client.notify_payment_settled_body',
+                $params,
+            );
+            $this->notifyFinancialTeam(
+                $notifyPaidTerm->project,
+                null,
+                'success',
+                'client.notify_payment_settled_title',
+                'client.notify_payment_settled_body',
+                $params,
+            );
+        }
+
+        return $outcome;
+    }
+
+    /**
+     * Buyer submits manual bank transfer proof (stored privately on `client_private`).
+     *
+     * @param  array<string, mixed>  $data
+     * @param  list<UploadedFile>  $files
+     */
+    public function submitManualProof(
+        ClientPaymentTerm $term,
+        User $buyer,
+        array $data,
+        array $files,
+    ): ClientPaymentSubmission {
+        abort_unless(Gate::forUser($buyer)->allows('accessAsBuyer', $term), 403);
+
+        $validated = Validator::make($data, [
+            'payment_gateway_id' => ['nullable', 'uuid'],
+            'transfer_amount' => ['required', 'integer', 'min:1'],
+            'transfer_date' => ['required', 'date', 'before_or_equal:today'],
+            'sender_bank_name' => ['required', 'string', 'min:2', 'max:120'],
+            'sender_account_name' => ['required', 'string', 'min:2', 'max:120'],
+            'reference_note' => ['nullable', 'string', 'max:2000'],
+        ], [], [
+            'transfer_amount' => __('client.transfer_amount'),
+            'transfer_date' => __('client.transfer_date'),
+            'sender_bank_name' => __('client.sender_bank_name'),
+            'sender_account_name' => __('client.sender_account_name'),
+            'reference_note' => __('client.reference_note'),
+        ])->validate();
+
+        $validFiles = array_values(array_filter($files, fn (mixed $f): bool => $f instanceof UploadedFile));
+        if ($validFiles === []) {
+            throw ValidationException::withMessages([
+                'attachments' => __('client.payment_proof_file_required'),
+            ]);
+        }
+
+        $gateway = null;
+        if (filled($validated['payment_gateway_id'] ?? null)) {
+            $gateway = PaymentGateway::query()
+                ->whereKey($validated['payment_gateway_id'])
+                ->where('driver', PaymentGateway::DRIVER_MANUAL)
+                ->where('is_active', true)
+                ->first();
+            if (! $gateway) {
+                throw ValidationException::withMessages([
+                    'payment_gateway_id' => __('client.gateway_inactive_error'),
+                ]);
+            }
+        }
+
+        [$submission, $project] = DB::transaction(function () use ($term, $buyer, $validated, $validFiles, $gateway): array {
+            $lockedTerm = ClientPaymentTerm::query()
+                ->whereKey($term->getKey())
+                ->lockForUpdate()
+                ->with(['status', 'project'])
+                ->firstOrFail();
+
+            if (! $lockedTerm->isPayable()) {
+                throw ValidationException::withMessages([
+                    'transfer_amount' => __('client.payment_term_not_payable'),
+                ]);
+            }
+
+            /** @var ClientProject $project */
+            $project = $lockedTerm->project;
+
+            $submission = ClientPaymentSubmission::create([
+                'client_payment_term_id' => $lockedTerm->id,
+                'payment_gateway_id' => $gateway?->id,
+                'submitted_by' => $buyer->id,
+                'transfer_amount' => (int) $validated['transfer_amount'],
+                'transfer_date' => Carbon::parse((string) $validated['transfer_date'])->toDateString(),
+                'sender_bank_name' => trim((string) $validated['sender_bank_name']),
+                'sender_account_name' => trim((string) $validated['sender_account_name']),
+                'reference_note' => filled($validated['reference_note'] ?? null) ? trim((string) $validated['reference_note']) : null,
+                'review_status' => ClientPaymentSubmission::STATUS_PENDING,
+            ]);
+
+            $submission->setRelation('term', $lockedTerm);
+
+            foreach ($validFiles as $file) {
+                $this->attachments->store($file, $project, $submission, $buyer, isInternal: false);
+            }
+
+            $pendingStatusId = ClientPaymentStatus::query()->where('code', 'pending_verification')->firstOrFail()->id;
+            $lockedTerm->update([
+                'payment_status_id' => $pendingStatusId,
+                'payment_gateway_id' => $gateway?->id ?? $lockedTerm->payment_gateway_id,
+            ]);
+
+            return [$submission->fresh(['attachments', 'term']), $project];
+        });
+
+        $this->notifyFinancialTeam(
+            $project->fresh(['assignees']),
+            $buyer,
+            'warning',
+            'client.notify_proof_submitted_title',
+            'client.notify_proof_submitted_body',
+            [
+                'buyer' => $buyer->name,
+                'invoice' => $term->invoice_number,
+                'amount' => Money::format((int) $submission->transfer_amount, $term->currency),
+            ],
+        );
+
+        return $submission;
+    }
+
+    public function verifyManualProof(ClientPaymentSubmission $submission, User $actor): ClientPaymentTerm
+    {
+        $submission->loadMissing('term.project');
+        /** @var ClientPaymentTerm $term */
+        $term = $submission->term;
+        abort_unless(Gate::forUser($actor)->allows('verify', $term), 403);
+
+        $settled = DB::transaction(function () use ($submission, $actor): ClientPaymentTerm {
+            $lockedSubmission = ClientPaymentSubmission::query()
+                ->whereKey($submission->getKey())
+                ->lockForUpdate()
+                ->firstOrFail();
+
+            if (! $lockedSubmission->isPending()) {
+                throw ValidationException::withMessages([
+                    'submission' => __('client.submission_already_reviewed'),
+                ]);
+            }
+
+            $lockedTerm = ClientPaymentTerm::query()
+                ->whereKey($lockedSubmission->client_payment_term_id)
+                ->lockForUpdate()
+                ->with('status')
+                ->firstOrFail();
+
+            if ($lockedTerm->isPaid()) {
+                throw ValidationException::withMessages([
+                    'submission' => __('client.payment_term_already_paid'),
+                ]);
+            }
+
+            $now = now('UTC');
+            $paidStatusId = ClientPaymentStatus::query()->where('code', 'paid')->firstOrFail()->id;
+
+            $lockedSubmission->update([
+                'review_status' => ClientPaymentSubmission::STATUS_APPROVED,
+                'reviewed_by' => $actor->id,
+                'reviewed_at' => $now,
+                'rejection_reason' => null,
+            ]);
+
+            $lockedTerm->update([
+                'payment_status_id' => $paidStatusId,
+                'paid_at' => $now,
+                'paid_mode' => ClientPaymentTerm::PAID_MODE_MANUAL,
+                'verified_by' => $actor->id,
+                'payment_gateway_id' => $lockedSubmission->payment_gateway_id ?? $lockedTerm->payment_gateway_id,
+                'receipt_number' => $lockedTerm->receipt_number ?: $this->generateReceiptNumber(false),
+            ]);
+
+            return $lockedTerm->fresh(['status', 'project.buyerAccesses.user', 'verifier']);
+        });
+
+        if ($settled->project instanceof ClientProject) {
+            $this->notifyProjectBuyers(
+                $settled->project,
+                'success',
+                'client.notify_payment_verified_title',
+                'client.notify_payment_verified_body',
+                [
+                    'invoice' => $settled->invoice_number,
+                    'receipt' => (string) $settled->receipt_number,
+                    'amount' => Money::format((int) $settled->amount, $settled->currency),
+                ],
+            );
+        }
+
+        return $settled;
+    }
+
+    public function rejectManualProof(
+        ClientPaymentSubmission $submission,
+        User $actor,
+        string $reason,
+    ): ClientPaymentSubmission {
+        $submission->loadMissing('term.project');
+        /** @var ClientPaymentTerm $term */
+        $term = $submission->term;
+        abort_unless(Gate::forUser($actor)->allows('verify', $term), 403);
+
+        $cleanReason = trim($reason);
+        Validator::make(['rejection_reason' => $cleanReason], [
+            'rejection_reason' => ['required', 'string', 'min:3', 'max:2000'],
+        ], [], ['rejection_reason' => __('client.rejection_reason')])->validate();
+
+        [$rejected, $project] = DB::transaction(function () use ($submission, $actor, $cleanReason): array {
+            $lockedSubmission = ClientPaymentSubmission::query()
+                ->whereKey($submission->getKey())
+                ->lockForUpdate()
+                ->firstOrFail();
+
+            if (! $lockedSubmission->isPending()) {
+                throw ValidationException::withMessages([
+                    'rejection_reason' => __('client.submission_already_reviewed'),
+                ]);
+            }
+
+            $lockedTerm = ClientPaymentTerm::query()
+                ->whereKey($lockedSubmission->client_payment_term_id)
+                ->lockForUpdate()
+                ->with(['status', 'project.buyerAccesses.user'])
+                ->firstOrFail();
+
+            if ($lockedTerm->isPaid()) {
+                throw ValidationException::withMessages([
+                    'rejection_reason' => __('client.payment_term_already_paid'),
+                ]);
+            }
+
+            $rejectedStatusId = ClientPaymentStatus::query()->where('code', 'rejected')->firstOrFail()->id;
+
+            $lockedSubmission->update([
+                'review_status' => ClientPaymentSubmission::STATUS_REJECTED,
+                'reviewed_by' => $actor->id,
+                'reviewed_at' => now('UTC'),
+                'rejection_reason' => $cleanReason,
+            ]);
+
+            $lockedTerm->update([
+                'payment_status_id' => $rejectedStatusId,
+            ]);
+
+            return [$lockedSubmission->fresh(['reviewer', 'term']), $lockedTerm->project];
+        });
+
+        if ($project instanceof ClientProject) {
+            $this->notifyProjectBuyers(
+                $project,
+                'danger',
+                'client.notify_payment_rejected_title',
+                'client.notify_payment_rejected_body',
+                [
+                    'invoice' => $term->invoice_number,
+                    'reason' => $cleanReason,
+                ],
+            );
+        }
+
+        return $rejected;
+    }
+
+    public function refundTerm(ClientPaymentTerm $term, User $actor, string $reason): ClientPaymentTerm
+    {
+        abort_unless(Gate::forUser($actor)->allows('refund', $term), 403);
+
+        $cleanReason = trim($reason);
+        Validator::make(['refund_reason' => $cleanReason], [
+            'refund_reason' => ['required', 'string', 'min:3', 'max:2000'],
+        ], [], ['refund_reason' => __('client.refund_reason')])->validate();
+
+        $refunded = DB::transaction(function () use ($term, $cleanReason): ClientPaymentTerm {
+            $lockedTerm = ClientPaymentTerm::query()
+                ->whereKey($term->getKey())
+                ->lockForUpdate()
+                ->with(['status', 'project.buyerAccesses.user'])
+                ->firstOrFail();
+
+            if (! $lockedTerm->isPaid()) {
+                throw ValidationException::withMessages([
+                    'refund_reason' => __('client.payment_term_not_paid_for_refund'),
+                ]);
+            }
+
+            $refundedStatusId = ClientPaymentStatus::query()->where('code', 'refunded')->firstOrFail()->id;
+            $lockedTerm->allowProtectedMutation = true;
+            $lockedTerm->update([
+                'payment_status_id' => $refundedStatusId,
+                'refunded_at' => now('UTC'),
+                'refund_reason' => $cleanReason,
+            ]);
+            $lockedTerm->allowProtectedMutation = false;
+
+            $lockedTerm->transactions()
+                ->where('status', ClientPaymentTransaction::STATUS_PAID)
+                ->update(['status' => ClientPaymentTransaction::STATUS_REFUNDED]);
+
+            return $lockedTerm->fresh(['status', 'project.buyerAccesses.user']);
+        });
+
+        if ($refunded->project instanceof ClientProject) {
+            $this->notifyProjectBuyers(
+                $refunded->project,
+                'warning',
+                'client.notify_payment_refunded_title',
+                'client.notify_payment_refunded_body',
+                [
+                    'invoice' => $refunded->invoice_number,
+                    'amount' => Money::format((int) $refunded->amount, $refunded->currency),
+                ],
+            );
+        }
+
+        return $refunded;
+    }
+
+    /**
+     * Runs connection test against the gateway driver for a specific mode and saves the test result.
+     *
+     * @return array{ok: bool, message: string, http_status: ?int}
+     */
+    public function testGatewayConnection(PaymentGateway $gateway, string $mode, User $actor): array
+    {
+        abort_unless(Gate::forUser($actor)->allows('update', $gateway), 403);
+
+        $normalizedMode = $mode === PaymentGateway::MODE_PRODUCTION
+            ? PaymentGateway::MODE_PRODUCTION
+            : PaymentGateway::MODE_SANDBOX;
+
+        $driver = $this->registry->driver($gateway->driver);
+        $result = $driver->testConnection($gateway, $normalizedMode);
+
+        $gateway->update([
+            'last_tested_at' => now('UTC'),
+            'last_test_mode' => $normalizedMode,
+            'last_test_status' => $result['ok'] ? 'ok' : 'failed',
+            'last_test_message' => mb_substr((string) $result['message'], 0, 250),
+        ]);
+
+        return $result;
+    }
+
+    /**
+     * Returns active gateways compatible with a currency (for Buyer checkout picker).
+     *
+     * @return Collection<int, PaymentGateway>
+     */
+    public function activeGatewaysForCurrency(string $currency): Collection
+    {
+        return PaymentGateway::query()
+            ->active()
+            ->get()
+            ->filter(fn (PaymentGateway $gw): bool => $gw->supportsCurrency($currency))
+            ->values();
+    }
+
+    private function nextSequenceNumber(string $column, string $pattern): string
+    {
+        return DB::transaction(function () use ($column, $pattern): string {
+            $existing = ClientPaymentTerm::withTrashed()
+                ->where($column, 'like', $pattern.'%')
+                ->lockForUpdate()
+                ->pluck($column);
+
+            $maxSeq = 0;
+            foreach ($existing as $num) {
+                $suffix = substr((string) $num, strlen($pattern));
+                if (ctype_digit($suffix)) {
+                    $maxSeq = max($maxSeq, (int) $suffix);
+                }
+            }
+
+            $next = $maxSeq + 1;
+            do {
+                $candidate = sprintf('%s%04d', $pattern, $next);
+                $next++;
+            } while (ClientPaymentTerm::withTrashed()->where($column, $candidate)->exists());
+
+            return $candidate;
+        });
+    }
+
+    private function activeBilledAmount(ClientProject $project, ?string $excludeTermId = null): int
+    {
+        $excludedStatuses = ClientPaymentStatus::query()
+            ->whereIn('code', ['cancelled', 'refunded'])
+            ->pluck('id')
+            ->all();
+
+        $query = ClientPaymentTerm::query()
+            ->where('client_project_id', $project->id);
+
+        if ($excludedStatuses !== []) {
+            $query->whereNotIn('payment_status_id', $excludedStatuses);
+        }
+        if ($excludeTermId !== null) {
+            $query->whereKeyNot($excludeTermId);
+        }
+
+        return (int) $query->sum('amount');
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     * @return array{0: array<string, mixed>, 1: int, 2: ?float}
+     */
+    private function validateTermPayload(ClientProject $project, array $data): array
+    {
+        $validated = Validator::make($data, [
+            'title' => ['required', 'string', 'max:255'],
+            'description' => ['nullable', 'string', 'max:2000'],
+            'client_milestone_id' => ['nullable', 'uuid'],
+            'percentage' => ['nullable', 'numeric', 'min:0.01', 'max:100'],
+            'amount' => ['nullable', 'integer', 'min:1'],
+            'due_date' => ['nullable', 'date'],
+            'sort_order' => ['nullable', 'integer', 'min:0', 'max:999'],
+        ], [], [
+            'title' => __('client.term_title'),
+            'amount' => __('client.term_amount'),
+            'percentage' => __('client.term_percentage'),
+            'due_date' => __('client.due_date'),
+        ])->validate();
+
+        if (filled($validated['client_milestone_id'] ?? null)) {
+            $belongs = ClientMilestone::query()
+                ->where('client_project_id', $project->id)
+                ->whereKey($validated['client_milestone_id'])
+                ->exists();
+            if (! $belongs) {
+                throw ValidationException::withMessages([
+                    'client_milestone_id' => __('client.milestone_invalid_for_project'),
+                ]);
+            }
+        }
+
+        $percentage = filled($validated['percentage'] ?? null) ? round((float) $validated['percentage'], 2) : null;
+        $amount = filled($validated['amount'] ?? null) ? (int) $validated['amount'] : 0;
+
+        if ($amount <= 0 && $percentage !== null) {
+            $amount = (int) round(((int) $project->active_total_amount) * $percentage / 100);
+        }
+
+        if ($amount <= 0) {
+            throw ValidationException::withMessages([
+                'amount' => __('client.payment_term_amount_required'),
+            ]);
+        }
+
+        if ($percentage === null && (int) $project->active_total_amount > 0) {
+            $computed = round(($amount / (int) $project->active_total_amount) * 100, 2);
+            if ($computed > 0 && $computed <= 100) {
+                $percentage = $computed;
+            }
+        }
+
+        return [$validated, $amount, $percentage];
+    }
+
+    /** @param  array<string, mixed>  $attributes */
+    private function recordWebhookLog(array $attributes): ClientPaymentWebhookLog
+    {
+        return ClientPaymentWebhookLog::create(array_merge([
+            'received_at' => now('UTC'),
+        ], $attributes));
+    }
+
+    /** @param  array<string, string>  $params */
+    private function notifyProjectBuyers(
+        ClientProject $project,
+        string $tone,
+        string $titleKey,
+        string $bodyKey,
+        array $params,
+    ): void {
+        if (! Schema::hasTable('notifications')) {
+            return;
+        }
+
+        $project->loadMissing('buyerAccesses.user');
+        $project->buyerAccesses
+            ->filter(fn ($access): bool => $access->isActiveAccess() && $access->user instanceof User)
+            ->map(fn ($access): User => $access->user)
+            ->filter(fn (User $u): bool => $u->is_active && ! $u->trashed())
+            ->unique('id')
+            ->each(function (User $buyer) use ($tone, $titleKey, $bodyKey, $params): void {
+                $this->sendDbNotification($buyer, $tone, $titleKey, $bodyKey, $params);
+            });
+    }
+
+    /**
+     * Notifies Lead PIC & Finance/Billing users with client_payments.view — strictly excludes Developers (K4).
+     *
+     * @param  array<string, string>  $params
+     */
+    private function notifyFinancialTeam(
+        ClientProject $project,
+        ?User $actor,
+        string $tone,
+        string $titleKey,
+        string $bodyKey,
+        array $params,
+    ): void {
+        if (! Schema::hasTable('notifications')) {
+            return;
+        }
+
+        $project->loadMissing('assignees');
+        $recipients = collect();
+
+        foreach ($project->assignees as $member) {
+            if ($member->can('client_payments.view')) {
+                $recipients->push($member);
+            }
+        }
+
+        $verifiers = User::query()
+            ->where('is_active', true)
+            ->get()
+            ->filter(fn (User $u): bool => $u->can('dashboard.access') && $u->can('client_payments.verify') && $u->can('client_payments.view_all'));
+
+        $recipients = $recipients->merge($verifiers);
+
+        $recipients
+            ->filter(fn (mixed $u): bool => $u instanceof User && $u->is_active && ! $u->trashed() && $u->id !== $actor?->id && $u->can('client_payments.view'))
+            ->unique('id')
+            ->each(function (User $recipient) use ($tone, $titleKey, $bodyKey, $params): void {
+                $this->sendDbNotification($recipient, $tone, $titleKey, $bodyKey, $params);
+            });
+    }
+
+    /** @param  array<string, string>  $params */
+    private function sendDbNotification(
+        User $recipient,
+        string $tone,
+        string $titleKey,
+        string $bodyKey,
+        array $params,
+    ): void {
+        $locale = Locales::supports($recipient->locale) ? $recipient->locale : Locales::default();
+        $notification = Notification::make()
+            ->title(__($titleKey, [], $locale))
+            ->body(__($bodyKey, $params, $locale));
+
+        match ($tone) {
+            'success' => $notification->success(),
+            'warning' => $notification->warning(),
+            'danger' => $notification->danger(),
+            default => $notification->info(),
+        };
+
+        $notification->sendToDatabase($recipient);
+    }
+}

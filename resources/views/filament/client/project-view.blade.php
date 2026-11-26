@@ -19,8 +19,9 @@
         {{-- Action Needed Banner --}}
         @php
             $hasProgressActions = ($d['progressSummary']['awaiting_buyer_check_items'] ?? 0) > 0 || ($d['pendingProgressChecksCount'] ?? 0) > 0;
+            $hasPayableTerms = ($d['payableTermsCount'] ?? 0) > 0;
         @endphp
-        @if ($d['hasPendingEstimation'] || $d['proposedAddendums']->isNotEmpty() || $hasProgressActions)
+        @if ($d['hasPendingEstimation'] || $d['proposedAddendums']->isNotEmpty() || $hasProgressActions || $hasPayableTerms)
             <div class="gv-action-banner" role="region" aria-label="{{ __('client.action_needed_widget_title') }}">
                 <div class="gv-action-banner-body">
                     <x-filament::icon icon="heroicon-o-bell-alert" class="gv-action-banner-icon" />
@@ -33,6 +34,8 @@
                                 {{ __('client.action_needed_estimation_desc') }}
                             @elseif ($d['proposedAddendums']->isNotEmpty())
                                 {{ __('client.action_needed_banner_addendums', ['count' => $d['proposedAddendums']->count()]) }}
+                            @elseif ($hasPayableTerms)
+                                {{ __('client.action_needed_banner_payments', ['count' => $d['payableTermsCount']]) }}
                             @else
                                 {{ __('client.action_needed_banner_progress', [
                                     'checklist' => $d['progressSummary']['awaiting_buyer_check_items'],
@@ -60,6 +63,15 @@
                             icon="heroicon-o-chat-bubble-bottom-center-text"
                         >
                             {{ __('client.request_estimation_adjustment') }}
+                        </x-filament::button>
+                    @elseif ($hasPayableTerms && $activeTab !== 'payments')
+                        <x-filament::button
+                            wire:click="setTab('payments')"
+                            size="sm"
+                            color="primary"
+                            icon="heroicon-o-credit-card"
+                        >
+                            {{ __('client.pay_now_btn') }}
                         </x-filament::button>
                     @elseif ($hasProgressActions && $activeTab !== 'progress')
                         <x-filament::button
@@ -394,20 +406,9 @@
                     @include('filament.client.partials.project-progress-tab', ['d' => $d])
                 @endif
 
-                {{-- TAB 3: Pembayaran & Invoice (Fase 5) --}}
+                {{-- TAB 3: Pembayaran & Invoice --}}
                 @if ($activeTab === 'payments')
-                    <section class="gv-card">
-                        <header class="gv-card-header">
-                            <x-filament::icon icon="heroicon-o-banknotes" class="gv-card-icon" />
-                            <div>
-                                <h2>{{ __('client.buyer_tab_payments') }}</h2>
-                                <p>{{ __('client.placeholder_phase5_payments_desc') }}</p>
-                            </div>
-                        </header>
-                        <div class="gv-card-body">
-                            <div class="gv-empty"><p>{{ __('client.buyer_placeholder_payments') }}</p></div>
-                        </div>
-                    </section>
+                    @include('filament.client.partials.project-payments-tab', ['d' => $d])
                 @endif
 
                 {{-- TAB 4: Berkas & Deliverable --}}

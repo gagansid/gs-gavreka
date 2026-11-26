@@ -427,23 +427,9 @@
             @include('filament.admin.partials.project-discussion-tab', ['d' => $d])
         @endif
 
-        {{-- TAB 4: Pembayaran & Termin (Hidden from Developer, Placeholder Fase 5) --}}
+        {{-- TAB 4: Pembayaran & Termin (Strictly hidden from Developer without financial/payment permission) --}}
         @if ($activeTab === 'payments' && $d['canSeePaymentsTab'])
-            <section class="gv-card">
-                <header class="gv-card-header">
-                    <x-filament::icon icon="heroicon-o-banknotes" class="gv-card-icon" />
-                    <div>
-                        <h2>{{ __('client.tab_payments_terms') }}</h2>
-                        <p>{{ __('client.placeholder_phase5_payments_desc') }}</p>
-                    </div>
-                    <x-ui.badge :label="__('client.coming_in_phase', ['phase' => 5])" tone="gray" />
-                </header>
-                <div class="gv-card-body">
-                    <div class="gv-empty">
-                        <p>{{ __('client.placeholder_phase5_payments_body') }}</p>
-                    </div>
-                </div>
-            </section>
+            @include('filament.admin.partials.project-payments-tab', ['d' => $d])
         @endif
 
         {{-- TAB 5: Tim PIC & Akses Buyer --}}

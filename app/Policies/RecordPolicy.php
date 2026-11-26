@@ -23,6 +23,8 @@ class RecordPolicy
             'Page','PageTranslation','NavigationItem' => 'pages','ContactMessage','ContactReply' => 'messages','Activity' => 'audit',
             'BuyerProfile' => 'buyers','ClientInvitation' => 'client_invitations',
             'ClientProject','ClientProjectItem','ClientProjectAddendum' => 'client_projects',
+            'ClientPaymentTerm','ClientPaymentTransaction','ClientPaymentSubmission' => 'client_payments',
+            'PaymentGateway' => 'settings.payment',
             'Role','Permission' => 'access','Setting' => 'settings','Media' => 'media','User' => 'users', default => 'restricted',
         };
     }

@@ -2,14 +2,17 @@
 
 namespace App\Filament\Client\Pages;
 
+use App\Filament\Client\Resources\ClientPaymentResource;
 use App\Filament\Client\Resources\ClientProjectResource;
 use App\Filament\Shared\Concerns\HasIconBreadcrumbs;
 use App\Models\ClientChecklistItem;
+use App\Models\ClientPaymentTerm;
 use App\Models\ClientProject;
 use App\Models\ClientProjectAddendum;
 use App\Models\User;
 use App\Services\ClientProgressCalculator;
 use App\Services\SiteSettings;
+use App\Support\Money;
 use Filament\Facades\Filament;
 use Filament\Pages\Dashboard;
 use Filament\Support\Icons\Heroicon;
@@ -61,6 +64,7 @@ class ClientDashboard extends Dashboard
                     ->select(['id', 'client_project_id', 'title', 'requires_buyer_check', 'published_at', 'created_at'])
                     ->latest('published_at')
                     ->latest('created_at'),
+                'paymentTerms' => fn ($q) => $q->with('status'),
             ])
             ->latest('updated_at')
             ->get();
@@ -68,9 +72,11 @@ class ClientDashboard extends Dashboard
         $calculator = app(ClientProgressCalculator::class);
         $progressByProject = [];
         $actionNeededItems = [];
+        $openInvoicesCount = 0;
         foreach ($projects as $project) {
             $projectUrl = ClientProjectResource::getUrl('view', ['record' => $project], panel: 'client');
             $progressUrl = $projectUrl.'?tab=progress';
+            $paymentsUrl = $projectUrl.'?tab=payments';
             $summary = $calculator->summary($project);
             $progressByProject[$project->id] = $summary;
 
@@ -100,6 +106,30 @@ class ClientDashboard extends Dashboard
                     'cta_label' => __('client.review_addendum_cta'),
                     'url' => $projectUrl,
                 ];
+            }
+
+            foreach ($project->paymentTerms as $term) {
+                /** @var ClientPaymentTerm $term */
+                $tCode = $term->statusCode();
+                if (in_array($tCode, ['unpaid', 'overdue', 'rejected', 'pending_verification'], true)) {
+                    $openInvoicesCount++;
+                }
+                if (in_array($tCode, ['unpaid', 'overdue', 'rejected'], true)) {
+                    $actionNeededItems[] = [
+                        'type' => 'payment',
+                        'tone' => $tCode === 'unpaid' ? 'warning' : 'danger',
+                        'badge' => $term->status?->label ?? __('client.action_needed_payment_badge'),
+                        'project_code' => $project->code,
+                        'project_title' => $project->title,
+                        'description' => __('client.action_needed_payment_desc', [
+                            'invoice' => $term->invoice_number,
+                            'title' => $term->title,
+                            'amount' => Money::format((int) $term->amount, $term->currency),
+                        ]),
+                        'cta_label' => __('client.pay_now_btn'),
+                        'url' => $paymentsUrl,
+                    ];
+                }
             }
 
             $awaitingChecklistCount = $project->checklistItems
@@ -147,11 +177,12 @@ class ClientDashboard extends Dashboard
             'actionNeededItems' => $actionNeededItems,
             'activeProjectsCount' => $activeProjectsCount,
             'actionNeededCount' => count($actionNeededItems),
-            'openInvoicesCount' => 0,
+            'openInvoicesCount' => $openInvoicesCount,
             'mfaEnabled' => $mfaEnabled,
             'dateFormat' => $dateFormat,
             'profileUrl' => Filament::getProfileUrl(),
             'projectsIndexUrl' => ClientProjectResource::getUrl('index', panel: 'client'),
+            'paymentsIndexUrl' => ClientPaymentResource::getUrl('index', panel: 'client'),
         ];
     }
 }

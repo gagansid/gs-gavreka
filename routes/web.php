@@ -3,6 +3,8 @@
 use App\Http\Controllers\Admin\VerifyEmailLinkController;
 use App\Http\Controllers\Client\ClientInvitationController;
 use App\Http\Controllers\ClientAttachmentController;
+use App\Http\Controllers\PaymentDocumentController;
+use App\Http\Controllers\PaymentWebhookController;
 use App\Http\Controllers\Website\DiscoveryController;
 use App\Http\Controllers\Website\PreviewController;
 use App\Http\Controllers\Website\SiteController;
@@ -21,6 +23,12 @@ $registerAdminRoutes = function () use ($adminDomain): void {
 
     Route::get($adminDomain !== null ? '/client-attachments/{attachment}' : '/admin/client-attachments/{attachment}', [ClientAttachmentController::class, 'show'])
         ->name('admin.client-attachments.show');
+
+    Route::get($adminDomain !== null ? '/client-payments/{term}/invoice' : '/admin/client-payments/{term}/invoice', [PaymentDocumentController::class, 'invoice'])
+        ->name('admin.client-payments.invoice');
+
+    Route::get($adminDomain !== null ? '/client-payments/{term}/receipt' : '/admin/client-payments/{term}/receipt', [PaymentDocumentController::class, 'receipt'])
+        ->name('admin.client-payments.receipt');
 
     Route::get('/{locale}/preview/{kind}/{translation}', PreviewController::class)
         ->where(['locale' => Locales::pattern(), 'kind' => 'blog|projects|pages'])
@@ -54,6 +62,19 @@ $registerClientRoutes = function () use ($clientDomain): void {
 
     Route::get($clientDomain !== null ? '/attachments/{attachment}' : '/client/attachments/{attachment}', [ClientAttachmentController::class, 'show'])
         ->name('client.attachments.show');
+
+    Route::get($clientDomain !== null ? '/payments/{term}/invoice' : '/client/payments/{term}/invoice', [PaymentDocumentController::class, 'invoice'])
+        ->name('client.payments.invoice');
+
+    Route::get($clientDomain !== null ? '/payments/{term}/receipt' : '/client/payments/{term}/receipt', [PaymentDocumentController::class, 'receipt'])
+        ->name('client.payments.receipt');
+
+    Route::get('/payments/return/{transaction}', [PaymentWebhookController::class, 'return'])
+        ->name('payments.return');
+
+    Route::post('/webhooks/payments/{gateway:code}', [PaymentWebhookController::class, 'handle'])
+        ->middleware('throttle:payment-webhook')
+        ->name('payments.webhook');
 
     if ($clientDomain !== null) {
         Route::get('/robots.txt', [DiscoveryController::class, 'disallowRobots']);

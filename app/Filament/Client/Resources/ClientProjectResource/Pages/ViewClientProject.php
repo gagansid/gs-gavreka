@@ -2,11 +2,14 @@
 
 namespace App\Filament\Client\Resources\ClientProjectResource\Pages;
 
+use App\Filament\Client\Resources\ClientPaymentResource;
 use App\Filament\Client\Resources\ClientProjectResource;
 use App\Filament\Shared\Concerns\HasIconBreadcrumbs;
 use App\Filament\Shared\ResourceTable;
 use App\Models\ClientAttachment;
 use App\Models\ClientChecklistItem;
+use App\Models\ClientPaymentSubmission;
+use App\Models\ClientPaymentTerm;
 use App\Models\ClientProgressComment;
 use App\Models\ClientProgressUpdate;
 use App\Models\ClientProject;
@@ -18,6 +21,7 @@ use App\Services\ClientProgressService;
 use App\Services\ClientProjectWorkflow;
 use App\Services\ContentRenderer;
 use App\Services\SiteSettings;
+use App\Support\Money;
 use Filament\Actions\Action;
 use Filament\Facades\Filament;
 use Filament\Forms\Components\Textarea;
@@ -248,13 +252,31 @@ class ViewClientProject extends ViewRecord
                 'items' => $visibleFiles->where('attachable_type', ClientProgressComment::class)->values(),
             ],
             [
+                'label' => __('client.file_group_payments'),
+                'items' => $visibleFiles->where('attachable_type', ClientPaymentSubmission::class)->values(),
+            ],
+            [
                 'label' => __('client.file_group_other'),
                 'items' => $visibleFiles->reject(fn (ClientAttachment $a): bool => in_array($a->attachable_type, [
                     ClientProgressUpdate::class,
                     ClientProgressComment::class,
+                    ClientPaymentSubmission::class,
                 ], true))->values(),
             ],
         ];
+
+        $paymentTerms = $record->paymentTerms()
+            ->with([
+                'status',
+                'milestone' => fn ($q) => $q->select(['id', 'title']),
+                'paymentGateway',
+                'submissions' => fn ($q) => $q->with(['attachments' => fn ($a) => $a->visibleToBuyer()]),
+                'transactions' => fn ($q) => $q->with('gateway'),
+            ])
+            ->get();
+        $record->setRelation('paymentTerms', $paymentTerms);
+        $paymentSummary = $record->paymentSummary();
+        $payableTermsCount = $paymentTerms->filter(fn (ClientPaymentTerm $t): bool => $t->isPayable())->count();
 
         $progressService = app(ClientProgressService::class);
         $authorRoleBadges = [];
@@ -293,6 +315,9 @@ class ViewClientProject extends ViewRecord
             'unassignedChecklistItems' => $unassignedChecklistItems,
             'progressUpdates' => $progressUpdates,
             'pendingProgressChecksCount' => $pendingProgressChecksCount,
+            'paymentTerms' => $paymentTerms,
+            'paymentSummary' => $paymentSummary,
+            'payableTermsCount' => $payableTermsCount,
             'fileGroups' => $fileGroups,
             'totalFilesCount' => $visibleFiles->count(),
             'authorRoleBadges' => $authorRoleBadges,
@@ -648,6 +673,51 @@ class ViewClientProject extends ViewRecord
                     throw ValidationException::withMessages($mapped);
                 }
             });
+    }
+
+    public function payNowAction(): Action
+    {
+        return Action::make('payNow')
+            ->label(__('client.pay_now_btn'))
+            ->icon(Heroicon::OutlinedCreditCard)
+            ->color('primary')
+            ->modalWidth(Width::Large)
+            ->modalHeading(function (array $arguments): string {
+                $term = $this->findBuyerPaymentTerm((string) ($arguments['term'] ?? ''));
+
+                return __('client.pay_now_modal_heading', [
+                    'invoice' => $term->invoice_number,
+                    'amount' => Money::format((int) $term->amount, $term->currency),
+                ]);
+            })
+            ->modalSubmitActionLabel(__('client.proceed_payment_btn'))
+            ->schema(function (array $arguments): array {
+                $term = $this->findBuyerPaymentTerm((string) ($arguments['term'] ?? ''));
+
+                return ClientPaymentResource::payNowFormSchema($term);
+            })
+            ->action(function (array $data, array $arguments) {
+                $term = $this->findBuyerPaymentTerm((string) ($arguments['term'] ?? ''));
+                $result = ClientPaymentResource::handlePayNowAction($term, $data, $this);
+                $this->refreshSafeRecord();
+
+                return $result;
+            });
+    }
+
+    private function findBuyerPaymentTerm(string $termId): ClientPaymentTerm
+    {
+        /** @var User $buyer */
+        $buyer = Filament::auth()->user();
+        /** @var ClientProject $record */
+        $record = $this->getRecord();
+        abort_unless(Gate::forUser($buyer)->allows('accessAsBuyer', $record), 404);
+
+        return ClientPaymentTerm::query()
+            ->where('client_project_id', $record->id)
+            ->whereKey($termId)
+            ->with('status')
+            ->firstOrFail();
     }
 
     private function handleAddendumDecision(string $addendumId, bool $approve, ?string $note): void

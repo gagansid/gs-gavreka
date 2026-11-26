@@ -20,6 +20,7 @@ class UserReferences
         'buyer_profiles', 'client_invitations', 'client_project_buyers',
         'client_projects', 'client_project_items', 'client_project_addendums',
         'client_milestones', 'client_checklist_items', 'client_progress_updates', 'client_progress_comments', 'client_project_revisions', 'client_attachments',
+        'payment_gateways', 'client_payment_terms', 'client_payment_transactions', 'client_payment_submissions',
         'categories', 'tags', 'posts', 'projects', 'post_translations', 'project_translations', 'pages', 'page_translations',
         'media', 'settings', 'contact_messages', 'contact_statuses', 'contact_replies', 'navigation_items',
     ];
@@ -47,6 +48,9 @@ class UserReferences
             'client_progress_comments' => fn () => Schema::hasTable('client_progress_comments') && DB::table('client_progress_comments')->where(fn ($q) => $q->where('author_id', $id)->orWhere('resolved_by', $id))->exists(),
             'client_project_revisions' => fn () => Schema::hasTable('client_project_revisions') && DB::table('client_project_revisions')->where(fn ($q) => $q->where('requested_by', $id)->orWhere('resolved_by', $id))->exists(),
             'client_attachments' => fn () => Schema::hasTable('client_attachments') && DB::table('client_attachments')->where('uploaded_by', $id)->exists(),
+            'client_payment_terms' => fn () => Schema::hasTable('client_payment_terms') && DB::table('client_payment_terms')->where('verified_by', $id)->exists(),
+            'client_payment_transactions' => fn () => Schema::hasTable('client_payment_transactions') && DB::table('client_payment_transactions')->where('initiated_by', $id)->exists(),
+            'client_payment_submissions' => fn () => Schema::hasTable('client_payment_submissions') && DB::table('client_payment_submissions')->where(fn ($q) => $q->where('submitted_by', $id)->orWhere('reviewed_by', $id))->exists(),
             'audit' => fn () => self::auditReferenced($id),
         ];
 

@@ -9,8 +9,11 @@ use App\Models\Category;
 use App\Models\ClientInvitationStatus;
 use App\Models\ClientMilestone;
 use App\Models\ClientMilestoneStatus;
+use App\Models\ClientPaymentStatus;
+use App\Models\ClientPaymentTerm;
 use App\Models\ClientProject;
 use App\Models\ClientProjectStatus;
+use App\Models\PaymentGateway;
 use App\Models\ProjectStatus;
 use App\Models\PublicationStatus;
 use App\Models\User;
@@ -29,10 +32,11 @@ class AuditPresentation
     private const USER_FIELDS = [
         'author_id', 'owner_id', 'user_id', 'invited_by', 'revoked_by', 'estimation_approved_by', 'decided_by',
         'assignee_id', 'completed_by', 'buyer_checked_by', 'resolved_by', 'requested_by', 'uploaded_by',
+        'verified_by', 'initiated_by', 'submitted_by', 'reviewed_by',
         'created_by', 'updated_by', 'deleted_by',
     ];
 
-    private const STATUS_FIELDS = ['publication_status_id', 'from_status_id', 'to_status_id', 'invitation_status_id', 'client_project_status_id', 'milestone_status_id'];
+    private const STATUS_FIELDS = ['publication_status_id', 'from_status_id', 'to_status_id', 'invitation_status_id', 'client_project_status_id', 'milestone_status_id', 'payment_status_id'];
 
     public static function images(string $key, mixed $value, array $snapshot): array
     {
@@ -125,7 +129,7 @@ class AuditPresentation
 
             return ['kind' => 'json', 'text' => is_string($value) ? $value : json_encode($value, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)];
         }
-        if (is_string($value) && isset($names[$value]) && (in_array($key, array_merge(self::USER_FIELDS, self::STATUS_FIELDS, ['project_status_id', 'category_id', 'buyer_profile_id', 'client_project_id', 'client_milestone_id']), true))) {
+        if (is_string($value) && isset($names[$value]) && (in_array($key, array_merge(self::USER_FIELDS, self::STATUS_FIELDS, ['project_status_id', 'category_id', 'buyer_profile_id', 'client_project_id', 'client_milestone_id', 'payment_gateway_id', 'client_payment_term_id']), true))) {
             return ['kind' => 'reference', 'text' => $names[$value]];
         }
         if (is_string($value) && str_ends_with($key, '_at') && preg_match('/^\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}/', $value)) {
@@ -168,6 +172,7 @@ class AuditPresentation
             $names += ClientProjectStatus::withTrashed()->whereIn('id', $statuses)->get()->mapWithKeys(fn ($s) => [$s->id => $s->label])->all();
             $names += ClientInvitationStatus::withTrashed()->whereIn('id', $statuses)->get()->mapWithKeys(fn ($s) => [$s->id => $s->label])->all();
             $names += ClientMilestoneStatus::withTrashed()->whereIn('id', $statuses)->get()->mapWithKeys(fn ($s) => [$s->id => $s->label])->all();
+            $names += ClientPaymentStatus::withTrashed()->whereIn('id', $statuses)->get()->mapWithKeys(fn ($s) => [$s->id => $s->label])->all();
         }
         if ($projectStatuses = $ids(['project_status_id'])) {
             $names += ProjectStatus::withTrashed()->whereIn('id', $projectStatuses)->get()->mapWithKeys(fn ($s) => [$s->id => $s->label])->all();
@@ -183,6 +188,12 @@ class AuditPresentation
         }
         if ($milestones = $ids(['client_milestone_id'])) {
             $names += ClientMilestone::withTrashed()->whereIn('id', $milestones)->pluck('title', 'id')->all();
+        }
+        if ($gateways = $ids(['payment_gateway_id'])) {
+            $names += PaymentGateway::withTrashed()->whereIn('id', $gateways)->get()->mapWithKeys(fn ($g) => [$g->id => $g->label.' ('.$g->code.')'])->all();
+        }
+        if ($terms = $ids(['client_payment_term_id'])) {
+            $names += ClientPaymentTerm::withTrashed()->whereIn('id', $terms)->get()->mapWithKeys(fn ($t) => [$t->id => $t->invoice_number.' — '.$t->title])->all();
         }
 
         return $names;

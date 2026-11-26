@@ -16,6 +16,7 @@ return Application::configure(basePath: dirname(__DIR__))
     )
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->web(append: [EnforceDomainSurface::class, WebsiteContext::class, RecordWebsiteVisit::class]);
+        $middleware->validateCsrfTokens(except: ['webhooks/payments/*']);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         $exceptions->respond(fn ($response, $exception, $request) => app(PublicError::class)($response, $request));
@@ -32,5 +33,17 @@ return Application::configure(basePath: dirname(__DIR__))
             'data.recovery_code',
             'token',
             'plain_url',
+            'sandbox_server_key',
+            'data.sandbox_server_key',
+            'sandbox_webhook_secret',
+            'data.sandbox_webhook_secret',
+            'production_server_key',
+            'data.production_server_key',
+            'production_webhook_secret',
+            'data.production_webhook_secret',
+            'sandbox_client_key',
+            'data.sandbox_client_key',
+            'production_client_key',
+            'data.production_client_key',
         ]);
     })->create();

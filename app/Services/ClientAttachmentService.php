@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\ClientAttachment;
+use App\Models\ClientPaymentSubmission;
 use App\Models\ClientProgressComment;
 use App\Models\ClientProgressUpdate;
 use App\Models\ClientProject;
@@ -79,15 +80,18 @@ class ClientAttachmentService
             } else {
                 $allowed = Gate::forUser($uploader)->allows('createProgress', $project)
                     || Gate::forUser($uploader)->allows('updateProgress', $project)
-                    || Gate::forUser($uploader)->allows('commentProgress', $project);
+                    || Gate::forUser($uploader)->allows('commentProgress', $project)
+                    || ($attachable instanceof ClientPaymentSubmission && ($uploader->can('client_payments.create') || $uploader->can('client_payments.update') || $uploader->can('client_payments.verify')));
                 abort_unless($allowed, 403);
             }
             $allowedMimes = array_merge(self::BUYER_ALLOWED_MIMES, self::INTERNAL_EXTRA_MIMES);
         }
 
-        $attachableProjectId = $attachable instanceof ClientProject
-            ? $attachable->id
-            : (string) ($attachable->getAttribute('client_project_id') ?? '');
+        $attachableProjectId = match (true) {
+            $attachable instanceof ClientProject => $attachable->id,
+            $attachable instanceof ClientPaymentSubmission => (string) ($attachable->term?->client_project_id ?? ''),
+            default => (string) ($attachable->getAttribute('client_project_id') ?? ''),
+        };
         abort_unless($attachableProjectId === $project->id, 403);
 
         if (! $file->isValid()) {
@@ -208,6 +212,10 @@ class ClientAttachmentService
                 if (! ClientProgressUpdate::query()->whereKey($attachment->attachable_id)->exists()) {
                     return false;
                 }
+            } elseif ($attachment->attachable_type === ClientPaymentSubmission::class) {
+                if (! ClientPaymentSubmission::query()->whereKey($attachment->attachable_id)->exists()) {
+                    return false;
+                }
             }
 
             return true;
@@ -218,6 +226,11 @@ class ClientAttachmentService
         }
 
         if (! Gate::forUser($user)->allows('view', $project)) {
+            return false;
+        }
+
+        // K4: Payment proof attachments are strictly gated behind client_payments.view.
+        if ($attachment->attachable_type === ClientPaymentSubmission::class && ! $user->can('client_payments.view')) {
             return false;
         }
 

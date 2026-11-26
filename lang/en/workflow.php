@@ -42,6 +42,9 @@ return [
         'client_progress_comments' => 'client project progress comment or note',
         'client_project_revisions' => 'client project revision record',
         'client_attachments' => 'client project private attachment',
+        'client_payment_terms' => 'client payment term verification',
+        'client_payment_transactions' => 'client payment gateway transaction',
+        'client_payment_submissions' => 'client manual payment proof submission',
         'audit' => 'record audit columns (created/updated/deleted by)',
     ],
 ];

@@ -12,6 +12,9 @@ use App\Models\ClientInvitationStatus;
 use App\Models\ClientMilestone;
 use App\Models\ClientMilestoneStatus;
 use App\Models\ClientPaymentStatus;
+use App\Models\ClientPaymentSubmission;
+use App\Models\ClientPaymentTerm;
+use App\Models\ClientPaymentTransaction;
 use App\Models\ClientProgressComment;
 use App\Models\ClientProgressUpdate;
 use App\Models\ClientProject;
@@ -28,6 +31,7 @@ use App\Models\Media;
 use App\Models\NavigationItem;
 use App\Models\Page;
 use App\Models\PageTranslation;
+use App\Models\PaymentGateway;
 use App\Models\Post;
 use App\Models\PostTranslation;
 use App\Models\Project;
@@ -52,7 +56,8 @@ class Retention
     /** Children before parents and content before masters, so freed masters can be pruned in the same run. */
     public const TRASH_MODELS = [
         PostTranslation::class, ProjectTranslation::class, PageTranslation::class, PublicationStatusTransition::class, ClientProjectStatusTransition::class,
-        ClientAttachment::class, ClientProjectRevision::class, ClientProgressComment::class, ClientProgressUpdate::class, ClientChecklistItem::class, ClientMilestone::class,
+        ClientAttachment::class, ClientPaymentSubmission::class, ClientPaymentTransaction::class, ClientPaymentTerm::class, PaymentGateway::class,
+        ClientProjectRevision::class, ClientProgressComment::class, ClientProgressUpdate::class, ClientChecklistItem::class, ClientMilestone::class,
         ClientProjectItem::class, ClientProjectAddendum::class, ClientProjectBuyer::class, ClientInvitation::class, ClientProject::class, BuyerProfile::class,
         Post::class, Project::class, Page::class, NavigationItem::class, ContactReply::class, ContactMessage::class, Media::class,
         Tag::class, Category::class, PublicationStatus::class, ProjectStatus::class, ContactStatus::class,
@@ -105,6 +110,13 @@ class Retention
 
     private function protectedRecord(Model $record): bool
     {
+        if ($record instanceof ClientPaymentTerm && ($record->isPaid() || $record->isRefunded() || $record->paid_at !== null)) {
+            return true;
+        }
+        if ($record instanceof PaymentGateway && ($record->transactions()->withTrashed()->exists() || $record->terms()->withTrashed()->exists())) {
+            return true;
+        }
+
         return ($record->is_system ?? false) || ($record instanceof Role && $record->name === 'Owner');
     }
 

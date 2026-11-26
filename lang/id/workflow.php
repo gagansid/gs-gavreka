@@ -42,6 +42,9 @@ return [
         'client_progress_comments' => 'komentar dan catatan progres proyek klien',
         'client_project_revisions' => 'catatan putaran revisi proyek klien',
         'client_attachments' => 'lampiran privat proyek klien',
+        'client_payment_terms' => 'verifikasi termin pembayaran proyek klien',
+        'client_payment_transactions' => 'transaksi payment gateway proyek klien',
+        'client_payment_submissions' => 'bukti pembayaran manual proyek klien',
         'audit' => 'kolom audit pembuat/pengubah/penghapus data',
     ],
 ];

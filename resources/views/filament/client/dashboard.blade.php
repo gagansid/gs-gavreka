@@ -38,11 +38,11 @@
                 <span class="gv-kpi-meta">{{ __('client.kpi_action_needed_meta') }}</span>
             </div>
 
-            <div class="gv-kpi">
+            <a class="gv-kpi" {{ \Filament\Support\generate_href_html($d['paymentsIndexUrl']) }}>
                 <span class="gv-kpi-label">{{ __('client.kpi_open_invoices') }}</span>
                 <strong class="gv-kpi-value">{{ number_format($d['openInvoicesCount']) }}</strong>
                 <span class="gv-kpi-meta">{{ __('client.kpi_open_invoices_meta') }}</span>
-            </div>
+            </a>
 
             @if ($d['profileUrl'])
                 <a class="gv-kpi" {{ \Filament\Support\generate_href_html($d['profileUrl']) }}>

@@ -63,6 +63,11 @@ final class AdminDefaults
         'approveEstimation' => Heroicon::OutlinedCheckCircle, 'requestAdjustment' => Heroicon::OutlinedChatBubbleBottomCenterText,
         'approveAddendum' => Heroicon::OutlinedCheckCircle, 'rejectAddendum' => Heroicon::OutlinedXCircle,
         'revokeBuyerAccess' => Heroicon::OutlinedNoSymbol,
+        'testSandboxConnection' => Heroicon::OutlinedSignal, 'testProductionConnection' => Heroicon::OutlinedSignal,
+        'webhookLogs' => Heroicon::OutlinedDocumentMagnifyingGlass,
+        'createPaymentTerm' => Heroicon::OutlinedPlus, 'editPaymentTerm' => Heroicon::OutlinedPencilSquare,
+        'reviewPaymentProof' => Heroicon::OutlinedCheckBadge, 'reviewProof' => Heroicon::OutlinedCheckBadge,
+        'refundPaymentTerm' => Heroicon::OutlinedArrowUturnLeft, 'payNow' => Heroicon::OutlinedCreditCard,
         'confirm' => Heroicon::OutlinedCheck, 'back' => Heroicon::OutlinedArrowLeft,
         // Repeater/builder "add item" buttons.
         'add' => Heroicon::OutlinedPlus, 'addBetween' => Heroicon::OutlinedPlus,

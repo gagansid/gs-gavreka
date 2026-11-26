@@ -9,6 +9,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Validation\ValidationException;
 
 class ClientProject extends BusinessModel
 {
@@ -114,6 +115,14 @@ class ClientProject extends BusinessModel
 
         static::deleting(function (self $project): void {
             if ($project->isForceDeleting()) {
+                if ($project->paymentTerms()->withTrashed()->whereNotNull('paid_at')->exists()) {
+                    throw ValidationException::withMessages([
+                        'project' => __('client.payment_term_paid_delete_blocked'),
+                    ]);
+                }
+                foreach ($project->paymentTerms()->withTrashed()->get() as $term) {
+                    $term->forceDelete();
+                }
                 foreach ($project->attachments()->withTrashed()->get() as $attachment) {
                     $attachment->forceDelete();
                 }
@@ -250,6 +259,74 @@ class ClientProject extends BusinessModel
     {
         return $this->hasMany(ClientAttachment::class, 'client_project_id')
             ->latest('created_at');
+    }
+
+    public function paymentTerms(): HasMany
+    {
+        return $this->hasMany(ClientPaymentTerm::class, 'client_project_id')
+            ->orderBy('sort_order')
+            ->orderBy('created_at');
+    }
+
+    /**
+     * Computes financial billing totals for the project (separates Production/Manual paid from Sandbox tests).
+     *
+     * @return array{
+     *   active_total: int,
+     *   billed_total: int,
+     *   paid_total: int,
+     *   production_paid_total: int,
+     *   sandbox_paid_total: int,
+     *   pending_verification_total: int,
+     *   remaining_total: int,
+     *   unbilled_total: int
+     * }
+     */
+    public function paymentSummary(): array
+    {
+        $terms = $this->relationLoaded('paymentTerms')
+            ? $this->paymentTerms
+            : $this->paymentTerms()->with('status')->get();
+
+        $activeTotal = max(0, (int) $this->active_total_amount);
+        $billedTotal = 0;
+        $paidTotal = 0;
+        $productionPaidTotal = 0;
+        $sandboxPaidTotal = 0;
+        $pendingVerificationTotal = 0;
+
+        foreach ($terms as $term) {
+            if ($term->trashed()) {
+                continue;
+            }
+            $code = $term->statusCode();
+            $amount = max(0, (int) $term->amount);
+
+            if (! in_array($code, ['cancelled', 'refunded'], true)) {
+                $billedTotal += $amount;
+            }
+            if ($code === 'paid') {
+                $paidTotal += $amount;
+                if ($term->paid_mode === ClientPaymentTerm::PAID_MODE_SANDBOX) {
+                    $sandboxPaidTotal += $amount;
+                } else {
+                    $productionPaidTotal += $amount;
+                }
+            } elseif ($code === 'pending_verification') {
+                $pendingVerificationTotal += $amount;
+            }
+        }
+
+        return [
+            'active_total' => $activeTotal,
+            'billed_total' => $billedTotal,
+            'paid_total' => $paidTotal,
+            'production_paid_total' => $productionPaidTotal,
+            'sandbox_paid_total' => $sandboxPaidTotal,
+            'pending_verification_total' => $pendingVerificationTotal,
+            'remaining_total' => max(0, $activeTotal - $paidTotal),
+            'unbilled_total' => max(0, $activeTotal - $billedTotal),
+        ];
     }
 
     public function estimationApprover(): BelongsTo

@@ -4,12 +4,14 @@ namespace App\Filament\Resources\ClientProjectHandlers;
 
 use App\Filament\Resources\BuyerProfileResource;
 use App\Filament\Resources\ClientInvitationResource;
+use App\Filament\Resources\ClientPaymentTermResource;
 use App\Filament\Resources\ClientProjectResource;
 use App\Filament\Shared\Concerns\HasIconBreadcrumbs;
 use App\Filament\Shared\ResourceTable;
 use App\Models\ClientChecklistItem;
 use App\Models\ClientMilestone;
 use App\Models\ClientMilestoneStatus;
+use App\Models\ClientPaymentTerm;
 use App\Models\ClientProgressComment;
 use App\Models\ClientProgressUpdate;
 use App\Models\ClientProject;
@@ -19,6 +21,7 @@ use App\Models\ClientProjectRevision;
 use App\Models\User;
 use App\Services\ClientAttachmentService;
 use App\Services\ClientInvitationService;
+use App\Services\ClientPaymentService;
 use App\Services\ClientProgressCalculator;
 use App\Services\ClientProgressService;
 use App\Services\ClientProjectWorkflow;
@@ -41,6 +44,7 @@ use Filament\Notifications\Notification;
 use Filament\Resources\Pages\ViewRecord as BaseViewRecord;
 use Filament\Schemas\Components\Component;
 use Filament\Schemas\Components\Utilities\Get;
+use Filament\Schemas\Components\Utilities\Set;
 use Filament\Support\Enums\Width;
 use Filament\Support\Icons\Heroicon;
 use Illuminate\Contracts\Support\Htmlable;
@@ -267,6 +271,31 @@ class ViewRecord extends BaseViewRecord
             $authorRoleBadges[$author->id] = $progressService->authorRoleBadge($author, $record);
         }
 
+        $paymentTerms = $canSeePaymentsTab
+            ? $record->paymentTerms()
+                ->with([
+                    'status',
+                    'milestone',
+                    'paymentGateway',
+                    'verifier',
+                    'submissions.attachments',
+                    'submissions.submitter',
+                    'submissions.reviewer',
+                    'submissions.gateway',
+                    'transactions.gateway',
+                ])
+                ->get()
+            : collect();
+
+        if ($canSeePaymentsTab) {
+            $record->setRelation('paymentTerms', $paymentTerms);
+        }
+
+        $paymentSummary = $canSeePaymentsTab ? $record->paymentSummary() : null;
+        $canCreatePaymentTerm = $canSeePaymentsTab && ! $record->trashed() && Gate::forUser($user)->allows('createForProject', [ClientPaymentTerm::class, $record]);
+        $canVerifyPayments = $canSeePaymentsTab && ! $record->trashed() && $user->can('client_payments.verify');
+        $canRefundPayments = $canSeePaymentsTab && ! $record->trashed() && $user->can('client_payments.refund');
+
         $zone = ResourceTable::zone();
         $dateTimeFormat = ResourceTable::dateTimeFormat();
         $dateFormat = (string) app(SiteSettings::class)->get('date_format', 'd M Y');
@@ -285,6 +314,11 @@ class ViewRecord extends BaseViewRecord
             'canManageBuyers' => $canManageBuyers && ! $record->trashed(),
             'canInviteBuyer' => $canInviteBuyer && ! $record->trashed() && $record->status?->code !== 'cancelled',
             'canSeePaymentsTab' => $canSeePaymentsTab,
+            'paymentTerms' => $paymentTerms,
+            'paymentSummary' => $paymentSummary,
+            'canCreatePaymentTerm' => $canCreatePaymentTerm,
+            'canVerifyPayments' => $canVerifyPayments,
+            'canRefundPayments' => $canRefundPayments,
             'isActiveCollaborator' => $isActiveCollaborator,
             'canViewProgress' => $canViewProgress,
             'canCreateProgress' => $canCreateProgress,
@@ -1179,6 +1213,237 @@ class ViewRecord extends BaseViewRecord
                     $this->rethrowMappedModalValidation($e);
                 }
             });
+    }
+
+    public function createPaymentTermAction(): Action
+    {
+        return Action::make('createPaymentTerm')
+            ->label(__('client.add_payment_term'))
+            ->icon(Heroicon::OutlinedPlus)
+            ->color('primary')
+            ->modalWidth(Width::Large)
+            ->modalIcon(Heroicon::OutlinedReceiptPercent)
+            ->modalHeading(__('client.add_payment_term_heading'))
+            ->modalSubmitActionLabel(__('admin.save'))
+            ->schema(fn (): array => $this->paymentTermFormSchema())
+            ->action(function (array $data): void {
+                try {
+                    /** @var ClientProject $record */
+                    $record = $this->getRecord();
+                    /** @var User $actor */
+                    $actor = auth()->user();
+                    app(ClientPaymentService::class)->createTerm($record, $actor, $data);
+                    Notification::make()->success()->title(__('client.payment_term_created_notice'))->send();
+                } catch (ValidationException $e) {
+                    $this->rethrowMappedModalValidation($e);
+                }
+            });
+    }
+
+    public function editPaymentTermAction(): Action
+    {
+        return Action::make('editPaymentTerm')
+            ->label(__('admin.edit'))
+            ->icon(Heroicon::OutlinedPencilSquare)
+            ->color('gray')
+            ->modalWidth(Width::Large)
+            ->modalIcon(Heroicon::OutlinedPencilSquare)
+            ->modalHeading(__('client.edit_payment_term_heading'))
+            ->modalSubmitActionLabel(__('admin.save'))
+            ->fillForm(function (array $arguments): array {
+                $term = $this->findProjectPaymentTerm((string) ($arguments['term'] ?? ''));
+
+                return [
+                    'title' => $term->title,
+                    'client_milestone_id' => $term->client_milestone_id,
+                    'percentage' => $term->percentage,
+                    'amount' => $term->amount,
+                    'due_date' => $term->due_date?->toDateString(),
+                    'sort_order' => $term->sort_order,
+                    'description' => $term->description,
+                ];
+            })
+            ->schema(fn (): array => $this->paymentTermFormSchema())
+            ->action(function (array $data, array $arguments): void {
+                try {
+                    /** @var User $actor */
+                    $actor = auth()->user();
+                    $term = $this->findProjectPaymentTerm((string) ($arguments['term'] ?? ''));
+                    app(ClientPaymentService::class)->updateTerm($term, $actor, $data);
+                    Notification::make()->success()->title(__('admin.saved'))->send();
+                } catch (ValidationException $e) {
+                    $this->rethrowMappedModalValidation($e);
+                }
+            });
+    }
+
+    public function reviewPaymentProofAction(): Action
+    {
+        return Action::make('reviewPaymentProof')
+            ->label(__('client.review_manual_proof'))
+            ->icon(Heroicon::OutlinedCheckBadge)
+            ->color('warning')
+            ->modalWidth(Width::TwoExtraLarge)
+            ->modalHeading(function (array $arguments): string {
+                $term = $this->findProjectPaymentTerm((string) ($arguments['term'] ?? ''));
+
+                return __('client.review_manual_proof_heading', ['invoice' => $term->invoice_number]);
+            })
+            ->modalSubmitActionLabel(__('client.confirm_review_btn'))
+            ->schema(function (array $arguments): array {
+                $term = $this->findProjectPaymentTerm((string) ($arguments['term'] ?? ''));
+                $dateFormat = (string) app(SiteSettings::class)->get('date_format', 'd M Y');
+
+                return ClientPaymentTermResource::reviewProofSchema(
+                    $term,
+                    ResourceTable::zone(),
+                    $dateFormat,
+                    ResourceTable::dateTimeFormat(),
+                );
+            })
+            ->action(function (array $data, array $arguments): void {
+                $term = $this->findProjectPaymentTerm((string) ($arguments['term'] ?? ''));
+                ClientPaymentTermResource::handleReviewProofAction($term, $data);
+            });
+    }
+
+    public function refundPaymentTermAction(): Action
+    {
+        return Action::make('refundPaymentTerm')
+            ->label(__('client.refund_term_btn'))
+            ->icon(Heroicon::OutlinedArrowUturnLeft)
+            ->color('danger')
+            ->modalWidth(Width::Medium)
+            ->modalIcon(Heroicon::OutlinedExclamationTriangle)
+            ->modalIconColor('danger')
+            ->modalHeading(function (array $arguments): string {
+                $term = $this->findProjectPaymentTerm((string) ($arguments['term'] ?? ''));
+
+                return __('client.refund_term_heading', ['invoice' => $term->invoice_number]);
+            })
+            ->modalSubmitAction(fn (Action $action) => $action->color('danger')->icon(Heroicon::OutlinedArrowUturnLeft))
+            ->modalSubmitActionLabel(__('client.refund_term_btn'))
+            ->schema([
+                Textarea::make('refund_reason')
+                    ->label(__('client.refund_reason'))
+                    ->required()
+                    ->minLength(3)
+                    ->maxLength(2000)
+                    ->rows(4),
+            ])
+            ->action(function (array $data, array $arguments): void {
+                try {
+                    /** @var User $actor */
+                    $actor = auth()->user();
+                    $term = $this->findProjectPaymentTerm((string) ($arguments['term'] ?? ''));
+                    app(ClientPaymentService::class)->refundTerm($term, $actor, (string) ($data['refund_reason'] ?? ''));
+                    Notification::make()->success()->title(__('client.refund_term_success'))->send();
+                } catch (ValidationException $e) {
+                    $this->rethrowMappedModalValidation($e);
+                }
+            });
+    }
+
+    public function deletePaymentTermAction(): Action
+    {
+        return Action::make('deletePaymentTerm')
+            ->label(__('admin.delete'))
+            ->icon(Heroicon::OutlinedTrash)
+            ->color('danger')
+            ->requiresConfirmation()
+            ->modalIcon(Heroicon::OutlinedTrash)
+            ->modalIconColor('danger')
+            ->modalSubmitAction(fn (Action $action) => $action->color('danger')->icon(Heroicon::OutlinedTrash))
+            ->modalSubmitActionLabel(__('admin.delete'))
+            ->action(function (array $arguments): void {
+                try {
+                    /** @var User $actor */
+                    $actor = auth()->user();
+                    $term = $this->findProjectPaymentTerm((string) ($arguments['term'] ?? ''));
+                    abort_unless(Gate::forUser($actor)->allows('delete', $term), 403);
+                    $term->delete();
+                    Notification::make()->success()->title(__('client.payment_term_deleted_notice'))->send();
+                } catch (ValidationException $e) {
+                    Notification::make()
+                        ->danger()
+                        ->title(collect($e->errors())->flatten()->first() ?: __('client.payment_term_paid_delete_blocked'))
+                        ->send();
+                }
+            });
+    }
+
+    /** @return array<int, Component> */
+    private function paymentTermFormSchema(): array
+    {
+        /** @var ClientProject $record */
+        $record = $this->getRecord();
+        $dateFormat = (string) app(SiteSettings::class)->get('date_format', 'd M Y');
+        $summary = $record->paymentSummary();
+
+        return [
+            TextInput::make('title')
+                ->label(__('client.term_title'))
+                ->required()
+                ->maxLength(255)
+                ->placeholder(__('client.term_title_placeholder')),
+            Select::make('client_milestone_id')
+                ->label(__('client.milestone'))
+                ->placeholder(__('client.optional_placeholder'))
+                ->options(fn (): array => $this->milestoneOptions())
+                ->searchable(),
+            TextInput::make('percentage')
+                ->label(__('client.term_percentage'))
+                ->numeric()
+                ->minValue(0.01)
+                ->maxValue(100)
+                ->step('0.01')
+                ->suffix('%')
+                ->live(onBlur: true)
+                ->afterStateUpdated(function (?string $state, Set $set) use ($record): void {
+                    if (! is_numeric($state) || (int) $record->active_total_amount <= 0) {
+                        return;
+                    }
+                    $calculated = (int) round((int) $record->active_total_amount * (float) $state / 100);
+                    if ($calculated > 0) {
+                        $set('amount', $calculated);
+                    }
+                })
+                ->helperText(__('client.term_percentage_help')),
+            TextInput::make('amount')
+                ->label(__('client.term_amount'))
+                ->integer()
+                ->minValue(1)
+                ->required()
+                ->prefix(Money::prefix($record->currency))
+                ->helperText(__('client.term_unbilled_remaining_help', [
+                    'remaining' => Money::format($summary['unbilled_total'], $record->currency),
+                    'total' => Money::format((int) $record->active_total_amount, $record->currency),
+                ])),
+            DatePicker::make('due_date')
+                ->label(__('client.due_date'))
+                ->displayFormat($dateFormat),
+            TextInput::make('sort_order')
+                ->label(__('admin.sort_order'))
+                ->integer()
+                ->minValue(0)
+                ->maxValue(999)
+                ->default(fn (): int => $record->paymentTerms()->count() + 1),
+            Textarea::make('description')
+                ->label(__('admin.description'))
+                ->rows(3)
+                ->maxLength(2000),
+        ];
+    }
+
+    private function findProjectPaymentTerm(string $id): ClientPaymentTerm
+    {
+        /** @var ClientProject $record */
+        $record = $this->getRecord();
+
+        return ClientPaymentTerm::query()
+            ->where('client_project_id', $record->id)
+            ->whereKey($id)
+            ->firstOrFail();
     }
 
     /** @return array<int, Component> */

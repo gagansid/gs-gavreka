@@ -34,6 +34,8 @@ class RecordResource extends Resource
             'ClientInvitation' => Heroicon::OutlinedEnvelopeOpen,
             'ClientProjectStatus' => Heroicon::OutlinedFlag,
             'ClientPaymentStatus' => Heroicon::OutlinedBanknotes,
+            'ClientPaymentTerm' => Heroicon::OutlinedReceiptPercent,
+            'PaymentGateway' => Heroicon::OutlinedCreditCard,
             'PublicationStatusTransition','ClientProjectStatusTransition' => Heroicon::OutlinedArrowsRightLeft,
             default => Heroicon::OutlinedCheckBadge,
         };
@@ -115,7 +117,7 @@ class RecordResource extends Resource
 
     public static function getNavigationSort(): ?int
     {
-        return array_search(class_basename(static::getModel()), ['Post', 'Project', 'Page', 'NavigationItem', 'Media', 'ClientProject', 'BuyerProfile', 'ClientInvitation', 'Category', 'Tag', 'PublicationStatus', 'PublicationStatusTransition', 'ProjectStatus', 'ContactStatus', 'ClientProjectStatus', 'ClientProjectStatusTransition', 'ClientPaymentStatus', 'ContactMessage', 'User', 'Role'], true) ?: 0;
+        return array_search(class_basename(static::getModel()), ['Post', 'Project', 'Page', 'NavigationItem', 'Media', 'ClientProject', 'BuyerProfile', 'ClientInvitation', 'ClientPaymentTerm', 'Category', 'Tag', 'PublicationStatus', 'PublicationStatusTransition', 'ProjectStatus', 'ContactStatus', 'ClientProjectStatus', 'ClientProjectStatusTransition', 'ClientPaymentStatus', 'ContactMessage', 'User', 'Role', 'PaymentGateway'], true) ?: 0;
     }
 
     public static function getModelLabel(): string
