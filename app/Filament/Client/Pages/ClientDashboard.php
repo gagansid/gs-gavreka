@@ -65,6 +65,9 @@ class ClientDashboard extends Dashboard
                     ->latest('published_at')
                     ->latest('created_at'),
                 'paymentTerms' => fn ($q) => $q->with('status'),
+                'reviews' => fn ($q) => $q
+                    ->where('user_id', $user->id)
+                    ->select(['id', 'client_project_id', 'user_id', 'overall_rating', 'locked_at']),
             ])
             ->latest('updated_at')
             ->get();
@@ -158,6 +161,19 @@ class ClientDashboard extends Dashboard
                     'description' => __('client.action_needed_progress_desc', ['title' => $update->title]),
                     'cta_label' => __('client.check_progress_cta'),
                     'url' => $progressUrl,
+                ];
+            }
+
+            if ($project->status?->code === 'completed' && $project->reviews->isEmpty()) {
+                $actionNeededItems[] = [
+                    'type' => 'review',
+                    'tone' => 'success',
+                    'badge' => __('client.action_needed_review_badge'),
+                    'project_code' => $project->code,
+                    'project_title' => $project->title,
+                    'description' => __('client.action_needed_review_desc'),
+                    'cta_label' => __('client.give_review_cta'),
+                    'url' => $projectUrl.'?tab=reviews',
                 ];
             }
         }

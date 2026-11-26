@@ -14,7 +14,9 @@
         $tabs['payments'] = ['label' => __('client.tab_payments_terms'), 'icon' => 'heroicon-o-banknotes'];
     }
     $tabs['team'] = ['label' => __('client.tab_team_buyer_access'), 'icon' => 'heroicon-o-users'];
-    $tabs['reviews'] = ['label' => __('client.tab_reviews'), 'icon' => 'heroicon-o-star'];
+    if ($d['canSeeReviewsTab']) {
+        $tabs['reviews'] = ['label' => __('client.tab_reviews'), 'icon' => 'heroicon-o-star'];
+    }
 @endphp
 
 <x-filament-panels::page>
@@ -622,23 +624,9 @@
             </div>
         @endif
 
-        {{-- TAB 6: Review & Penilaian (Placeholder Fase 6) --}}
-        @if ($activeTab === 'reviews')
-            <section class="gv-card">
-                <header class="gv-card-header">
-                    <x-filament::icon icon="heroicon-o-star" class="gv-card-icon" />
-                    <div>
-                        <h2>{{ __('client.tab_reviews') }}</h2>
-                        <p>{{ __('client.placeholder_phase6_reviews_desc') }}</p>
-                    </div>
-                    <x-ui.badge :label="__('client.coming_in_phase', ['phase' => 6])" tone="gray" />
-                </header>
-                <div class="gv-card-body">
-                    <div class="gv-empty">
-                        <p>{{ __('client.placeholder_phase6_reviews_body') }}</p>
-                    </div>
-                </div>
-            </section>
+        {{-- TAB 6: Review & Penilaian --}}
+        @if ($activeTab === 'reviews' && $d['canSeeReviewsTab'])
+            @include('filament.admin.partials.project-reviews-tab', ['d' => $d])
         @endif
     </div>
 

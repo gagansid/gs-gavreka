@@ -19,6 +19,7 @@ return [
     'app_key' => 'Kunci enkripsi aplikasi',
     'debug' => 'Debug dinonaktifkan',
     'scheduler' => 'Heartbeat scheduler',
+    'client_project_scheduler' => 'Scheduler proyek klien (expiry, overdue & reminder)',
     'upload_limit' => 'Batas unggah PHP memenuhi pengaturan media',
     'scheduled_publishing' => 'Antrean terbit terjadwal tidak tertunda',
     'backup' => 'Backup terverifikasi dalam 24 jam',

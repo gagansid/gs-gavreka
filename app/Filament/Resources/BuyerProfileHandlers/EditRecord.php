@@ -5,6 +5,8 @@ namespace App\Filament\Resources\BuyerProfileHandlers;
 use App\Filament\Resources\BuyerProfileResource;
 use App\Models\BuyerProfile;
 use App\Models\User;
+use App\Services\ClientNotifier;
+use App\Services\RelationAudit;
 
 class EditRecord extends \App\Filament\Shared\EditRecord
 {
@@ -72,7 +74,12 @@ class EditRecord extends \App\Filament\Shared\EditRecord
         }
 
         $actor = auth()->user();
-        if ($actor && $actor->can('assignTeam', $profile) && $this->pendingHandlerIds !== null) {
+        if ($actor instanceof User && $actor->can('assignTeam', $profile) && $this->pendingHandlerIds !== null) {
+            $beforeAudit = RelationAudit::snapshot($profile);
+            $beforeHandlers = $profile->handlers()->get();
+            $beforeIds = $beforeHandlers->pluck('id')->all();
+            $beforePrimaryId = $beforeHandlers->first(fn (User $u): bool => (bool) ($u->pivot?->is_primary ?? false))?->id;
+
             $validIds = User::query()
                 ->whereIn('id', $this->pendingHandlerIds)
                 ->where('is_active', true)
@@ -96,6 +103,16 @@ class EditRecord extends \App\Filament\Shared\EditRecord
             }
 
             $profile->handlers()->sync($syncPayload);
+            RelationAudit::record($profile, $beforeAudit);
+
+            app(ClientNotifier::class)->notifyBuyerHandlersChanged(
+                $profile->fresh('user'),
+                $actor,
+                array_values(array_diff($validIds, $beforeIds)),
+                array_values(array_diff($beforeIds, $validIds)),
+                $beforePrimaryId,
+                $primaryId,
+            );
         }
 
         parent::afterSave();

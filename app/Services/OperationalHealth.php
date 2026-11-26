@@ -102,6 +102,9 @@ class OperationalHealth
         $heartbeat = storage_path('app/operations/scheduler-heartbeat.json');
         $age = is_file($heartbeat) ? max(0, time() - filemtime($heartbeat)) : null;
         $check('scheduler', $age !== null && $age <= 180 ? 'ok' : 'warn', ['age_seconds' => $age]);
+        $clientTick = storage_path('app/operations/client-project-tick.json');
+        $clientTickAge = is_file($clientTick) ? max(0, time() - filemtime($clientTick)) : null;
+        $check('client_project_scheduler', $clientTickAge !== null && $clientTickAge <= 900 ? 'ok' : 'warn', ['age_seconds' => $clientTickAge]);
         $reports = glob(storage_path('backups/*/verification.json'));
         $latest = $reports ? max(array_map(function ($path) {
             $report = json_decode(file_get_contents($path), true);

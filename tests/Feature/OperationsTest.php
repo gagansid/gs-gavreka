@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\PaymentGateway;
 use App\Models\Post;
 use App\Models\PublicationStatus;
 use App\Models\Setting;
@@ -31,9 +32,12 @@ class OperationsTest extends TestCase
         $this->originalStorage = storage_path();
         $this->temporary = sys_get_temp_dir().'/gavreka-ops-'.bin2hex(random_bytes(8));
         mkdir($this->temporary.'/media', 0700, true);
+        mkdir($this->temporary.'/client-private/deliverables', 0700, true);
         $this->app->useStoragePath($this->temporary);
         config(['filesystems.disks.public.root' => $this->temporary.'/media']);
+        config(['filesystems.disks.client_private.root' => $this->temporary.'/client-private']);
         file_put_contents($this->temporary.'/media/example.txt', 'media fixture');
+        file_put_contents($this->temporary.'/client-private/deliverables/proof.txt', 'private client fixture');
     }
 
     protected function tearDown(): void
@@ -49,17 +53,33 @@ class OperationsTest extends TestCase
         $owner->assignRole('Owner');
         $recoveryCodes = app(AccountRecoveryCodes::class)->generate($owner);
         Setting::create(['key' => 'test_secret', 'value' => 'do-not-print', 'is_secret' => true, 'group' => 'security']);
+        PaymentGateway::create([
+            'code' => 'midtrans-backup-check',
+            'driver' => PaymentGateway::DRIVER_MIDTRANS,
+            'name' => ['id' => 'Midtrans', 'en' => 'Midtrans'],
+            'mode' => PaymentGateway::MODE_SANDBOX,
+            'is_active' => false,
+            'supported_currencies' => ['IDR'],
+            'sandbox_merchant_id' => 'M-BACKUP',
+            'sandbox_client_key' => 'SB-Client-Key',
+            'sandbox_server_key' => 'SB-TOP-SECRET-SERVER-KEY',
+            'production_server_key' => 'PROD-TOP-SECRET-SERVER-KEY',
+            'production_webhook_secret' => 'PROD-WEBHOOK-SECRET',
+        ]);
         $backup = app(LocalBackup::class);
         $path = $backup->create();
         $result = $backup->verify($path);
         $this->assertSame(':memory:', $result['restored_to']);
         $this->assertSame(1, $result['counts']['users']);
-        $this->assertGreaterThan(1, $result['encrypted_values_checked']);
+        $this->assertGreaterThan(3, $result['encrypted_values_checked']);
         $this->assertSame('media fixture', file_get_contents($path.'/media/example.txt'));
+        $this->assertSame('private client fixture', file_get_contents($path.'/client-private/deliverables/proof.txt'));
         $this->assertSame(0600, fileperms($path.'/recovery.json') & 0777);
         $this->assertSame(0700, fileperms($path) & 0777);
         $this->assertSame(1, User::count());
         $this->assertStringNotContainsString('do-not-print', json_encode($result));
+        $this->assertStringNotContainsString('SB-TOP-SECRET-SERVER-KEY', json_encode($result));
+        $this->assertStringNotContainsString('PROD-TOP-SECRET-SERVER-KEY', json_encode($result));
         $this->assertStringNotContainsString($recoveryCodes[0], json_encode($result));
         $this->assertFileDoesNotExist($path.'/.env');
     }

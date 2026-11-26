@@ -17,6 +17,7 @@ use App\Models\ClientProgressUpdate;
 use App\Models\ClientProject;
 use App\Models\ClientProjectAddendum;
 use App\Models\ClientProjectBuyer;
+use App\Models\ClientProjectReview;
 use App\Models\ClientProjectRevision;
 use App\Models\User;
 use App\Services\ClientAttachmentService;
@@ -25,6 +26,7 @@ use App\Services\ClientPaymentService;
 use App\Services\ClientProgressCalculator;
 use App\Services\ClientProgressService;
 use App\Services\ClientProjectWorkflow;
+use App\Services\ClientReviewService;
 use App\Services\ContentRenderer;
 use App\Services\SiteSettings;
 use App\Support\Locales;
@@ -147,8 +149,23 @@ class ViewRecord extends BaseViewRecord
 
             return;
         }
+        if ($tab === 'reviews' && ! $this->canSeeReviewsTab()) {
+            $this->activeTab = 'overview';
+
+            return;
+        }
 
         $this->activeTab = $tab;
+    }
+
+    public function canSeeReviewsTab(): bool
+    {
+        /** @var User|null $user */
+        $user = auth()->user();
+        /** @var ClientProject $record */
+        $record = $this->getRecord();
+
+        return $user instanceof User && Gate::forUser($user)->allows('viewReviews', $record);
     }
 
     public function canSeePaymentsTab(): bool
@@ -193,6 +210,7 @@ class ViewRecord extends BaseViewRecord
         $canInviteBuyer = Gate::forUser($user)->allows('inviteBuyer', $record);
         $isActiveCollaborator = Gate::forUser($user)->allows('isActiveCollaborator', $record);
         $canSeePaymentsTab = $this->canSeePaymentsTab();
+        $canSeeReviewsTab = $this->canSeeReviewsTab();
 
         $canViewProgress = Gate::forUser($user)->allows('viewProgress', $record);
         $canCreateProgress = ! $record->trashed() && Gate::forUser($user)->allows('createProgress', $record);
@@ -203,6 +221,9 @@ class ViewRecord extends BaseViewRecord
         $canPostInternalNote = ! $record->trashed() && Gate::forUser($user)->allows('postInternalNote', $record);
 
         if ($this->activeTab === 'payments' && ! $canSeePaymentsTab) {
+            $this->activeTab = 'overview';
+        }
+        if ($this->activeTab === 'reviews' && ! $canSeeReviewsTab) {
             $this->activeTab = 'overview';
         }
 
@@ -296,6 +317,14 @@ class ViewRecord extends BaseViewRecord
         $canVerifyPayments = $canSeePaymentsTab && ! $record->trashed() && $user->can('client_payments.verify');
         $canRefundPayments = $canSeePaymentsTab && ! $record->trashed() && $user->can('client_payments.refund');
 
+        $reviews = $canSeeReviewsTab
+            ? $record->reviews()
+                ->with(['buyer', 'approver', 'adminReplier'])
+                ->get()
+            : collect();
+        $canReplyReviews = $canSeeReviewsTab && ! $record->trashed() && Gate::forUser($user)->allows('replyReview', $record);
+        $canModerateReviews = $canSeeReviewsTab && ! $record->trashed() && Gate::forUser($user)->allows('moderateReview', $record);
+
         $zone = ResourceTable::zone();
         $dateTimeFormat = ResourceTable::dateTimeFormat();
         $dateFormat = (string) app(SiteSettings::class)->get('date_format', 'd M Y');
@@ -319,6 +348,10 @@ class ViewRecord extends BaseViewRecord
             'canCreatePaymentTerm' => $canCreatePaymentTerm,
             'canVerifyPayments' => $canVerifyPayments,
             'canRefundPayments' => $canRefundPayments,
+            'canSeeReviewsTab' => $canSeeReviewsTab,
+            'reviews' => $reviews,
+            'canReplyReviews' => $canReplyReviews,
+            'canModerateReviews' => $canModerateReviews,
             'isActiveCollaborator' => $isActiveCollaborator,
             'canViewProgress' => $canViewProgress,
             'canCreateProgress' => $canCreateProgress,
@@ -1662,6 +1695,119 @@ class ViewRecord extends BaseViewRecord
                 ->suffix(__('client.days_unit'))
                 ->helperText(__('client.days_delta_help')),
         ];
+    }
+
+    public function replyReviewAction(): Action
+    {
+        return Action::make('replyReview')
+            ->label(__('client.reply_review_btn'))
+            ->icon(Heroicon::OutlinedChatBubbleLeftRight)
+            ->color('primary')
+            ->modalWidth(Width::Large)
+            ->modalIcon(Heroicon::OutlinedChatBubbleLeftRight)
+            ->modalHeading(__('client.reply_review_heading'))
+            ->modalSubmitActionLabel(__('client.save_reply_btn'))
+            ->fillForm(function (array $arguments): array {
+                $review = $this->findProjectReview((string) ($arguments['review'] ?? ''));
+
+                return ['admin_reply' => $review->admin_reply ?? ''];
+            })
+            ->schema([
+                Textarea::make('admin_reply')
+                    ->label(__('client.admin_reply_label'))
+                    ->required()
+                    ->minLength(2)
+                    ->maxLength(4000)
+                    ->rows(4)
+                    ->placeholder(__('client.admin_reply_placeholder')),
+            ])
+            ->action(function (array $data, array $arguments): void {
+                try {
+                    /** @var User $actor */
+                    $actor = auth()->user();
+                    $review = $this->findProjectReview((string) ($arguments['review'] ?? ''));
+                    app(ClientReviewService::class)->reply($review, $actor, (string) ($data['admin_reply'] ?? ''));
+
+                    Notification::make()->success()->title(__('client.review_reply_saved_notice'))->send();
+                } catch (ValidationException $e) {
+                    $this->rethrowMappedModalValidation($e);
+                }
+            });
+    }
+
+    public function approvePublicReviewAction(): Action
+    {
+        return Action::make('approvePublicReview')
+            ->label(__('client.approve_public_review_btn'))
+            ->icon(Heroicon::OutlinedCheckBadge)
+            ->color('success')
+            ->requiresConfirmation()
+            ->modalHeading(__('client.approve_public_review_heading'))
+            ->modalDescription(__('client.approve_public_review_desc'))
+            ->action(function (array $arguments): void {
+                try {
+                    /** @var User $actor */
+                    $actor = auth()->user();
+                    $review = $this->findProjectReview((string) ($arguments['review'] ?? ''));
+                    app(ClientReviewService::class)->moderate($review, $actor, true);
+
+                    Notification::make()->success()->title(__('client.review_approved_public_notice'))->send();
+                } catch (ValidationException $e) {
+                    Notification::make()
+                        ->danger()
+                        ->title(collect($e->errors())->flatten()->first() ?: __('client.review_consent_required_for_approval'))
+                        ->send();
+                }
+            });
+    }
+
+    public function revokePublicReviewAction(): Action
+    {
+        return Action::make('revokePublicReview')
+            ->label(__('client.revoke_public_review_btn'))
+            ->icon(Heroicon::OutlinedEyeSlash)
+            ->color('warning')
+            ->requiresConfirmation()
+            ->modalHeading(__('client.revoke_public_review_heading'))
+            ->modalDescription(__('client.revoke_public_review_desc'))
+            ->action(function (array $arguments): void {
+                /** @var User $actor */
+                $actor = auth()->user();
+                $review = $this->findProjectReview((string) ($arguments['review'] ?? ''));
+                app(ClientReviewService::class)->moderate($review, $actor, false);
+
+                Notification::make()->success()->title(__('client.review_revoked_public_notice'))->send();
+            });
+    }
+
+    public function unlockReviewAction(): Action
+    {
+        return Action::make('unlockReview')
+            ->label(__('client.unlock_review_btn'))
+            ->icon(Heroicon::OutlinedLockOpen)
+            ->color('gray')
+            ->requiresConfirmation()
+            ->modalHeading(__('client.unlock_review_heading'))
+            ->modalDescription(__('client.unlock_review_desc'))
+            ->action(function (array $arguments): void {
+                /** @var User $actor */
+                $actor = auth()->user();
+                $review = $this->findProjectReview((string) ($arguments['review'] ?? ''));
+                app(ClientReviewService::class)->unlock($review, $actor);
+
+                Notification::make()->success()->title(__('client.review_unlocked_notice'))->send();
+            });
+    }
+
+    private function findProjectReview(string $id): ClientProjectReview
+    {
+        /** @var ClientProject $record */
+        $record = $this->getRecord();
+
+        return ClientProjectReview::query()
+            ->where('client_project_id', $record->id)
+            ->whereKey($id)
+            ->firstOrFail();
     }
 
     private function findProjectAddendum(string $id): ClientProjectAddendum

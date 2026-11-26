@@ -147,7 +147,8 @@
                                 $needsAction = $project->hasPendingEstimationForBuyer()
                                     || $project->addendums->isNotEmpty()
                                     || ($pSummary['awaiting_buyer_check_items'] ?? 0) > 0
-                                    || $project->progressUpdates->isNotEmpty();
+                                    || $project->progressUpdates->isNotEmpty()
+                                    || ($project->status?->code === 'completed' && $project->reviews->isEmpty());
                             @endphp
                             <article class="gv-buyer-project-card">
                                 <div class="gv-buyer-project-card-top">

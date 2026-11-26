@@ -5,6 +5,7 @@ namespace App\Filament\Resources\BuyerProfileHandlers;
 use App\Filament\Resources\BuyerProfileResource;
 use App\Models\BuyerProfile;
 use App\Models\User;
+use App\Services\ClientNotifier;
 use App\Services\RelationAudit;
 use Illuminate\Validation\ValidationException;
 
@@ -67,5 +68,9 @@ class CreateRecord extends \App\Filament\Shared\CreateRecord
         $profile->handlers()->sync($syncPayload);
 
         RelationAudit::record($profile, ['handlers' => []]);
+
+        if ($actor instanceof User) {
+            app(ClientNotifier::class)->notifyBuyerHandlersChanged($profile->fresh('user'), $actor, $validIds, [], null, $primaryId);
+        }
     }
 }

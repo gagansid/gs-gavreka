@@ -20,8 +20,9 @@
         @php
             $hasProgressActions = ($d['progressSummary']['awaiting_buyer_check_items'] ?? 0) > 0 || ($d['pendingProgressChecksCount'] ?? 0) > 0;
             $hasPayableTerms = ($d['payableTermsCount'] ?? 0) > 0;
+            $needsReview = (bool) ($d['needsBuyerReview'] ?? false);
         @endphp
-        @if ($d['hasPendingEstimation'] || $d['proposedAddendums']->isNotEmpty() || $hasProgressActions || $hasPayableTerms)
+        @if ($d['hasPendingEstimation'] || $d['proposedAddendums']->isNotEmpty() || $hasProgressActions || $hasPayableTerms || $needsReview)
             <div class="gv-action-banner" role="region" aria-label="{{ __('client.action_needed_widget_title') }}">
                 <div class="gv-action-banner-body">
                     <x-filament::icon icon="heroicon-o-bell-alert" class="gv-action-banner-icon" />
@@ -36,11 +37,13 @@
                                 {{ __('client.action_needed_banner_addendums', ['count' => $d['proposedAddendums']->count()]) }}
                             @elseif ($hasPayableTerms)
                                 {{ __('client.action_needed_banner_payments', ['count' => $d['payableTermsCount']]) }}
-                            @else
+                            @elseif ($hasProgressActions)
                                 {{ __('client.action_needed_banner_progress', [
                                     'checklist' => $d['progressSummary']['awaiting_buyer_check_items'],
                                     'updates' => $d['pendingProgressChecksCount'],
                                 ]) }}
+                            @else
+                                {{ __('client.action_needed_banner_review') }}
                             @endif
                         </p>
                     </div>
@@ -81,6 +84,15 @@
                             icon="heroicon-o-clipboard-document-check"
                         >
                             {{ __('client.check_progress_cta') }}
+                        </x-filament::button>
+                    @elseif ($needsReview && $activeTab !== 'reviews')
+                        <x-filament::button
+                            wire:click="setTab('reviews')"
+                            size="sm"
+                            color="primary"
+                            icon="heroicon-o-star"
+                        >
+                            {{ __('client.give_review_cta') }}
                         </x-filament::button>
                     @endif
                 </div>
@@ -416,20 +428,9 @@
                     @include('filament.client.partials.project-files-tab', ['d' => $d])
                 @endif
 
-                {{-- TAB 5: Review & Penilaian (Fase 6) --}}
+                {{-- TAB 5: Review & Penilaian --}}
                 @if ($activeTab === 'reviews')
-                    <section class="gv-card">
-                        <header class="gv-card-header">
-                            <x-filament::icon icon="heroicon-o-star" class="gv-card-icon" />
-                            <div>
-                                <h2>{{ __('client.tab_reviews') }}</h2>
-                                <p>{{ __('client.placeholder_phase6_reviews_desc') }}</p>
-                            </div>
-                        </header>
-                        <div class="gv-card-body">
-                            <div class="gv-empty"><p>{{ __('client.buyer_placeholder_reviews') }}</p></div>
-                        </div>
-                    </section>
+                    @include('filament.client.partials.project-reviews-tab', ['d' => $d])
                 @endif
             </div>
 

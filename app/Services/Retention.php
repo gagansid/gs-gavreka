@@ -21,6 +21,7 @@ use App\Models\ClientProject;
 use App\Models\ClientProjectAddendum;
 use App\Models\ClientProjectBuyer;
 use App\Models\ClientProjectItem;
+use App\Models\ClientProjectReview;
 use App\Models\ClientProjectRevision;
 use App\Models\ClientProjectStatus;
 use App\Models\ClientProjectStatusTransition;
@@ -57,7 +58,7 @@ class Retention
     public const TRASH_MODELS = [
         PostTranslation::class, ProjectTranslation::class, PageTranslation::class, PublicationStatusTransition::class, ClientProjectStatusTransition::class,
         ClientAttachment::class, ClientPaymentSubmission::class, ClientPaymentTransaction::class, ClientPaymentTerm::class, PaymentGateway::class,
-        ClientProjectRevision::class, ClientProgressComment::class, ClientProgressUpdate::class, ClientChecklistItem::class, ClientMilestone::class,
+        ClientProjectReview::class, ClientProjectRevision::class, ClientProgressComment::class, ClientProgressUpdate::class, ClientChecklistItem::class, ClientMilestone::class,
         ClientProjectItem::class, ClientProjectAddendum::class, ClientProjectBuyer::class, ClientInvitation::class, ClientProject::class, BuyerProfile::class,
         Post::class, Project::class, Page::class, NavigationItem::class, ContactReply::class, ContactMessage::class, Media::class,
         Tag::class, Category::class, PublicationStatus::class, ProjectStatus::class, ContactStatus::class,
@@ -111,6 +112,12 @@ class Retention
     private function protectedRecord(Model $record): bool
     {
         if ($record instanceof ClientPaymentTerm && ($record->isPaid() || $record->isRefunded() || $record->paid_at !== null)) {
+            return true;
+        }
+        if ($record instanceof ClientPaymentTransaction && ($record->isPaid() || $record->term?->isPaid() || $record->term?->isRefunded())) {
+            return true;
+        }
+        if ($record instanceof ClientPaymentSubmission && ($record->review_status === ClientPaymentSubmission::STATUS_APPROVED || $record->term?->isPaid())) {
             return true;
         }
         if ($record instanceof PaymentGateway && ($record->transactions()->withTrashed()->exists() || $record->terms()->withTrashed()->exists())) {

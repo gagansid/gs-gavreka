@@ -3,17 +3,27 @@
 namespace App\Services;
 
 use App\Filament\Resources\ActivityResource;
+use App\Filament\Resources\ClientPaymentTermResource;
+use App\Filament\Resources\ClientProjectResource;
+use App\Filament\Resources\ClientProjectReviewResource;
 use App\Filament\Resources\ContactMessageResource;
 use App\Filament\Resources\PostResource;
 use App\Filament\Resources\PostTranslationResource;
 use App\Filament\Resources\ProjectResource;
 use App\Filament\Resources\ProjectTranslationResource;
 use App\Models\Activity;
+use App\Models\ClientChecklistItem;
+use App\Models\ClientPaymentTerm;
+use App\Models\ClientProjectAddendum;
+use App\Models\ClientProjectRevision;
 use App\Models\ContactMessage;
 use App\Models\PublicationStatus;
+use App\Models\User;
+use App\Support\Money;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Schema;
 
 /**
  * Beranda metrics. Counting rules (documented in docs/ADMIN-UI-STANDARD.md § Beranda):
@@ -224,5 +234,155 @@ class DashboardMetrics
             'module' => ActivityResource::moduleLabel($event->subject_type),
             'time' => $event->created_at?->timezone($this->zone)->diffForHumans(),
         ]);
+    }
+
+    /**
+     * Client Projects real metrics, strictly scoped by permission & project ownership.
+     * Production/Manual revenue NEVER includes Sandbox test settlements.
+     */
+    public function clientProjects(): ?array
+    {
+        $user = auth()->user();
+        if (! $user instanceof User || ! $user->is_active || $user->trashed() || ! $user->can('dashboard.access')) {
+            return null;
+        }
+
+        $canProjects = $user->can('client_projects.view') && Schema::hasTable('client_projects');
+        $canPayments = $user->can('client_payments.view') && Schema::hasTable('client_payment_terms');
+        $canReviews = $user->can('client_reviews.view') && Schema::hasTable('client_project_reviews');
+
+        if (! $canProjects && ! $canPayments && ! $canReviews) {
+            return null;
+        }
+
+        $data = [
+            'projects' => null,
+            'payments' => null,
+            'reviews' => null,
+        ];
+
+        if ($canProjects) {
+            $baseProjects = ClientProjectResource::getEloquentQuery()->withoutTrashed();
+            $scopedIds = (clone $baseProjects)->pluck('client_projects.id');
+
+            $activeCount = (clone $baseProjects)
+                ->whereHas('status', fn (Builder $s) => $s->whereNotIn('code', ['draft', 'completed', 'cancelled']))
+                ->count();
+
+            $awaitingBuyerCount = (clone $baseProjects)
+                ->whereHas('status', fn (Builder $s) => $s->whereNotIn('code', ['draft', 'cancelled']))
+                ->where(function (Builder $q): void {
+                    $q->where(fn (Builder $e) => $e
+                        ->whereHas('status', fn (Builder $s) => $s->where('code', 'estimation'))
+                        ->whereNull('estimation_approved_at'))
+                        ->orWhereHas('status', fn (Builder $s) => $s->where('code', 'in_review'))
+                        ->orWhereHas('addendums', fn (Builder $a) => $a->where('status', ClientProjectAddendum::STATUS_PROPOSED))
+                        ->orWhereHas('checklistItems', fn (Builder $c) => $c
+                            ->where('is_completed', true)
+                            ->where('buyer_check_status', ClientChecklistItem::BUYER_CHECK_PENDING));
+                })
+                ->count();
+
+            $projectsInRevision = (clone $baseProjects)
+                ->whereHas('status', fn (Builder $s) => $s->where('code', 'revision'))
+                ->count();
+
+            $openRevisionRounds = ($scopedIds->isNotEmpty() && Schema::hasTable('client_project_revisions'))
+                ? ClientProjectRevision::query()
+                    ->whereIn('client_project_id', $scopedIds)
+                    ->whereNull('resolved_at')
+                    ->count()
+                : 0;
+
+            $data['projects'] = [
+                'total' => $scopedIds->count(),
+                'active' => $activeCount,
+                'awaiting_buyer' => $awaitingBuyerCount,
+                'active_revisions' => $openRevisionRounds,
+                'projects_in_revision' => $projectsInRevision,
+                'url' => ClientProjectResource::getUrl('index'),
+                'create_url' => ClientProjectResource::canCreate() ? ClientProjectResource::getUrl('create') : null,
+            ];
+        }
+
+        if ($canPayments) {
+            $baseTerms = ClientPaymentTermResource::getEloquentQuery()->withoutTrashed();
+
+            $pendingVerification = (clone $baseTerms)
+                ->whereHas('status', fn (Builder $s) => $s->where('code', 'pending_verification'))
+                ->count();
+
+            $overdue = (clone $baseTerms)
+                ->whereHas('status', fn (Builder $s) => $s->where('code', 'overdue'))
+                ->count();
+
+            $defaultCurrency = Money::normalizeCurrency((string) app(SiteSettings::class)->get('client_default_currency', 'IDR'));
+
+            // STRICTLY production & manual revenue only — sandbox test settlements are excluded!
+            $productionRows = (clone $baseTerms)
+                ->whereHas('status', fn (Builder $s) => $s->where('code', 'paid'))
+                ->whereIn('paid_mode', [ClientPaymentTerm::PAID_MODE_PRODUCTION, ClientPaymentTerm::PAID_MODE_MANUAL])
+                ->selectRaw('currency, COALESCE(SUM(amount), 0) as aggregate')
+                ->groupBy('currency')
+                ->pluck('aggregate', 'currency')
+                ->map(fn ($v): int => (int) $v)
+                ->all();
+
+            $sandboxRows = (clone $baseTerms)
+                ->whereHas('status', fn (Builder $s) => $s->where('code', 'paid'))
+                ->where('paid_mode', ClientPaymentTerm::PAID_MODE_SANDBOX)
+                ->selectRaw('currency, COALESCE(SUM(amount), 0) as aggregate')
+                ->groupBy('currency')
+                ->pluck('aggregate', 'currency')
+                ->map(fn ($v): int => (int) $v)
+                ->all();
+
+            $primaryCurrency = array_key_exists($defaultCurrency, $productionRows)
+                ? $defaultCurrency
+                : (array_key_first($productionRows) ?: $defaultCurrency);
+            $primaryRevenue = (int) ($productionRows[$primaryCurrency] ?? 0);
+
+            $otherCurrencies = [];
+            foreach ($productionRows as $curr => $total) {
+                if ($curr !== $primaryCurrency && $total > 0) {
+                    $otherCurrencies[$curr] = Money::format($total, (string) $curr);
+                }
+            }
+
+            $sandboxTotal = (int) array_sum($sandboxRows);
+            $sandboxCurrency = array_key_first($sandboxRows) ?: $primaryCurrency;
+
+            $data['payments'] = [
+                'pending_verification' => $pendingVerification,
+                'overdue' => $overdue,
+                'production_revenue' => $primaryRevenue,
+                'production_currency' => $primaryCurrency,
+                'production_revenue_formatted' => Money::format($primaryRevenue, $primaryCurrency),
+                'production_by_currency' => $productionRows,
+                'other_currencies_formatted' => $otherCurrencies,
+                'sandbox_total' => $sandboxTotal,
+                'sandbox_total_formatted' => $sandboxTotal > 0 ? Money::format($sandboxTotal, (string) $sandboxCurrency) : null,
+                'url' => ClientPaymentTermResource::getUrl('index'),
+            ];
+        }
+
+        if ($canReviews) {
+            $baseReviews = ClientProjectReviewResource::getEloquentQuery()->withoutTrashed();
+            $reviewsCount = (clone $baseReviews)->count();
+            $avgOverall = $reviewsCount > 0 ? round((float) (clone $baseReviews)->avg('overall_rating'), 1) : null;
+            $pendingModeration = (clone $baseReviews)
+                ->where('allow_public_display', true)
+                ->where('is_approved_for_public', false)
+                ->count();
+
+            $data['reviews'] = [
+                'count' => $reviewsCount,
+                'average_rating' => $avgOverall,
+                'pending_moderation' => $pendingModeration,
+                'url' => ClientProjectReviewResource::getUrl('index'),
+            ];
+        }
+
+        return $data;
     }
 }

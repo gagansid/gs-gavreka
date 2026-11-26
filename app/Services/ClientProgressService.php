@@ -12,14 +12,10 @@ use App\Models\ClientProjectRevision;
 use App\Models\ClientProjectStatus;
 use App\Models\ClientProjectStatusTransition;
 use App\Models\User;
-use App\Support\Locales;
-use Filament\Notifications\Notification;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\UploadedFile;
-use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
-use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
@@ -258,15 +254,7 @@ class ClientProgressService
             return [$lockedItem->fresh(['milestone', 'assignee', 'completer', 'buyerChecker']), $lockedProject->fresh(['assignees', 'creator'])];
         });
 
-        $this->notifyTeamOnProgressEvent(
-            $project,
-            $buyer,
-            $status === ClientChecklistItem::BUYER_CHECK_VERIFIED ? 'success' : 'warning',
-            $status === ClientChecklistItem::BUYER_CHECK_VERIFIED ? 'client.notify_checklist_verified_title' : 'client.notify_checklist_revision_title',
-            $status === ClientChecklistItem::BUYER_CHECK_VERIFIED ? 'client.notify_checklist_verified_body' : 'client.notify_checklist_revision_body',
-            ['code' => $project->code, 'item' => $updated->title, 'buyer' => $buyer->name],
-            $updated->assignee_id,
-        );
+        app(ClientNotifier::class)->notifyChecklistBuyerChecked($project, $updated, $buyer, $status);
 
         return $updated;
     }
@@ -318,12 +306,7 @@ class ClientProgressService
             return $created->fresh(['author', 'milestone', 'attachments']);
         });
 
-        $this->notifyBuyersOnUpdate($project, $actor, $update);
-        $this->notifyLeadOnCollaboratorAction($project, $actor, 'client.notify_progress_posted_title', 'client.notify_progress_posted_body', [
-            'code' => $project->code,
-            'title' => $update->title,
-            'actor' => $actor->name,
-        ]);
+        app(ClientNotifier::class)->notifyProgressPosted($project, $update, $actor);
 
         return $update;
     }
@@ -412,20 +395,9 @@ class ClientProgressService
         });
 
         if ($isBuyer) {
-            $this->notifyTeamOnProgressEvent(
-                $project,
-                $actor,
-                $isRevisionRequest ? 'warning' : 'info',
-                $isRevisionRequest ? 'client.notify_revision_requested_title' : 'client.notify_buyer_comment_title',
-                $isRevisionRequest ? 'client.notify_revision_requested_body' : 'client.notify_buyer_comment_body',
-                ['code' => $project->code, 'buyer' => $actor->name],
-            );
+            app(ClientNotifier::class)->notifyCommentFromBuyer($project, $target, $comment, $actor, $isRevisionRequest);
         } elseif (! $isInternal) {
-            $this->notifyBuyersOnTeamComment($project, $actor);
-            $this->notifyLeadOnCollaboratorAction($project, $actor, 'client.notify_team_comment_title', 'client.notify_team_comment_body', [
-                'code' => $project->code,
-                'actor' => $actor->name,
-            ]);
+            app(ClientNotifier::class)->notifyCommentFromTeam($project, $comment, $actor);
         }
 
         return $comment;
@@ -710,148 +682,5 @@ class ClientProgressService
         }
 
         return (string) $milestoneId;
-    }
-
-    /** @param  array<string, string>  $params */
-    private function notifyTeamOnProgressEvent(
-        ClientProject $project,
-        User $actor,
-        string $tone,
-        string $titleKey,
-        string $bodyKey,
-        array $params,
-        ?string $itemAssigneeId = null,
-    ): void {
-        if (! Schema::hasTable('notifications')) {
-            return;
-        }
-
-        $project->loadMissing('assignees');
-        $recipients = collect();
-        if ($primary = $project->primaryAssignee()) {
-            $recipients->push($primary);
-        } elseif ($project->assignees->isNotEmpty()) {
-            $recipients = $recipients->merge($project->assignees);
-        }
-
-        if ($itemAssigneeId) {
-            if ($assigned = $project->assignees->firstWhere('id', $itemAssigneeId)) {
-                $recipients->push($assigned);
-            }
-        }
-
-        $this->dispatchDatabaseNotifications($recipients, $actor, $tone, $titleKey, $bodyKey, $params);
-    }
-
-    private function notifyBuyersOnUpdate(ClientProject $project, User $actor, ClientProgressUpdate $update): void
-    {
-        if (! Schema::hasTable('notifications')) {
-            return;
-        }
-
-        $project->loadMissing('status');
-        if (! (bool) $project->status?->is_visible_to_buyer) {
-            return;
-        }
-
-        $buyers = $project->buyerAccesses()
-            ->whereNotNull('accepted_at')
-            ->whereNull('revoked_at')
-            ->with('user')
-            ->get()
-            ->pluck('user')
-            ->filter(fn (mixed $u): bool => $u instanceof User && $u->is_active && ! $u->trashed() && $u->can('client_portal.access'));
-
-        $this->dispatchDatabaseNotifications(
-            $buyers,
-            $actor,
-            $update->requires_buyer_check ? 'warning' : 'info',
-            'client.notify_progress_posted_title',
-            'client.notify_progress_posted_body',
-            ['code' => $project->code, 'title' => $update->title, 'actor' => $actor->name],
-        );
-    }
-
-    private function notifyBuyersOnTeamComment(ClientProject $project, User $actor): void
-    {
-        if (! Schema::hasTable('notifications')) {
-            return;
-        }
-
-        $project->loadMissing('status');
-        if (! (bool) $project->status?->is_visible_to_buyer) {
-            return;
-        }
-
-        $buyers = $project->buyerAccesses()
-            ->whereNotNull('accepted_at')
-            ->whereNull('revoked_at')
-            ->with('user')
-            ->get()
-            ->pluck('user')
-            ->filter(fn (mixed $u): bool => $u instanceof User && $u->is_active && ! $u->trashed() && $u->can('client_portal.access'));
-
-        $this->dispatchDatabaseNotifications(
-            $buyers,
-            $actor,
-            'info',
-            'client.notify_team_comment_title',
-            'client.notify_team_comment_body',
-            ['code' => $project->code, 'actor' => $actor->name],
-        );
-    }
-
-    /** @param  array<string, string>  $params */
-    private function notifyLeadOnCollaboratorAction(
-        ClientProject $project,
-        User $actor,
-        string $titleKey,
-        string $bodyKey,
-        array $params,
-    ): void {
-        if (! Schema::hasTable('notifications') || ! Gate::forUser($actor)->allows('isActiveCollaborator', $project)) {
-            return;
-        }
-
-        $project->loadMissing('assignees');
-        $lead = $project->primaryAssignee();
-        if (! $lead) {
-            return;
-        }
-
-        $this->dispatchDatabaseNotifications(collect([$lead]), $actor, 'info', $titleKey, $bodyKey, $params);
-    }
-
-    /**
-     * @param  Collection<int, mixed>  $recipients
-     * @param  array<string, string>  $params
-     */
-    private function dispatchDatabaseNotifications(
-        Collection $recipients,
-        User $actor,
-        string $tone,
-        string $titleKey,
-        string $bodyKey,
-        array $params,
-    ): void {
-        $recipients
-            ->filter(fn (mixed $u): bool => $u instanceof User && $u->is_active && ! $u->trashed() && $u->id !== $actor->id)
-            ->unique('id')
-            ->each(function (User $recipient) use ($tone, $titleKey, $bodyKey, $params): void {
-                $locale = Locales::supports($recipient->locale) ? $recipient->locale : Locales::default();
-                $notification = Notification::make()
-                    ->title(__($titleKey, [], $locale))
-                    ->body(__($bodyKey, $params, $locale));
-
-                if ($tone === 'success') {
-                    $notification->success();
-                } elseif ($tone === 'warning') {
-                    $notification->warning();
-                } else {
-                    $notification->info();
-                }
-
-                $notification->sendToDatabase($recipient);
-            });
     }
 }

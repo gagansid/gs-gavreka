@@ -10,9 +10,7 @@ use App\Models\ClientProjectBuyer;
 use App\Models\ClientProjectStatus;
 use App\Models\ClientProjectStatusTransition;
 use App\Models\User;
-use App\Support\Locales;
 use App\Support\Money;
-use Filament\Notifications\Notification;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -196,12 +194,14 @@ class ClientProjectWorkflow
         ?string $reason = null,
         bool $confirmWithoutDp = false,
     ): ClientProject {
-        return DB::transaction(function () use ($project, $targetCode, $actor, $reason, $confirmWithoutDp): ClientProject {
+        [$updated, $fromCode] = DB::transaction(function () use ($project, $targetCode, $actor, $reason, $confirmWithoutDp): array {
             $locked = ClientProject::query()
                 ->whereKey($project->getKey())
                 ->lockForUpdate()
                 ->with('status')
                 ->firstOrFail();
+
+            $fromCode = $locked->status?->code;
 
             $target = ClientProjectStatus::query()->where('code', $targetCode)->first();
             if (! $target) {
@@ -282,8 +282,20 @@ class ClientProjectWorkflow
                 $this->revokePendingProjectInvitations($locked, $actor);
             }
 
-            return $locked->fresh(['status', 'buyerProfile.user', 'assignees', 'buyerAccesses.user']);
+            return [$locked->fresh(['status', 'buyerProfile.user', 'assignees', 'buyerAccesses.user']), $fromCode];
         });
+
+        $notifier = app(ClientNotifier::class);
+        if ($targetCode === 'estimation') {
+            $notifier->notifyEstimationSent($updated, $actor);
+        } else {
+            $notifier->notifyProjectStatusChanged($updated, $actor, $fromCode, $targetCode);
+            if ($targetCode === 'completed') {
+                $notifier->notifyReviewRequested($updated, $actor);
+            }
+        }
+
+        return $updated;
     }
 
     /**
@@ -348,14 +360,7 @@ class ClientProjectWorkflow
             return $locked->fresh(['status', 'assignees', 'creator']);
         });
 
-        $this->notifyProjectLeads(
-            $updated,
-            $buyer,
-            'success',
-            'client.notify_estimation_approved_title',
-            'client.notify_estimation_approved_body',
-            ['code' => $updated->code, 'title' => $updated->title, 'buyer' => $buyer->name],
-        );
+        app(ClientNotifier::class)->notifyEstimationApproved($updated, $buyer);
 
         return $updated;
     }
@@ -389,14 +394,7 @@ class ClientProjectWorkflow
             return $locked->fresh(['status', 'assignees', 'creator']);
         });
 
-        $this->notifyProjectLeads(
-            $updated,
-            $buyer,
-            'warning',
-            'client.notify_estimation_adjustment_title',
-            'client.notify_estimation_adjustment_body',
-            ['code' => $updated->code, 'title' => $updated->title, 'buyer' => $buyer->name],
-        );
+        app(ClientNotifier::class)->notifyEstimationAdjustmentRequested($updated, $buyer, $cleanNote);
 
         return $updated;
     }
@@ -420,7 +418,7 @@ class ClientProjectWorkflow
             'days_delta' => ['nullable', 'integer', 'min:-365', 'max:3650'],
         ])->validate();
 
-        return DB::transaction(fn (): ClientProjectAddendum => ClientProjectAddendum::create([
+        $addendum = DB::transaction(fn (): ClientProjectAddendum => ClientProjectAddendum::create([
             'client_project_id' => $project->id,
             'title' => trim((string) $validated['title']),
             'description' => trim((string) $validated['description']),
@@ -428,6 +426,10 @@ class ClientProjectWorkflow
             'days_delta' => (int) ($validated['days_delta'] ?? 0),
             'status' => ClientProjectAddendum::STATUS_PROPOSED,
         ]));
+
+        app(ClientNotifier::class)->notifyAddendumProposed($project->fresh(['status', 'assignees', 'buyerAccesses.user']), $addendum, $actor);
+
+        return $addendum;
     }
 
     public function decideAddendum(
@@ -486,14 +488,7 @@ class ClientProjectWorkflow
             return [$lockedAddendum->fresh(), $lockedProject->fresh(['assignees', 'creator'])];
         });
 
-        $this->notifyProjectLeads(
-            $project,
-            $buyer,
-            $approve ? 'success' : 'warning',
-            $approve ? 'client.notify_addendum_approved_title' : 'client.notify_addendum_rejected_title',
-            $approve ? 'client.notify_addendum_approved_body' : 'client.notify_addendum_rejected_body',
-            ['code' => $project->code, 'title' => $decided->title, 'buyer' => $buyer->name],
-        );
+        app(ClientNotifier::class)->notifyAddendumDecided($project, $decided, $buyer, $approve);
 
         return $decided;
     }
@@ -509,8 +504,11 @@ class ClientProjectWorkflow
             abort_unless(Gate::forUser($actor)->allows('assignTeam', $project), 403);
         }
 
-        DB::transaction(function () use ($project, $entries, $actor): void {
+        $changeSummary = DB::transaction(function () use ($project, $entries, $actor): array {
             $before = RelationAudit::snapshot($project);
+            $beforeAssignees = $project->assignees()->get();
+            $beforeIds = $beforeAssignees->pluck('id')->all();
+            $beforePrimaryId = $beforeAssignees->first(fn (User $u): bool => (bool) ($u->pivot?->is_primary ?? false))?->id;
 
             $requested = collect($entries)
                 ->filter(fn (mixed $row): bool => is_array($row) && filled($row['user_id'] ?? null))
@@ -561,7 +559,32 @@ class ClientProjectWorkflow
 
             $project->assignees()->sync($payload);
             RelationAudit::record($project, $before);
+
+            $afterIds = array_keys($payload);
+            $afterPrimaryId = null;
+            foreach ($payload as $uid => $pivotData) {
+                if (! empty($pivotData['is_primary'])) {
+                    $afterPrimaryId = (string) $uid;
+                    break;
+                }
+            }
+
+            return [
+                'added' => array_values(array_diff($afterIds, $beforeIds)),
+                'removed' => array_values(array_diff($beforeIds, $afterIds)),
+                'before_primary' => $beforePrimaryId,
+                'after_primary' => $afterPrimaryId,
+            ];
         });
+
+        app(ClientNotifier::class)->notifyProjectTeamChanged(
+            $project->fresh(['assignees', 'buyerProfile.user']),
+            $actor,
+            $changeSummary['added'],
+            $changeSummary['removed'],
+            $changeSummary['before_primary'],
+            $changeSummary['after_primary'],
+        );
     }
 
     public function revokeBuyerAccess(ClientProject $project, ClientProjectBuyer $access, User $actor): void
@@ -656,52 +679,5 @@ class ClientProjectWorkflow
         }
 
         return $query->exists();
-    }
-
-    /**
-     * @param  array<string, string>  $params
-     */
-    private function notifyProjectLeads(
-        ClientProject $project,
-        User $actor,
-        string $tone,
-        string $titleKey,
-        string $bodyKey,
-        array $params,
-    ): void {
-        if (! Schema::hasTable('notifications')) {
-            return;
-        }
-
-        $recipients = collect();
-        $primary = $project->primaryAssignee();
-        if ($primary) {
-            $recipients->push($primary);
-        } elseif ($project->assignees->isNotEmpty()) {
-            $recipients = $recipients->merge($project->assignees);
-        }
-        if ($project->creator) {
-            $recipients->push($project->creator);
-        }
-
-        $recipients
-            ->filter(fn (mixed $u): bool => $u instanceof User && $u->is_active && ! $u->trashed() && $u->id !== $actor->id && $u->can('dashboard.access'))
-            ->unique('id')
-            ->each(function (User $recipient) use ($tone, $titleKey, $bodyKey, $params): void {
-                $locale = Locales::supports($recipient->locale) ? $recipient->locale : Locales::default();
-                $notification = Notification::make()
-                    ->title(__($titleKey, [], $locale))
-                    ->body(__($bodyKey, $params, $locale));
-
-                if ($tone === 'success') {
-                    $notification->success();
-                } elseif ($tone === 'warning') {
-                    $notification->warning();
-                } else {
-                    $notification->info();
-                }
-
-                $notification->sendToDatabase($recipient);
-            });
     }
 }

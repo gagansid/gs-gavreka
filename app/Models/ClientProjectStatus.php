@@ -21,7 +21,12 @@ class ClientProjectStatus extends BusinessModel
 
     public function getLabelAttribute(): string
     {
-        return $this->name[app()->getLocale()] ?? $this->name['id'] ?? $this->code;
+        return $this->labelFor(app()->getLocale());
+    }
+
+    public function labelFor(string $locale): string
+    {
+        return (string) ($this->name[$locale] ?? $this->name['id'] ?? $this->code);
     }
 
     public function getDescriptionTextAttribute(): ?string

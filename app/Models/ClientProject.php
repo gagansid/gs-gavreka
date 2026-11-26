@@ -123,6 +123,9 @@ class ClientProject extends BusinessModel
                 foreach ($project->paymentTerms()->withTrashed()->get() as $term) {
                     $term->forceDelete();
                 }
+                foreach ($project->reviews()->withTrashed()->get() as $review) {
+                    $review->forceDelete();
+                }
                 foreach ($project->attachments()->withTrashed()->get() as $attachment) {
                     $attachment->forceDelete();
                 }
@@ -266,6 +269,12 @@ class ClientProject extends BusinessModel
         return $this->hasMany(ClientPaymentTerm::class, 'client_project_id')
             ->orderBy('sort_order')
             ->orderBy('created_at');
+    }
+
+    public function reviews(): HasMany
+    {
+        return $this->hasMany(ClientProjectReview::class, 'client_project_id')
+            ->latest('created_at');
     }
 
     /**

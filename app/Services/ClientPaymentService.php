@@ -12,16 +12,13 @@ use App\Models\ClientProject;
 use App\Models\PaymentGateway;
 use App\Models\User;
 use App\Services\Payments\PaymentGatewayRegistry;
-use App\Support\Locales;
 use App\Support\Money;
-use Filament\Notifications\Notification;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
-use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
@@ -105,17 +102,7 @@ class ClientPaymentService
             ]);
         });
 
-        $this->notifyProjectBuyers(
-            $project->fresh(['buyerAccesses.user']),
-            'info',
-            'client.notify_invoice_issued_title',
-            'client.notify_invoice_issued_body',
-            [
-                'invoice' => $term->invoice_number,
-                'title' => $term->title,
-                'amount' => Money::format((int) $term->amount, $term->currency),
-            ],
-        );
+        app(ClientNotifier::class)->notifyInvoiceIssued($term, $actor);
 
         return $term->fresh(['status', 'project', 'milestone']);
     }
@@ -503,29 +490,7 @@ class ClientPaymentService
         });
 
         if ($notifyPaidTerm instanceof ClientPaymentTerm && $notifyPaidTerm->project instanceof ClientProject) {
-            $modeLabel = $notifyPaidTerm->isSandboxPaid() ? ' [SANDBOX]' : '';
-            $params = [
-                'invoice' => $notifyPaidTerm->invoice_number,
-                'receipt' => (string) $notifyPaidTerm->receipt_number,
-                'amount' => Money::format((int) $notifyPaidTerm->amount, $notifyPaidTerm->currency),
-                'mode' => $modeLabel,
-            ];
-
-            $this->notifyProjectBuyers(
-                $notifyPaidTerm->project,
-                'success',
-                'client.notify_payment_settled_title',
-                'client.notify_payment_settled_body',
-                $params,
-            );
-            $this->notifyFinancialTeam(
-                $notifyPaidTerm->project,
-                null,
-                'success',
-                'client.notify_payment_settled_title',
-                'client.notify_payment_settled_body',
-                $params,
-            );
+            app(ClientNotifier::class)->notifyPaymentOutcome($notifyPaidTerm, 'settled');
         }
 
         return $outcome;
@@ -624,18 +589,7 @@ class ClientPaymentService
             return [$submission->fresh(['attachments', 'term']), $project];
         });
 
-        $this->notifyFinancialTeam(
-            $project->fresh(['assignees']),
-            $buyer,
-            'warning',
-            'client.notify_proof_submitted_title',
-            'client.notify_proof_submitted_body',
-            [
-                'buyer' => $buyer->name,
-                'invoice' => $term->invoice_number,
-                'amount' => Money::format((int) $submission->transfer_amount, $term->currency),
-            ],
-        );
+        app(ClientNotifier::class)->notifyPaymentProofSubmitted($term->fresh(['project.assignees']), $submission, $buyer);
 
         return $submission;
     }
@@ -694,17 +648,7 @@ class ClientPaymentService
         });
 
         if ($settled->project instanceof ClientProject) {
-            $this->notifyProjectBuyers(
-                $settled->project,
-                'success',
-                'client.notify_payment_verified_title',
-                'client.notify_payment_verified_body',
-                [
-                    'invoice' => $settled->invoice_number,
-                    'receipt' => (string) $settled->receipt_number,
-                    'amount' => Money::format((int) $settled->amount, $settled->currency),
-                ],
-            );
+            app(ClientNotifier::class)->notifyPaymentOutcome($settled, 'verified', $actor);
         }
 
         return $settled;
@@ -766,16 +710,7 @@ class ClientPaymentService
         });
 
         if ($project instanceof ClientProject) {
-            $this->notifyProjectBuyers(
-                $project,
-                'danger',
-                'client.notify_payment_rejected_title',
-                'client.notify_payment_rejected_body',
-                [
-                    'invoice' => $term->invoice_number,
-                    'reason' => $cleanReason,
-                ],
-            );
+            app(ClientNotifier::class)->notifyPaymentOutcome($term->fresh(['project.assignees', 'project.buyerAccesses.user']), 'rejected', $actor, $cleanReason);
         }
 
         return $rejected;
@@ -820,16 +755,7 @@ class ClientPaymentService
         });
 
         if ($refunded->project instanceof ClientProject) {
-            $this->notifyProjectBuyers(
-                $refunded->project,
-                'warning',
-                'client.notify_payment_refunded_title',
-                'client.notify_payment_refunded_body',
-                [
-                    'invoice' => $refunded->invoice_number,
-                    'amount' => Money::format((int) $refunded->amount, $refunded->currency),
-                ],
-            );
+            app(ClientNotifier::class)->notifyPaymentOutcome($refunded, 'refunded', $actor, $cleanReason);
         }
 
         return $refunded;
@@ -983,92 +909,5 @@ class ClientPaymentService
         return ClientPaymentWebhookLog::create(array_merge([
             'received_at' => now('UTC'),
         ], $attributes));
-    }
-
-    /** @param  array<string, string>  $params */
-    private function notifyProjectBuyers(
-        ClientProject $project,
-        string $tone,
-        string $titleKey,
-        string $bodyKey,
-        array $params,
-    ): void {
-        if (! Schema::hasTable('notifications')) {
-            return;
-        }
-
-        $project->loadMissing('buyerAccesses.user');
-        $project->buyerAccesses
-            ->filter(fn ($access): bool => $access->isActiveAccess() && $access->user instanceof User)
-            ->map(fn ($access): User => $access->user)
-            ->filter(fn (User $u): bool => $u->is_active && ! $u->trashed())
-            ->unique('id')
-            ->each(function (User $buyer) use ($tone, $titleKey, $bodyKey, $params): void {
-                $this->sendDbNotification($buyer, $tone, $titleKey, $bodyKey, $params);
-            });
-    }
-
-    /**
-     * Notifies Lead PIC & Finance/Billing users with client_payments.view — strictly excludes Developers (K4).
-     *
-     * @param  array<string, string>  $params
-     */
-    private function notifyFinancialTeam(
-        ClientProject $project,
-        ?User $actor,
-        string $tone,
-        string $titleKey,
-        string $bodyKey,
-        array $params,
-    ): void {
-        if (! Schema::hasTable('notifications')) {
-            return;
-        }
-
-        $project->loadMissing('assignees');
-        $recipients = collect();
-
-        foreach ($project->assignees as $member) {
-            if ($member->can('client_payments.view')) {
-                $recipients->push($member);
-            }
-        }
-
-        $verifiers = User::query()
-            ->where('is_active', true)
-            ->get()
-            ->filter(fn (User $u): bool => $u->can('dashboard.access') && $u->can('client_payments.verify') && $u->can('client_payments.view_all'));
-
-        $recipients = $recipients->merge($verifiers);
-
-        $recipients
-            ->filter(fn (mixed $u): bool => $u instanceof User && $u->is_active && ! $u->trashed() && $u->id !== $actor?->id && $u->can('client_payments.view'))
-            ->unique('id')
-            ->each(function (User $recipient) use ($tone, $titleKey, $bodyKey, $params): void {
-                $this->sendDbNotification($recipient, $tone, $titleKey, $bodyKey, $params);
-            });
-    }
-
-    /** @param  array<string, string>  $params */
-    private function sendDbNotification(
-        User $recipient,
-        string $tone,
-        string $titleKey,
-        string $bodyKey,
-        array $params,
-    ): void {
-        $locale = Locales::supports($recipient->locale) ? $recipient->locale : Locales::default();
-        $notification = Notification::make()
-            ->title(__($titleKey, [], $locale))
-            ->body(__($bodyKey, $params, $locale));
-
-        match ($tone) {
-            'success' => $notification->success(),
-            'warning' => $notification->warning(),
-            'danger' => $notification->danger(),
-            default => $notification->info(),
-        };
-
-        $notification->sendToDatabase($recipient);
     }
 }

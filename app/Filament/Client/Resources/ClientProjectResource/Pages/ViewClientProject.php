@@ -14,11 +14,13 @@ use App\Models\ClientProgressComment;
 use App\Models\ClientProgressUpdate;
 use App\Models\ClientProject;
 use App\Models\ClientProjectAddendum;
+use App\Models\ClientProjectReview;
 use App\Models\ClientProjectStatus;
 use App\Models\User;
 use App\Services\ClientProgressCalculator;
 use App\Services\ClientProgressService;
 use App\Services\ClientProjectWorkflow;
+use App\Services\ClientReviewService;
 use App\Services\ContentRenderer;
 use App\Services\SiteSettings;
 use App\Support\Money;
@@ -54,6 +56,26 @@ class ViewClientProject extends ViewRecord
     /** @var array<string, mixed> */
     public array $inlineCommentFiles = [];
 
+    public int $reviewOverall = 0;
+
+    public int $reviewQuality = 0;
+
+    public int $reviewCommunication = 0;
+
+    public int $reviewTimeliness = 0;
+
+    public int $reviewTransparency = 0;
+
+    public string $reviewPublicComment = '';
+
+    public string $reviewPrivateFeedback = '';
+
+    public bool $reviewAllowPublic = false;
+
+    public string $reviewDisplayName = '';
+
+    public string $reviewDisplayRole = '';
+
     private const ALLOWED_TABS = ['overview', 'progress', 'payments', 'files', 'reviews'];
 
     private const STEPPER_CODES = ['estimation', 'in_progress', 'in_review', 'revision', 'completed'];
@@ -68,6 +90,8 @@ class ViewClientProject extends ViewRecord
         $project = $this->getRecord();
 
         abort_unless($buyer instanceof User && Gate::forUser($buyer)->allows('accessAsBuyer', $project), 404);
+
+        $this->hydrateBuyerReviewForm($project, $buyer);
 
         $requestedTab = (string) request()->query('tab', '');
         if ($requestedTab !== '') {
@@ -292,6 +316,13 @@ class ViewClientProject extends ViewRecord
 
         $pendingProgressChecksCount = $progressUpdates->where('requires_buyer_check', true)->count();
 
+        $buyerReview = $record->reviews()
+            ->where('user_id', $buyer->id)
+            ->with(['adminReplier' => fn ($q) => $q->select(['users.id', 'users.name'])])
+            ->first();
+        $isCompletedForReview = $record->status?->code === 'completed';
+        $needsBuyerReview = $isCompletedForReview && $buyerReview === null;
+
         $zone = ResourceTable::zone();
         $dateTimeFormat = ResourceTable::dateTimeFormat();
         $dateFormat = (string) app(SiteSettings::class)->get('date_format', 'd M Y');
@@ -320,6 +351,9 @@ class ViewClientProject extends ViewRecord
             'payableTermsCount' => $payableTermsCount,
             'fileGroups' => $fileGroups,
             'totalFilesCount' => $visibleFiles->count(),
+            'buyerReview' => $buyerReview,
+            'isCompletedForReview' => $isCompletedForReview,
+            'needsBuyerReview' => $needsBuyerReview,
             'authorRoleBadges' => $authorRoleBadges,
             'zone' => $zone,
             'dateTimeFormat' => $dateTimeFormat,
@@ -703,6 +737,98 @@ class ViewClientProject extends ViewRecord
 
                 return $result;
             });
+    }
+
+    public function submitBuyerReview(): void
+    {
+        /** @var User $buyer */
+        $buyer = Filament::auth()->user();
+        /** @var ClientProject $record */
+        $record = $this->getRecord();
+        abort_unless(Gate::forUser($buyer)->allows('accessAsBuyer', $record), 404);
+
+        $this->resetErrorBag([
+            'reviewOverall',
+            'reviewQuality',
+            'reviewCommunication',
+            'reviewTimeliness',
+            'reviewTransparency',
+            'reviewPublicComment',
+            'reviewPrivateFeedback',
+            'reviewDisplayName',
+            'reviewDisplayRole',
+            'review',
+        ]);
+
+        try {
+            $saved = app(ClientReviewService::class)->submitByBuyer($record, $buyer, [
+                'overall_rating' => $this->reviewOverall,
+                'quality_rating' => $this->reviewQuality > 0 ? $this->reviewQuality : null,
+                'communication_rating' => $this->reviewCommunication > 0 ? $this->reviewCommunication : null,
+                'timeliness_rating' => $this->reviewTimeliness > 0 ? $this->reviewTimeliness : null,
+                'transparency_rating' => $this->reviewTransparency > 0 ? $this->reviewTransparency : null,
+                'public_comment' => $this->reviewPublicComment,
+                'private_feedback' => $this->reviewPrivateFeedback,
+                'allow_public_display' => $this->reviewAllowPublic,
+                'display_name' => $this->reviewDisplayName,
+                'display_role' => $this->reviewDisplayRole,
+            ]);
+
+            $this->refreshSafeRecord();
+            $this->hydrateBuyerReviewForm($this->getRecord(), $buyer, $saved);
+
+            Notification::make()
+                ->success()
+                ->title(__('client.review_submitted_notice'))
+                ->send();
+        } catch (ValidationException $e) {
+            $map = [
+                'overall_rating' => 'reviewOverall',
+                'quality_rating' => 'reviewQuality',
+                'communication_rating' => 'reviewCommunication',
+                'timeliness_rating' => 'reviewTimeliness',
+                'transparency_rating' => 'reviewTransparency',
+                'public_comment' => 'reviewPublicComment',
+                'private_feedback' => 'reviewPrivateFeedback',
+                'display_name' => 'reviewDisplayName',
+                'display_role' => 'reviewDisplayRole',
+            ];
+            foreach ($e->errors() as $field => $messages) {
+                $targetKey = $map[$field] ?? 'review';
+                foreach ($messages as $msg) {
+                    $this->addError($targetKey, $msg);
+                }
+            }
+        }
+    }
+
+    private function hydrateBuyerReviewForm(ClientProject $project, User $buyer, ?ClientProjectReview $review = null): void
+    {
+        $review ??= $project->reviews()->where('user_id', $buyer->id)->first();
+
+        if ($review instanceof ClientProjectReview) {
+            $this->reviewOverall = (int) $review->overall_rating;
+            $this->reviewQuality = (int) ($review->quality_rating ?? 0);
+            $this->reviewCommunication = (int) ($review->communication_rating ?? 0);
+            $this->reviewTimeliness = (int) ($review->timeliness_rating ?? 0);
+            $this->reviewTransparency = (int) ($review->transparency_rating ?? 0);
+            $this->reviewPublicComment = (string) ($review->public_comment ?? '');
+            $this->reviewPrivateFeedback = (string) ($review->private_feedback ?? '');
+            $this->reviewAllowPublic = (bool) $review->allow_public_display;
+            $this->reviewDisplayName = (string) ($review->display_name ?? $buyer->name);
+            $this->reviewDisplayRole = (string) ($review->display_role ?? '');
+
+            return;
+        }
+
+        $profile = $buyer->buyerProfile()->first();
+        $defaultRole = trim(implode(' · ', array_filter([
+            $profile?->job_title,
+            $profile?->company_name,
+        ])));
+
+        $this->reviewDisplayName = $buyer->name;
+        $this->reviewDisplayRole = $defaultRole;
     }
 
     private function findBuyerPaymentTerm(string $termId): ClientPaymentTerm

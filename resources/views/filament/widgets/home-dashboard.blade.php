@@ -45,8 +45,93 @@
         </div>
     </div>
 
-    @if ($d['content'] === [] && ! $workflow['available'] && $d['messages'] === null)
+    @if ($d['content'] === [] && ! $workflow['available'] && $d['messages'] === null && $d['clientProjects'] === null)
         <div class="gv-card"><div class="gv-card-body gv-empty">{{ __('workspace.no_access') }}</div></div>
+    @endif
+
+    @if ($d['clientProjects'] !== null)
+        @php($cp = $d['clientProjects'])
+        <section class="gv-card" aria-label="{{ __('workspace.client_projects_section') }}">
+            <header class="gv-card-header">
+                <x-filament::icon icon="heroicon-o-briefcase" class="gv-card-icon" />
+                <div>
+                    <h2>{{ __('workspace.client_projects_section') }}</h2>
+                    <p>{{ __('workspace.client_projects_section_desc') }}</p>
+                </div>
+                @if ($cp['projects'] !== null)
+                    <a class="gv-card-link" {{ \Filament\Support\generate_href_html($cp['projects']['url']) }}>{{ __('workspace.open_client_projects') }}</a>
+                @endif
+            </header>
+            <div class="gv-card-body">
+                <div class="gv-kpis">
+                    @if ($cp['projects'] !== null)
+                        <a class="gv-kpi" {{ \Filament\Support\generate_href_html($cp['projects']['url']) }}>
+                            <span class="gv-kpi-label">{{ __('workspace.cp_active_projects') }}</span>
+                            <strong class="gv-kpi-value">{{ number_format($cp['projects']['active']) }}</strong>
+                            <span class="gv-kpi-meta">{{ __('workspace.cp_total_projects_meta', ['count' => $cp['projects']['total']]) }}</span>
+                        </a>
+
+                        <a class="gv-kpi" {{ \Filament\Support\generate_href_html($cp['projects']['url']) }}>
+                            <span class="gv-kpi-label">{{ __('workspace.cp_awaiting_buyer') }}</span>
+                            <strong class="gv-kpi-value">{{ number_format($cp['projects']['awaiting_buyer']) }}</strong>
+                            <span class="gv-kpi-meta">{{ __('workspace.cp_awaiting_buyer_meta') }}</span>
+                        </a>
+
+                        <a class="gv-kpi" {{ \Filament\Support\generate_href_html($cp['projects']['url']) }}>
+                            <span class="gv-kpi-label">{{ __('workspace.cp_active_revisions') }}</span>
+                            <strong class="gv-kpi-value">{{ number_format($cp['projects']['active_revisions']) }}</strong>
+                            <span class="gv-kpi-meta">{{ __('workspace.cp_projects_in_revision_meta', ['count' => $cp['projects']['projects_in_revision']]) }}</span>
+                        </a>
+                    @endif
+
+                    @if ($cp['payments'] !== null)
+                        <a class="gv-kpi" {{ \Filament\Support\generate_href_html($cp['payments']['url']) }}>
+                            <span class="gv-kpi-label">{{ __('workspace.cp_payments_attention') }}</span>
+                            <strong class="gv-kpi-value">{{ number_format($cp['payments']['pending_verification'] + $cp['payments']['overdue']) }}</strong>
+                            <span class="gv-kpi-meta">
+                                {{ __('workspace.cp_payments_attention_meta', [
+                                    'verify' => $cp['payments']['pending_verification'],
+                                    'overdue' => $cp['payments']['overdue'],
+                                ]) }}
+                            </span>
+                        </a>
+
+                        <a class="gv-kpi" {{ \Filament\Support\generate_href_html($cp['payments']['url']) }}>
+                            <span class="gv-kpi-label">{{ __('workspace.cp_production_revenue') }}</span>
+                            <strong class="gv-kpi-value">{{ $cp['payments']['production_revenue_formatted'] }}</strong>
+                            <span class="gv-kpi-meta">
+                                {{ __('workspace.cp_production_revenue_meta') }}
+                                @if ($cp['payments']['other_currencies_formatted'] !== [])
+                                    · {{ implode(' · ', $cp['payments']['other_currencies_formatted']) }}
+                                @endif
+                                @if ($cp['payments']['sandbox_total_formatted'] !== null)
+                                    · {{ __('workspace.cp_sandbox_excluded_meta', ['amount' => $cp['payments']['sandbox_total_formatted']]) }}
+                                @endif
+                            </span>
+                        </a>
+                    @endif
+
+                    @if ($cp['reviews'] !== null)
+                        <a class="gv-kpi" {{ \Filament\Support\generate_href_html($cp['reviews']['url']) }}>
+                            <span class="gv-kpi-label">{{ __('workspace.cp_avg_rating') }}</span>
+                            <strong class="gv-kpi-value">
+                                @if ($cp['reviews']['average_rating'] !== null)
+                                    {{ number_format($cp['reviews']['average_rating'], 1) }} / 5
+                                @else
+                                    —
+                                @endif
+                            </strong>
+                            <span class="gv-kpi-meta">
+                                {{ __('workspace.cp_reviews_meta', [
+                                    'count' => $cp['reviews']['count'],
+                                    'pending' => $cp['reviews']['pending_moderation'],
+                                ]) }}
+                            </span>
+                        </a>
+                    @endif
+                </div>
+            </div>
+        </section>
     @endif
 
     <div class="gv-kpis" wire:loading.class="gv-loading">

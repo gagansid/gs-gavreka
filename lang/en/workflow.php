@@ -45,6 +45,7 @@ return [
         'client_payment_terms' => 'client payment term verification',
         'client_payment_transactions' => 'client payment gateway transaction',
         'client_payment_submissions' => 'client manual payment proof submission',
+        'client_project_reviews' => 'client project buyer review',
         'audit' => 'record audit columns (created/updated/deleted by)',
     ],
 ];

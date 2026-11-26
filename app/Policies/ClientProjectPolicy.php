@@ -166,6 +166,21 @@ class ClientProjectPolicy
             && ($user->can('client_projects.collaborate_all') || $this->isAssignee($user, $project));
     }
 
+    public function viewReviews(User $user, ClientProject $project): bool
+    {
+        return $this->view($user, $project) && $user->can('client_reviews.view');
+    }
+
+    public function replyReview(User $user, ClientProject $project): bool
+    {
+        return $this->view($user, $project) && $user->can('client_reviews.reply');
+    }
+
+    public function moderateReview(User $user, ClientProject $project): bool
+    {
+        return $this->view($user, $project) && $user->can('client_reviews.moderate');
+    }
+
     public function accessAsBuyer(User $user, ClientProject $project): bool
     {
         if (! $user->is_active || $user->trashed() || ! $user->can('client_portal.access') || $user->can('dashboard.access')) {

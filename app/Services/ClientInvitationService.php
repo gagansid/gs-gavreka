@@ -6,11 +6,11 @@ use App\Mail\ClientInvitationMail;
 use App\Models\BuyerProfile;
 use App\Models\ClientInvitation;
 use App\Models\ClientInvitationStatus;
+use App\Models\ClientNotificationLog;
 use App\Models\ClientProject;
 use App\Models\ClientProjectBuyer;
 use App\Models\User;
 use App\Support\Locales;
-use Filament\Notifications\Notification;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Log;
@@ -476,18 +476,23 @@ class ClientInvitationService
 
     private function deliverEmail(ClientInvitation $invitation, string $plainUrl): void
     {
-        if (! ContactReplies::available()) {
+        $notifier = app(ClientNotifier::class);
+
+        if (! $notifier->isEmailCategoryEnabled(ClientNotifier::EVENT_BUYER_INVITED) || ! ContactReplies::available()) {
             $invitation->forceFill(['delivery_status' => ClientInvitation::DELIVERY_UNAVAILABLE])->save();
+            $notifier->logBuyerInvited($invitation, ClientNotificationLog::STATUS_UNAVAILABLE);
 
             return;
         }
 
         try {
-            $invitation->loadMissing('inviter');
+            $invitation->loadMissing(['inviter', 'buyerProfile']);
             Mail::to($invitation->email)->send(new ClientInvitationMail($invitation, $plainUrl));
             $invitation->forceFill(['delivery_status' => ClientInvitation::DELIVERY_SENT])->save();
+            $notifier->logBuyerInvited($invitation, ClientNotificationLog::STATUS_SENT);
         } catch (\Throwable $e) {
             $invitation->forceFill(['delivery_status' => ClientInvitation::DELIVERY_FAILED])->save();
+            $notifier->logBuyerInvited($invitation, ClientNotificationLog::STATUS_FAILED, class_basename($e));
             Log::channel('operations')->warning('Client invitation email delivery failed', [
                 'invitation_id' => $invitation->id,
                 'error' => class_basename($e),
@@ -497,18 +502,7 @@ class ClientInvitationService
 
     private function notifyInviterAccepted(ClientInvitation $invitation, User $buyer): void
     {
-        $inviter = $invitation->inviter;
-        if (! $inviter || ! $inviter->is_active || $inviter->trashed()) {
-            return;
-        }
-
-        $locale = Locales::supports($inviter->locale) ? $inviter->locale : Locales::default();
-
-        Notification::make()
-            ->success()
-            ->title(__('client.notify_invitation_accepted_title', [], $locale))
-            ->body(__('client.notify_invitation_accepted_body', ['name' => $buyer->name, 'email' => $buyer->email], $locale))
-            ->sendToDatabase($inviter);
+        app(ClientNotifier::class)->notifyInvitationAccepted($invitation, $buyer);
     }
 
     private function statusId(string $code): string
