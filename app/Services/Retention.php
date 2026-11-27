@@ -29,6 +29,8 @@ use App\Models\ClientProjectStatusTransition;
 use App\Models\ContactMessage;
 use App\Models\ContactReply;
 use App\Models\ContactStatus;
+use App\Models\ErrorSeverity;
+use App\Models\ErrorStatus;
 use App\Models\Media;
 use App\Models\NavigationItem;
 use App\Models\Page;
@@ -42,10 +44,13 @@ use App\Models\ProjectTranslation;
 use App\Models\PublicationStatus;
 use App\Models\PublicationStatusTransition;
 use App\Models\Role;
+use App\Models\SystemErrorLog;
 use App\Models\Tag;
 use App\Models\User;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Validation\ValidationException;
 
 /**
@@ -61,8 +66,8 @@ class Retention
         ClientAttachment::class, ClientPaymentSubmission::class, ClientPaymentTransaction::class, ClientPaymentTerm::class, PaymentGateway::class,
         ClientProjectReview::class, ClientProjectRevision::class, ClientProgressComment::class, ClientProgressUpdate::class, ClientChecklistItem::class, ClientMilestone::class,
         ClientProjectItem::class, ClientProjectAddendum::class, ClientProjectEstimationNote::class, ClientProjectBuyer::class, ClientInvitation::class, ClientProject::class, BuyerProfile::class,
-        Post::class, Project::class, Page::class, NavigationItem::class, ContactReply::class, ContactMessage::class, Media::class,
-        Tag::class, Category::class, PublicationStatus::class, ProjectStatus::class, ContactStatus::class,
+        Post::class, Project::class, Page::class, NavigationItem::class, ContactReply::class, ContactMessage::class, Media::class, SystemErrorLog::class,
+        Tag::class, Category::class, PublicationStatus::class, ProjectStatus::class, ContactStatus::class, ErrorStatus::class, ErrorSeverity::class,
         ClientInvitationStatus::class, ClientProjectStatus::class, ClientMilestoneStatus::class, ClientPaymentStatus::class,
         User::class, Role::class,
     ];
@@ -149,5 +154,49 @@ class Retention
     public function auditCandidates(): int
     {
         return $this->pruneAudit(false)['candidates'];
+    }
+
+    public static function errorLogRetentionDays(): int
+    {
+        $raw = app(SiteSettings::class)->get('error_log_retention_days', 90);
+
+        return max(0, min(3650, (int) $raw));
+    }
+
+    /** @return array{days: int, candidates: int, deleted: int, include_open: bool} */
+    public function pruneErrorLogs(bool $execute, bool $includeOpen = false): array
+    {
+        $days = self::errorLogRetentionDays();
+        $result = ['days' => $days, 'candidates' => 0, 'deleted' => 0, 'include_open' => $includeOpen];
+
+        if ($days === 0 || ! Schema::hasTable('system_error_logs')) {
+            return $result;
+        }
+
+        $cutoff = now('UTC')->subDays($days);
+        $query = SystemErrorLog::withTrashed()
+            ->where('last_occurred_at', '<', $cutoff)
+            ->when(! $includeOpen, fn (Builder $q) => $q->where(fn (Builder $inner) => $inner
+                ->whereNotNull('deleted_at')
+                ->orWhereHas('status', fn (Builder $s) => $s->where('is_closed', true))));
+
+        $result['candidates'] = (clone $query)->count();
+        if (! $execute || $result['candidates'] === 0) {
+            return $result;
+        }
+
+        DB::transaction(function () use ($query, &$result): void {
+            $query->orderBy('last_occurred_at')->each(function (SystemErrorLog $log) use (&$result): void {
+                $log->forceDelete();
+                $result['deleted']++;
+            });
+        });
+
+        return $result;
+    }
+
+    public function errorLogCandidates(): int
+    {
+        return $this->pruneErrorLogs(false)['candidates'];
     }
 }

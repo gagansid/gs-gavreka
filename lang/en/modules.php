@@ -14,6 +14,7 @@ return [
     'publication' => 'Publishing',
     'settings' => 'Settings',
     'audit' => 'Audit',
+    'error_logs' => 'Error Logs',
     'operations' => 'Operations',
     'navigation' => 'Navigation',
     'dashboard' => 'Home',

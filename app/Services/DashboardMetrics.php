@@ -11,6 +11,7 @@ use App\Filament\Resources\PostResource;
 use App\Filament\Resources\PostTranslationResource;
 use App\Filament\Resources\ProjectResource;
 use App\Filament\Resources\ProjectTranslationResource;
+use App\Filament\Resources\SystemErrorLogResource;
 use App\Models\Activity;
 use App\Models\ClientChecklistItem;
 use App\Models\ClientPaymentTerm;
@@ -18,6 +19,7 @@ use App\Models\ClientProjectAddendum;
 use App\Models\ClientProjectRevision;
 use App\Models\ContactMessage;
 use App\Models\PublicationStatus;
+use App\Models\SystemErrorLog;
 use App\Models\User;
 use App\Support\Money;
 use Carbon\CarbonImmutable;
@@ -219,6 +221,22 @@ class DashboardMetrics
             'unread' => (clone $query)->whereNull('read_at')->count(),
             'received' => self::compare($this->countBetween($query, 'created_at'), $this->countBetween($query, 'created_at', true)),
             'url' => ContactMessageResource::getUrl('index'),
+        ];
+    }
+
+    public function errorLogs(): ?array
+    {
+        if (! SystemErrorLogResource::canViewAny() || ! Schema::hasTable('system_error_logs')) {
+            return null;
+        }
+
+        $base = SystemErrorLog::query()->withoutTrashed();
+
+        return [
+            'unresolved' => (clone $base)->unresolved()->count(),
+            'high_impact' => (clone $base)->unresolved()->highImpact()->count(),
+            'last_24h' => (clone $base)->where('last_occurred_at', '>=', now('UTC')->subDay())->count(),
+            'url' => SystemErrorLogResource::getUrl('index'),
         ];
     }
 

@@ -47,6 +47,7 @@ return [
         'client_payment_transactions' => 'transaksi payment gateway proyek klien',
         'client_payment_submissions' => 'bukti pembayaran manual proyek klien',
         'client_project_reviews' => 'review dan penilaian proyek klien',
+        'error_log_assignments' => 'penugasan atau penyelesaian log error',
         'audit' => 'kolom audit pembuat/pengubah/penghapus data',
     ],
 ];

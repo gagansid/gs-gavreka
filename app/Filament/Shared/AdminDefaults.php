@@ -70,6 +70,9 @@ final class AdminDefaults
         'reviewPaymentProof' => Heroicon::OutlinedCheckBadge, 'reviewProof' => Heroicon::OutlinedCheckBadge,
         'refundPaymentTerm' => Heroicon::OutlinedArrowUturnLeft, 'payNow' => Heroicon::OutlinedCreditCard,
         'confirm' => Heroicon::OutlinedCheck, 'back' => Heroicon::OutlinedArrowLeft,
+        'resolveError' => Heroicon::OutlinedCheckCircle, 'reopenError' => Heroicon::OutlinedArrowPath,
+        'investigateError' => Heroicon::OutlinedMagnifyingGlass, 'ignoreError' => Heroicon::OutlinedEyeSlash,
+        'assignPic' => Heroicon::OutlinedUserPlus,
         // Repeater/builder "add item" buttons.
         'add' => Heroicon::OutlinedPlus, 'addBetween' => Heroicon::OutlinedPlus,
     ];

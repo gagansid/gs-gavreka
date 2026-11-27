@@ -47,6 +47,7 @@ return [
         'client_payment_transactions' => 'client payment gateway transaction',
         'client_payment_submissions' => 'client manual payment proof submission',
         'client_project_reviews' => 'client project buyer review',
+        'error_log_assignments' => 'error log assignment or resolution',
         'audit' => 'record audit columns (created/updated/deleted by)',
     ],
 ];

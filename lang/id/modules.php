@@ -14,6 +14,7 @@ return [
     'publication' => 'Penerbitan',
     'settings' => 'Pengaturan',
     'audit' => 'Audit',
+    'error_logs' => 'Log Error',
     'operations' => 'Operasional',
     'navigation' => 'Navigasi',
     'dashboard' => 'Beranda',

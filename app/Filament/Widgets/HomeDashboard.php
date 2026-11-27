@@ -28,6 +28,7 @@ class HomeDashboard extends Widget
         $metrics = DashboardMetrics::make($this->period);
         $content = collect($metrics->content())->keyBy('key');
         $messages = $metrics->messages();
+        $errorLogs = $metrics->errorLogs();
         $clientProjects = $metrics->clientProjects();
         $settingsUrl = SiteSettings::canAccess() ? SiteSettings::getUrl() : null;
         // Shortcuts follow the same permission checks as the target pages.
@@ -36,6 +37,7 @@ class HomeDashboard extends Widget
             ($url = $content['projects']['create_url'] ?? null) ? ['heroicon-o-cube', __('workspace.add_project'), $url] : null,
             ($url = $clientProjects['projects']['create_url'] ?? null) ? ['heroicon-o-briefcase', __('workspace.add_client_project'), $url] : null,
             $messages ? ['heroicon-o-envelope', __('workspace.open_inbox'), $messages['url']] : null,
+            $errorLogs ? ['heroicon-o-bug-ant', __('workspace.open_error_logs'), $errorLogs['url']] : null,
             $settingsUrl ? ['heroicon-o-cog-6-tooth', __('workspace.open_settings'), $settingsUrl] : null,
         ]));
 
@@ -44,6 +46,7 @@ class HomeDashboard extends Widget
             'content' => $content->values()->all(),
             'workflow' => $metrics->workflow(),
             'messages' => $messages,
+            'errorLogs' => $errorLogs,
             'clientProjects' => $clientProjects,
             'trend' => $metrics->trend(),
             'review' => $metrics->queue('in_review'),

@@ -62,7 +62,8 @@ class SiteSettings extends Page implements HasForms
             'upload_max_kb', 'media_types', 'image_max_dimension', 'date_format', 'time_format',
             'seo_description_id', 'seo_description_en', 'share_image', 'search_indexing',
             'maintenance', 'maintenance_message_id', 'maintenance_message_en',
-            'trash_retention_days', 'audit_retention_days', 'analytics_retention_days',
+            'trash_retention_days', 'audit_retention_days', 'analytics_retention_days', 'error_log_retention_days',
+            'error_log_capture_404', 'error_log_email_alert',
             'client_project_code_prefix', 'client_invoice_prefix', 'client_receipt_prefix',
             'client_default_currency', 'client_invitation_ttl_days',
             'client_payment_reminder_enabled', 'client_payment_reminder_days_before',
@@ -98,6 +99,9 @@ class SiteSettings extends Page implements HasForms
         $defaults = [
             'media_types' => ['image/jpeg', 'image/png', 'image/webp'],
             'analytics_retention_days' => 90,
+            'error_log_retention_days' => 90,
+            'error_log_capture_404' => false,
+            'error_log_email_alert' => false,
             'remember_me_days' => AuthSessionConfig::DEFAULT_REMEMBER_DAYS,
             'whatsapp_provider' => 'none',
             'whatsapp_meta_version' => 'v21.0',
@@ -166,7 +170,12 @@ class SiteSettings extends Page implements HasForms
                     TextInput::make('analytics_retention_days')->label(__('analytics.retention'))->numeric()->required()->minValue(1)->maxValue(3650)->default(90)->helperText(__('analytics.retention_help')),
                     TextInput::make('trash_retention_days')->label(__('fields.trash_retention_days'))->numeric()->minValue(0)->maxValue(3650)->helperText(__('fields.trash_retention_help')),
                     TextInput::make('audit_retention_days')->label(__('fields.audit_retention_days'))->numeric()->minValue(0)->maxValue(3650)->helperText(__('fields.audit_retention_help')),
+                    TextInput::make('error_log_retention_days')->label(__('fields.error_log_retention_days'))->numeric()->minValue(0)->maxValue(3650)->default(90)->helperText(__('fields.error_log_retention_help')),
                 ]),
+                $section('error_tracking', [
+                    Toggle::make('error_log_capture_404')->label(__('fields.error_log_capture_404'))->helperText(__('fields.error_log_capture_404_help'))->default(false),
+                    Toggle::make('error_log_email_alert')->label(__('fields.error_log_email_alert'))->helperText(__('fields.error_log_email_alert_help'))->default(false),
+                ], 'heroicon-o-bug-ant'),
             ]),
             $tab('appearance', 'heroicon-o-swatch', [
                 $section('admin_theme', [

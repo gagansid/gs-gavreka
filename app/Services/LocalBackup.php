@@ -107,6 +107,8 @@ class LocalBackup
             'editor_drafts' => ['payload'],
             'content_revisions' => ['snapshot'],
             'payment_gateways' => ['sandbox_server_key', 'sandbox_webhook_secret', 'production_server_key', 'production_webhook_secret', 'sandbox_extra_config', 'production_extra_config'],
+            'system_error_logs' => ['ip_address'],
+            'system_error_occurrences' => ['ip_address'],
         ];
         foreach ($encryptedColumns as $table => $columns) {
             $existing = [];

@@ -5,9 +5,11 @@ namespace App\Services;
 use App\Models\PostTranslation;
 use App\Models\ProjectTranslation;
 use App\Models\PublicationStatus;
+use App\Models\SystemErrorLog;
 use App\Models\User;
 use App\Support\UploadLimits;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 
 class OperationalHealth
 {
@@ -84,10 +86,27 @@ class OperationalHealth
             $check(...$this->scheduledPublishing());
             $check('upload_limit', UploadLimits::settingKb() <= UploadLimits::serverKb() ? 'ok' : 'warn',
                 ['setting_kb' => UploadLimits::settingKb(), 'server_kb' => min(UploadLimits::serverKb(), 1048576)]);
-            // Informational only: retention is applied manually (gavreka:prune-trash / gavreka:prune-audit).
+            // Informational only: retention is applied manually (gavreka:prune-trash / gavreka:prune-audit / gavreka:prune-error-logs).
             $retention = app(Retention::class);
-            $check('retention', 'ok', ['trash_retention_days' => Retention::days('trash_retention_days'), 'trash_candidates' => $retention->trashCandidates(),
-                'audit_retention_days' => Retention::days('audit_retention_days'), 'audit_candidates' => $retention->auditCandidates()]);
+            $check('retention', 'ok', [
+                'trash_retention_days' => Retention::days('trash_retention_days'),
+                'trash_candidates' => $retention->trashCandidates(),
+                'audit_retention_days' => Retention::days('audit_retention_days'),
+                'audit_candidates' => $retention->auditCandidates(),
+                'error_log_retention_days' => Retention::errorLogRetentionDays(),
+                'error_log_candidates' => $retention->errorLogCandidates(),
+            ]);
+            if (Schema::hasTable('system_error_logs') && Schema::hasTable('error_statuses')) {
+                $unresolvedErrors = SystemErrorLog::query()->withoutTrashed()->unresolved()->count();
+                $highImpactErrors = SystemErrorLog::query()->withoutTrashed()->unresolved()->highImpact()->count();
+                $emergencyErrors = SystemErrorLog::query()->withoutTrashed()->unresolved()->where('severity_weight', '>=', 500)->count();
+                $errorStatus = $emergencyErrors > 0 ? 'fail' : ($unresolvedErrors > 0 ? 'warn' : 'ok');
+                $check('error_logs', $errorStatus, [
+                    'unresolved' => $unresolvedErrors,
+                    'high_impact_open' => $highImpactErrors,
+                    'emergency_open' => $emergencyErrors,
+                ]);
+            }
         } catch (\Throwable) {
             $check('database_or_account_audit', 'fail');
         }

@@ -12,6 +12,7 @@ return [
     'submit' => 'Ajukan review',
     'review' => 'Review',
     'reply' => 'Balas',
+    'resolve' => 'Tandai selesai / buka kembali',
     'publish' => 'Terbitkan',
     'assign_team' => 'Atur tim PIC',
     'collaborate_all' => 'Kolaborasi lintas PIC',

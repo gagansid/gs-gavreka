@@ -12,6 +12,7 @@ return [
     'submit' => 'Submit for review',
     'review' => 'Review',
     'reply' => 'Reply',
+    'resolve' => 'Resolve / reopen',
     'publish' => 'Publish',
     'assign_team' => 'Assign PIC team',
     'collaborate_all' => 'Collaborate across PICs',

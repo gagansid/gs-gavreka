@@ -35,6 +35,8 @@ class ActivityResource extends Resource
         'recovery_codes_generated',
         'recovery_code_used',
         'account_recovered',
+        'error_reopened_on_recurrence',
+        'error_logs_pruned',
     ];
 
     public static function getModelLabel(): string

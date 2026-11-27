@@ -13,6 +13,8 @@ class BadgeColumn extends TextColumn
 {
     protected ?Closure $badgeLabelUsing = null;
 
+    protected ?Closure $badgeIconUsing = null;
+
     protected function setUp(): void
     {
         parent::setUp();
@@ -20,14 +22,22 @@ class BadgeColumn extends TextColumn
         $this->listWithLineBreaks()->extraAttributes(['class' => 'gv-badge-list'], merge: true);
         $this->formatStateUsing(function ($state) {
             $label = $this->badgeLabelUsing ? $this->evaluate($this->badgeLabelUsing, ['state' => $state]) : $state;
+            $icon = $this->badgeIconUsing ? $this->evaluate($this->badgeIconUsing, ['state' => $state]) : null;
 
-            return Badge::render($label, $this->getColor($state));
+            return Badge::render($label, $this->getColor($state), is_string($icon) && $icon !== '' ? $icon : null);
         });
     }
 
     public function badgeLabel(?Closure $callback): static
     {
         $this->badgeLabelUsing = $callback;
+
+        return $this;
+    }
+
+    public function badgeIcon(?Closure $callback): static
+    {
+        $this->badgeIconUsing = $callback;
 
         return $this;
     }
