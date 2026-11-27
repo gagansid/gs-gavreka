@@ -1,5 +1,5 @@
-<div class="gv-stack" style="margin-bottom: 16px;">
-    <header class="fi-header">
+<div class="gv-stack">
+    <header @class(['fi-header', 'fi-header-has-breadcrumbs' => filled($breadcrumbs)])>
         <div class="fi-header-heading-ctn">
             @if ($breadcrumbs)
                 <x-filament::breadcrumbs :breadcrumbs="$breadcrumbs" />

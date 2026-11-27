@@ -472,7 +472,11 @@ class SystemErrorLogTest extends TestCase
         $this->assertSame('2', SystemErrorLogResource::getNavigationBadge());
         $this->assertSame('danger', SystemErrorLogResource::getNavigationBadgeColor());
 
-        // List page renders KPIs, search, and records.
+        // List page renders standard breadcrumb header (hiding redundant desktop H1), KPIs, search, and records.
+        $this->get(SystemErrorLogResource::getUrl('index'))
+            ->assertOk()
+            ->assertSee('fi-header-has-breadcrumbs', false);
+
         Livewire::test(ErrorLogList::class)
             ->assertCanSeeTableRecords([$warnLog, $criticalLog])
             ->searchTable($criticalLog->reference_code)
