@@ -97,7 +97,19 @@ class ViewClientProject extends ViewRecord
         $requestedTab = (string) request()->query('tab', '');
         if ($requestedTab !== '') {
             $this->setTab($requestedTab);
+
+            return;
         }
+
+        $savedTab = session()->get($this->tabSessionKey());
+        if (is_string($savedTab) && $savedTab !== '') {
+            $this->setTab($savedTab);
+        }
+    }
+
+    protected function tabSessionKey(): string
+    {
+        return 'gavreka.active_tab.'.static::class.':'.$this->getRecord()->getKey();
     }
 
     protected function fillForm(): void
@@ -133,6 +145,7 @@ class ViewClientProject extends ViewRecord
     {
         if (in_array($tab, self::ALLOWED_TABS, true)) {
             $this->activeTab = $tab;
+            session()->put($this->tabSessionKey(), $this->activeTab);
         }
     }
 

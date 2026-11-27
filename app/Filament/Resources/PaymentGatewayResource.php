@@ -231,6 +231,7 @@ class PaymentGatewayResource extends RecordResource
                         ->columnSpanFull()
                         ->tabs([
                             Tab::make(__('client.gateway_tab_sandbox'))
+                                ->key('sandbox', isInheritable: false)
                                 ->icon(Heroicon::OutlinedBeaker)
                                 ->columns(2)
                                 ->schema([
@@ -297,6 +298,7 @@ class PaymentGatewayResource extends RecordResource
                                 ]),
 
                             Tab::make(__('client.gateway_tab_production'))
+                                ->key('production', isInheritable: false)
                                 ->icon(Heroicon::OutlinedShieldCheck)
                                 ->columns(2)
                                 ->schema([

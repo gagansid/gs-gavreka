@@ -83,7 +83,19 @@ class ViewRecord extends BaseViewRecord
         $requestedTab = (string) request()->query('tab', '');
         if ($requestedTab !== '') {
             $this->setTab($requestedTab);
+
+            return;
         }
+
+        $savedTab = session()->get($this->tabSessionKey());
+        if (is_string($savedTab) && $savedTab !== '') {
+            $this->setTab($savedTab);
+        }
+    }
+
+    protected function tabSessionKey(): string
+    {
+        return 'gavreka.active_tab.'.static::class.':'.$this->getRecord()->getKey();
     }
 
     protected function fillForm(): void
@@ -149,16 +161,19 @@ class ViewRecord extends BaseViewRecord
         }
         if ($tab === 'payments' && ! $this->canSeePaymentsTab()) {
             $this->activeTab = 'overview';
+            session()->put($this->tabSessionKey(), $this->activeTab);
 
             return;
         }
         if ($tab === 'reviews' && ! $this->canSeeReviewsTab()) {
             $this->activeTab = 'overview';
+            session()->put($this->tabSessionKey(), $this->activeTab);
 
             return;
         }
 
         $this->activeTab = $tab;
+        session()->put($this->tabSessionKey(), $this->activeTab);
     }
 
     public function canSeeReviewsTab(): bool

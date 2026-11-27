@@ -4,6 +4,7 @@ namespace App\Filament\Client\Resources\ClientProjectResource\Pages;
 
 use App\Filament\Client\Resources\ClientProjectResource;
 use App\Filament\Shared\Concerns\HasIconBreadcrumbs;
+use App\Filament\Shared\Concerns\PersistsActiveTab;
 use Filament\Resources\Pages\ListRecords;
 use Illuminate\Contracts\Pagination\CursorPaginator;
 use Illuminate\Contracts\Pagination\Paginator;
@@ -13,6 +14,7 @@ use Illuminate\Pagination\LengthAwarePaginator;
 class ListClientProjects extends ListRecords
 {
     use HasIconBreadcrumbs;
+    use PersistsActiveTab;
 
     protected static string $resource = ClientProjectResource::class;
 

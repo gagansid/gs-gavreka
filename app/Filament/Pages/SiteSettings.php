@@ -134,7 +134,7 @@ class SiteSettings extends Page implements HasForms
         $section = fn (string $key, array $fields, ?string $icon = null) => Section::make(__('fields.sections.'.$key))
             ->description(Lang::has('fields.sections.'.$key.'_desc') ? __('fields.sections.'.$key.'_desc') : null)
             ->icon($icon)->schema($fields)->columns(2)->columnSpanFull();
-        $tab = fn (string $group, string $icon, array $sections) => Tab::make(__('admin.'.$group))->icon($icon)
+        $tab = fn (string $group, string $icon, array $sections) => Tab::make(__('admin.'.$group))->key($group, isInheritable: false)->icon($icon)
             ->visible(fn () => auth()->user()->can('settings.'.$group.'.update'))->schema($sections);
 
         return $schema->statePath('data')->components([Tabs::make('settings')->tabs([
@@ -315,7 +315,7 @@ class SiteSettings extends Page implements HasForms
                     Toggle::make('notify_scheduled')->label(__('fields.schedule_notifications'))->default(true), Toggle::make('notify_published')->label(__('fields.published_notifications'))->default(true),
                 ]),
             ]),
-            Tab::make(__('admin.client_billing'))->icon('heroicon-o-briefcase')
+            Tab::make(__('admin.client_billing'))->key('client_billing', isInheritable: false)->icon('heroicon-o-briefcase')
                 ->visible(fn () => auth()->user()->can('settings.general.update'))->schema([
                     $section('client_billing', [
                         TextInput::make('client_project_code_prefix')->label(__('fields.client_project_code_prefix'))->required()->maxLength(16)->regex('/^[A-Z0-9][A-Z0-9\/_-]*$/i')->default('GVR')->helperText(__('fields.client_project_code_prefix_help')),

@@ -16,6 +16,7 @@ use Filament\Forms\Components\Select;
 use Filament\Notifications\Notification;
 use Filament\Pages\BasePage;
 use Filament\Schemas\Components\Form;
+use Filament\Schemas\Components\Tabs;
 use Filament\Support\Enums\Alignment;
 use Filament\Support\Enums\IconPosition;
 use Filament\Support\Enums\Size;
@@ -25,6 +26,7 @@ use Filament\Tables\Enums\FiltersResetActionPosition;
 use Filament\Tables\Filters\TrashedFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
 /**
@@ -87,6 +89,25 @@ final class AdminDefaults
         Form::configureUsing(fn (Form $form) => $form->extraAttributes(['novalidate' => true], merge: true));
         Select::configureUsing(fn (Select $field) => $field->native(false));
         DateTimePicker::configureUsing(fn (DateTimePicker $field) => $field->native(false)->suffixIcon(Heroicon::OutlinedCalendarDays));
+
+        // Persist the active tab across reloads for every Filament schema Tabs component.
+        Tabs::configureUsing(fn (Tabs $tabs) => $tabs
+            ->persistTab()
+            ->id(function (Tabs $component): string {
+                $livewire = $component->getLivewire();
+                $page = $livewire ? Str::kebab(class_basename($livewire::class)) : 'page';
+                $recordKey = '';
+                if ($livewire && method_exists($livewire, 'getRecord')) {
+                    try {
+                        $recordKey = (string) ($livewire->getRecord()?->getKey() ?? '');
+                    } catch (\Throwable) {
+                        $recordKey = '';
+                    }
+                }
+                $base = $component->getKey() ?: 'tabs';
+
+                return implode('::', array_filter([$page, $recordKey, $base]));
+            }));
 
         Table::configureUsing(fn (Table $table) => $table
             ->filtersLayout(FiltersLayout::AboveContentCollapsible)

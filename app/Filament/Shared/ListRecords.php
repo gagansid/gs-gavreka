@@ -3,6 +3,7 @@
 namespace App\Filament\Shared;
 
 use App\Filament\Shared\Concerns\HasIconBreadcrumbs;
+use App\Filament\Shared\Concerns\PersistsActiveTab;
 use Filament\Actions\Action;
 use Filament\Actions\CreateAction;
 use Filament\Actions\EditAction;
@@ -19,6 +20,7 @@ use Illuminate\Pagination\LengthAwarePaginator;
 class ListRecords extends \Filament\Resources\Pages\ListRecords
 {
     use HasIconBreadcrumbs;
+    use PersistsActiveTab;
 
     public ?array $tableFilters = null;
 
