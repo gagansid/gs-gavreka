@@ -20,6 +20,7 @@ use App\Models\ClientProgressUpdate;
 use App\Models\ClientProject;
 use App\Models\ClientProjectAddendum;
 use App\Models\ClientProjectBuyer;
+use App\Models\ClientProjectEstimationNote;
 use App\Models\ClientProjectItem;
 use App\Models\ClientProjectReview;
 use App\Models\ClientProjectRevision;
@@ -59,7 +60,7 @@ class Retention
         PostTranslation::class, ProjectTranslation::class, PageTranslation::class, PublicationStatusTransition::class, ClientProjectStatusTransition::class,
         ClientAttachment::class, ClientPaymentSubmission::class, ClientPaymentTransaction::class, ClientPaymentTerm::class, PaymentGateway::class,
         ClientProjectReview::class, ClientProjectRevision::class, ClientProgressComment::class, ClientProgressUpdate::class, ClientChecklistItem::class, ClientMilestone::class,
-        ClientProjectItem::class, ClientProjectAddendum::class, ClientProjectBuyer::class, ClientInvitation::class, ClientProject::class, BuyerProfile::class,
+        ClientProjectItem::class, ClientProjectAddendum::class, ClientProjectEstimationNote::class, ClientProjectBuyer::class, ClientInvitation::class, ClientProject::class, BuyerProfile::class,
         Post::class, Project::class, Page::class, NavigationItem::class, ContactReply::class, ContactMessage::class, Media::class,
         Tag::class, Category::class, PublicationStatus::class, ProjectStatus::class, ContactStatus::class,
         ClientInvitationStatus::class, ClientProjectStatus::class, ClientMilestoneStatus::class, ClientPaymentStatus::class,

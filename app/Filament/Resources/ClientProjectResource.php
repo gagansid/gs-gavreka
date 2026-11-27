@@ -4,6 +4,7 @@ namespace App\Filament\Resources;
 
 use App\Filament\Shared\BadgeColumn;
 use App\Filament\Shared\RecordResource;
+use App\Filament\Shared\ResourceFields;
 use App\Filament\Shared\ResourceTable;
 use App\Models\BuyerProfile;
 use App\Models\ClientProject;
@@ -22,15 +23,18 @@ use Filament\Actions\ViewAction;
 use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\MarkdownEditor;
 use Filament\Forms\Components\Repeater;
+use Filament\Forms\Components\Repeater\TableColumn;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
+use Filament\Infolists\Components\TextEntry;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Components\Utilities\Set;
 use Filament\Schemas\Components\View;
 use Filament\Schemas\Schema;
+use Filament\Support\Enums\Alignment;
 use Filament\Support\Enums\FontWeight;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\TextColumn;
@@ -135,7 +139,7 @@ class ClientProjectResource extends RecordResource
                 ->columnSpanFull()
                 ->schema([
                     Select::make('buyer_profile_id')
-                        ->label(__('admin.models.BuyerProfile'))
+                        ->label(__('client.buyer_label'))
                         ->options(fn (?ClientProject $record): array => self::accessibleBuyerOptions($record?->buyer_profile_id))
                         ->searchable()
                         ->required()
@@ -202,6 +206,13 @@ class ClientProjectResource extends RecordResource
                 ->schema([
                     Repeater::make('assignees_repeater')
                         ->label(__('client.project_assignees'))
+                        ->hiddenLabel()
+                        ->compact()
+                        ->table([
+                            TableColumn::make(__('client.team_member'))->markAsRequired(),
+                            TableColumn::make(__('client.project_role_label'))->width('240px'),
+                            TableColumn::make(__('client.lead_pic'))->width('108px')->alignment(Alignment::Center),
+                        ])
                         ->schema([
                             Select::make('user_id')
                                 ->label(__('client.team_member'))
@@ -218,13 +229,15 @@ class ClientProjectResource extends RecordResource
                                 ->label(__('client.lead_pic'))
                                 ->default(false),
                         ])
-                        ->columns(['default' => 1, 'md' => 3])
                         ->default(fn (): array => self::prefillAssigneesForBuyer(null))
                         ->addActionLabel(__('client.add_team_member'))
+                        ->addActionAlignment(Alignment::Start)
                         ->reorderable(false)
                         ->disabled(fn (string $operation): bool => ! $canAssignTeam() && $operation === 'edit')
                         ->dehydrated(fn (string $operation): bool => $operation === 'create' || $canAssignTeam())
-                        ->helperText(__('client.project_team_help'))
+                        ->columnSpanFull(),
+                    View::make('filament.admin.partials.inline-hint')
+                        ->viewData(['message' => __('client.project_team_help')])
                         ->columnSpanFull(),
                 ]),
 
@@ -243,23 +256,25 @@ class ClientProjectResource extends RecordResource
                         ->default($defaultCurrency)
                         ->required()
                         ->live(),
-                    TextInput::make('initial_amount')
-                        ->label(__('client.initial_amount_manual'))
-                        ->integer()
-                        ->minValue(0)
-                        ->default(0)
-                        ->prefix(fn (Get $get): string => Money::prefix((string) ($get('currency') ?: $defaultCurrency)))
-                        ->live(onBlur: true)
-                        ->disabled(fn (Get $get): bool => self::hasFormItems((array) ($get('items') ?? [])))
-                        ->dehydrated()
-                        ->helperText(__('client.initial_amount_manual_help')),
-                    TextInput::make('discount_amount')
-                        ->label(__('client.discount_amount'))
-                        ->integer()
-                        ->minValue(0)
-                        ->default(0)
-                        ->prefix(fn (Get $get): string => Money::prefix((string) ($get('currency') ?: $defaultCurrency)))
-                        ->live(onBlur: true),
+                    ResourceFields::money(
+                        TextInput::make('initial_amount')
+                            ->label(__('client.initial_amount_manual'))
+                            ->minValue(0)
+                            ->default(0)
+                            ->prefix(fn (Get $get): string => Money::prefix((string) ($get('currency') ?: $defaultCurrency)))
+                            ->live(onBlur: true)
+                            ->disabled(fn (Get $get): bool => self::hasFormItems((array) ($get('items') ?? [])))
+                            ->dehydrated()
+                            ->helperText(__('client.initial_amount_manual_help')),
+                    ),
+                    ResourceFields::money(
+                        TextInput::make('discount_amount')
+                            ->label(__('client.discount_amount'))
+                            ->minValue(0)
+                            ->default(0)
+                            ->prefix(fn (Get $get): string => Money::prefix((string) ($get('currency') ?: $defaultCurrency)))
+                            ->live(onBlur: true),
+                    ),
                     TextInput::make('tax_percent')
                         ->label(__('client.tax_percent'))
                         ->numeric()
@@ -268,47 +283,66 @@ class ClientProjectResource extends RecordResource
                         ->step('0.01')
                         ->default(0)
                         ->suffix('%')
-                        ->live(onBlur: true),
+                        ->live(onBlur: true)
+                        ->extraInputAttributes(['class' => 'gv-num-input']),
                     Repeater::make('items')
                         ->label(__('client.estimation_items'))
                         ->relationship('items')
                         ->orderColumn('sort_order')
                         ->defaultItems(0)
                         ->live()
+                        ->compact()
+                        ->table([
+                            TableColumn::make(__('client.item_title'))->markAsRequired(),
+                            TableColumn::make(__('admin.description'))->width('200px'),
+                            TableColumn::make(__('client.item_qty'))->width('76px')->alignment(Alignment::End)->markAsRequired(),
+                            TableColumn::make(__('client.item_unit'))->width('108px'),
+                            TableColumn::make(__('client.item_unit_price'))->width('174px')->alignment(Alignment::End)->markAsRequired(),
+                            TableColumn::make(__('client.item_subtotal'))->width('144px')->alignment(Alignment::End),
+                        ])
                         ->addActionLabel(__('client.add_estimation_item'))
-                        ->itemLabel(fn (array $state): ?string => filled($state['title'] ?? null) ? (string) $state['title'] : null)
-                        ->columns(['default' => 1, 'md' => 4])
+                        ->addActionAlignment(Alignment::Start)
                         ->schema([
                             TextInput::make('title')
                                 ->label(__('client.item_title'))
+                                ->placeholder(__('client.item_title'))
                                 ->required()
-                                ->maxLength(255)
-                                ->columnSpan(['default' => 1, 'md' => 2]),
+                                ->maxLength(255),
+                            TextInput::make('description')
+                                ->label(__('admin.description'))
+                                ->placeholder(__('client.optional_placeholder'))
+                                ->maxLength(1000),
                             TextInput::make('quantity')
                                 ->label(__('client.item_qty'))
                                 ->numeric()
                                 ->minValue(0.01)
                                 ->default(1)
                                 ->required()
-                                ->live(onBlur: true),
+                                ->live(onBlur: true)
+                                ->extraInputAttributes(['class' => 'gv-num-input']),
                             TextInput::make('unit')
                                 ->label(__('client.item_unit'))
                                 ->maxLength(30)
                                 ->placeholder(__('client.item_unit_placeholder')),
-                            TextInput::make('unit_price')
-                                ->label(__('client.item_unit_price'))
-                                ->integer()
-                                ->minValue(0)
-                                ->default(0)
-                                ->required()
-                                ->prefix(fn (Get $get): string => Money::prefix((string) ($get('../../currency') ?: $defaultCurrency)))
-                                ->live(onBlur: true)
-                                ->columnSpan(['default' => 1, 'md' => 2]),
-                            Textarea::make('description')
-                                ->label(__('admin.description'))
-                                ->rows(2)
-                                ->maxLength(1000)
-                                ->columnSpanFull(),
+                            ResourceFields::money(
+                                TextInput::make('unit_price')
+                                    ->label(__('client.item_unit_price'))
+                                    ->minValue(0)
+                                    ->default(0)
+                                    ->required()
+                                    ->prefix(fn (Get $get): string => Money::prefix((string) ($get('../../currency') ?: $defaultCurrency)))
+                                    ->live(onBlur: true),
+                            ),
+                            TextEntry::make('line_subtotal')
+                                ->hiddenLabel()
+                                ->alignEnd()
+                                ->state(function (Get $get) use ($defaultCurrency): string {
+                                    $currency = Money::normalizeCurrency((string) ($get('../../currency') ?: $defaultCurrency));
+                                    $sub = Money::calculateSubtotal($get('quantity') ?? 1, Money::parseInput($get('unit_price') ?? 0));
+
+                                    return Money::format($sub, $currency);
+                                })
+                                ->extraAttributes(['class' => 'gv-repeater-subtotal']),
                         ])
                         ->columnSpanFull(),
                     View::make('filament.admin.client-project-estimation-summary')
@@ -320,8 +354,8 @@ class ClientProjectResource extends RecordResource
                             ));
                             $breakdown = Money::estimateBreakdown(
                                 $items,
-                                (int) ($get('initial_amount') ?? 0),
-                                (int) ($get('discount_amount') ?? 0),
+                                Money::parseInput($get('initial_amount') ?? 0),
+                                Money::parseInput($get('discount_amount') ?? 0),
                                 (float) ($get('tax_percent') ?? 0),
                             );
                             $approvedAddendums = $record ? $record->approvedAddendumsTotal() : 0;
@@ -393,7 +427,7 @@ class ClientProjectResource extends RecordResource
                     ->weight(FontWeight::Medium)
                     ->wrap(),
                 TextColumn::make('buyer_display')
-                    ->label(__('admin.models.BuyerProfile'))
+                    ->label(__('client.buyer_label'))
                     ->state(fn (ClientProject $record): string => $record->buyerProfile?->display_name ?? '—')
                     ->color('gray')
                     ->wrap(),
@@ -435,7 +469,7 @@ class ClientProjectResource extends RecordResource
                     ->options(fn (): array => ClientProjectStatus::query()->orderBy('sort_order')->get()->pluck('label', 'id')->all())
                     ->native(false),
                 SelectFilter::make('buyer_profile_id')
-                    ->label(__('admin.models.BuyerProfile'))
+                    ->label(__('client.buyer_label'))
                     ->options(fn (): array => self::accessibleBuyerOptions())
                     ->searchable()
                     ->native(false),

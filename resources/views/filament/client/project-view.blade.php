@@ -280,12 +280,20 @@
                                     </table>
                                 </div>
 
+                                @include('filament.shared.estimation-adjustment-history', [
+                                    'd' => $d,
+                                    'canReply' => false,
+                                ])
+
                                 @if ($d['hasPendingEstimation'])
                                     <div class="gv-card-footer-bar">
                                         <div class="gv-card-footer-copy">
                                             @if (filled($record->estimation_adjustment_note))
                                                 <strong>{{ __('client.buyer_adjustment_sent_title') }}</strong>
                                                 <p>{{ $record->estimation_adjustment_note }}</p>
+                                            @elseif ($d['latestAdminEstimationReply'])
+                                                <strong>{{ __('client.estimation_team_replied_title') }}</strong>
+                                                <p>{{ $d['latestAdminEstimationReply']->body }}</p>
                                             @else
                                                 <strong>{{ __('client.estimation_decision_prompt_title') }}</strong>
                                                 <p>{{ __('client.estimation_decision_prompt_desc') }}</p>

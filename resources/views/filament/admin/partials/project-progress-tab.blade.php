@@ -173,39 +173,30 @@
                                     @endif
                                 </div>
                             </div>
-                            <div class="gv-inline-actions">
+                            <div class="gv-row-actions">
                                 @if ($d['canCreateProgress'])
-                                    <x-filament::button
-                                        wire:click="mountAction('createChecklistItem', { milestone: '{{ $milestone->id }}' })"
-                                        size="xs"
-                                        color="gray"
-                                        outlined
+                                    <x-ui.row-action
                                         icon="heroicon-o-plus"
-                                    >
-                                        {{ __('client.add_item_short') }}
-                                    </x-filament::button>
+                                        :label="__('client.add_checklist_item')"
+                                        tone="info"
+                                        wire:click="mountAction('createChecklistItem', { milestone: '{{ $milestone->id }}' })"
+                                    />
                                 @endif
                                 @if ($d['canUpdateProgress'])
-                                    <x-filament::button
-                                        wire:click="mountAction('editMilestone', { milestone: '{{ $milestone->id }}' })"
-                                        size="xs"
-                                        color="gray"
-                                        outlined
+                                    <x-ui.row-action
                                         icon="heroicon-o-pencil-square"
-                                    >
-                                        {{ __('admin.edit') }}
-                                    </x-filament::button>
+                                        :label="__('admin.edit')"
+                                        tone="primary"
+                                        wire:click="mountAction('editMilestone', { milestone: '{{ $milestone->id }}' })"
+                                    />
                                 @endif
                                 @if ($d['canDeleteProgress'])
-                                    <x-filament::button
-                                        wire:click="mountAction('deleteMilestone', { milestone: '{{ $milestone->id }}' })"
-                                        size="xs"
-                                        color="danger"
-                                        outlined
+                                    <x-ui.row-action
                                         icon="heroicon-o-trash"
-                                    >
-                                        {{ __('admin.delete') }}
-                                    </x-filament::button>
+                                        :label="__('admin.delete')"
+                                        tone="danger"
+                                        wire:click="mountAction('deleteMilestone', { milestone: '{{ $milestone->id }}' })"
+                                    />
                                 @endif
                             </div>
                         </header>
@@ -300,15 +291,12 @@
                                 </x-filament::button>
                             @endif
                             @if ($d['canDeleteProgress'])
-                                <x-filament::button
-                                    wire:click="mountAction('deleteProgressUpdate', { update: '{{ $update->id }}' })"
-                                    size="xs"
-                                    color="danger"
-                                    outlined
+                                <x-ui.row-action
                                     icon="heroicon-o-trash"
-                                >
-                                    {{ __('admin.delete') }}
-                                </x-filament::button>
+                                    :label="__('admin.delete')"
+                                    tone="danger"
+                                    wire:click="mountAction('deleteProgressUpdate', { update: '{{ $update->id }}' })"
+                                />
                             @endif
                         </div>
                     </header>

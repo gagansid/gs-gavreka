@@ -10,184 +10,9 @@
     <link href="https://fonts.bunny.net/css?family=plus-jakarta-sans:400,500,600,700,800&display=swap" rel="stylesheet">
     @vite(['resources/css/filament/admin/theme.css', 'resources/js/admin.js'])
     @include('filament.theme-variables')
-    <style>
-        .gv-invite-top {
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            gap: 12px;
-            margin-bottom: 18px;
-        }
-        .gv-invite-lang {
-            display: inline-flex;
-            gap: 4px;
-            margin-inline-start: auto;
-            padding: 2px;
-            border: 1px solid var(--site-border);
-            border-radius: 6px;
-            background: #f8f9fb;
-        }
-        .gv-invite-lang a {
-            padding: 3px 8px;
-            border-radius: 4px;
-            font-size: 11.5px;
-            font-weight: 600;
-            color: var(--site-muted);
-            text-decoration: none;
-        }
-        .gv-invite-lang a.is-active {
-            background: var(--site-primary);
-            color: #ffffff;
-        }
-        .gv-invite-form {
-            display: grid;
-            gap: 14px;
-        }
-        .gv-invite-field {
-            display: grid;
-            gap: 6px;
-        }
-        .gv-invite-label {
-            font-size: 13px;
-            font-weight: 500;
-            color: var(--site-text);
-        }
-        .gv-invite-input {
-            width: 100%;
-            min-height: var(--control-h);
-            padding: 0 12px;
-            border: 0;
-            border-radius: var(--control-radius);
-            background-color: #f8f9fb;
-            box-shadow: inset 0 0 0 1px #e1e4ea;
-            font-size: var(--control-font);
-            color: var(--site-text);
-            outline: none;
-        }
-        .gv-invite-input:focus {
-            background-color: #ffffff;
-            box-shadow: inset 0 0 0 1px var(--site-primary), 0 0 0 4px rgb(45 66 130 / 0.12);
-        }
-        .gv-invite-input[readonly] {
-            background-color: #f1f4f9;
-            color: var(--site-muted);
-            cursor: not-allowed;
-        }
-        .gv-invite-input.is-invalid {
-            box-shadow: inset 0 0 0 1px #d63939;
-        }
-        .gv-invite-help {
-            font-size: 12px;
-            color: var(--site-muted);
-            line-height: 1.45;
-        }
-        .gv-invite-error {
-            font-size: 12px;
-            color: #d12f2f;
-            line-height: 1.45;
-        }
-        .gv-invite-alert {
-            padding: 12px 14px;
-            border-radius: 8px;
-            border: 1px solid #fecaca;
-            background: #fef2f2;
-            color: #991b1b;
-            font-size: 13px;
-            line-height: 1.5;
-            margin-bottom: 14px;
-        }
-        .gv-invite-info {
-            padding: 12px 14px;
-            border-radius: 8px;
-            border: 1px solid #dbe4f0;
-            background: #f8fafc;
-            color: #334155;
-            font-size: 13px;
-            line-height: 1.55;
-        }
-        .gv-invite-btn {
-            display: inline-flex;
-            align-items: center;
-            justify-content: center;
-            gap: 8px;
-            width: 100%;
-            min-height: var(--control-h);
-            padding: 0 16px;
-            border: 1px solid transparent;
-            border-radius: var(--control-radius);
-            background-color: var(--primary-btn, #2d4282);
-            color: #ffffff;
-            font-size: var(--control-font);
-            font-weight: 600;
-            text-decoration: none;
-            cursor: pointer;
-        }
-        .gv-invite-btn:hover {
-            background-color: var(--primary-btn-hover, #25386f);
-        }
-        .gv-invite-btn-secondary {
-            background-color: #ffffff;
-            border-color: #d6dae2;
-            color: var(--site-text);
-        }
-        .gv-invite-btn-secondary:hover {
-            background-color: #f8f9fb;
-        }
-        .gv-invite-row {
-            display: grid;
-            grid-template-columns: repeat(2, minmax(0, 1fr));
-            gap: 12px;
-        }
-        @media (max-width: 480px) {
-            .gv-invite-row {
-                grid-template-columns: 1fr;
-            }
-        }
-        .gv-invite-state-icon {
-            display: grid;
-            place-items: center;
-            width: 44px;
-            height: 44px;
-            border-radius: 10px;
-            margin-bottom: 14px;
-            background: rgb(45 66 130 / 0.08);
-            color: var(--site-primary);
-        }
-        .gv-invite-state-icon.is-danger {
-            background: rgb(214 57 57 / 0.1);
-            color: #d12f2f;
-        }
-        .gv-invite-state-icon svg {
-            width: 22px;
-            height: 22px;
-        }
-        .gv-invite-meta {
-            display: grid;
-            gap: 6px;
-            padding: 12px 14px;
-            border: 1px solid var(--site-border);
-            border-radius: 8px;
-            background: #f8f9fb;
-            font-size: 13px;
-        }
-        .gv-invite-meta div {
-            display: flex;
-            justify-content: space-between;
-            gap: 12px;
-        }
-        .gv-invite-meta dt {
-            color: var(--site-muted);
-        }
-        .gv-invite-meta dd {
-            color: var(--site-text);
-            font-weight: 600;
-            text-align: right;
-            word-break: break-word;
-        }
-    </style>
 </head>
 <body class="fi-body">
-    <main class="cashier-auth fi-auth-shell">
+    <main class="cashier-auth fi-auth-shell gv-invite-shell">
         <div class="cashier-auth-inner">
             <section class="cashier-auth-brand">
                 <img src="{{ asset('brand/logo-white.svg') }}" alt="Gavreka" class="gavreka-auth-logo">
@@ -206,11 +31,16 @@
                         <div class="cashier-auth-logo" style="margin-bottom: 0;">
                             @include('filament.brand-logo')
                         </div>
+                        <span class="gv-invite-eyebrow">
+                            <x-filament::icon icon="heroicon-o-shield-check" class="fi-icon" />
+                            {{ __('client.portal_name') }}
+                        </span>
                         <nav class="gv-invite-lang" aria-label="{{ __('admin.language') }}">
                             @foreach ($locales as $code => $label)
                                 <a
                                     href="{{ route('client.invite.show', ['token' => $token, 'lang' => $code]) }}"
                                     class="{{ $locale === $code ? 'is-active' : '' }}"
+                                    @if ($locale === $code) aria-current="page" @endif
                                 >{{ strtoupper($code) }}</a>
                             @endforeach
                         </nav>
@@ -232,8 +62,9 @@
                             @endif
                         </div>
 
-                        <a href="{{ $loginUrl }}" class="gv-invite-btn gv-invite-btn-secondary">
-                            {{ __('client.invite_go_to_login') }}
+                        <a href="{{ $loginUrl }}" class="fi-btn fi-color-gray fi-outlined gv-invite-btn gv-invite-btn-secondary">
+                            <x-filament::icon icon="heroicon-o-arrow-right-end-on-rectangle" class="fi-icon" />
+                            <span>{{ __('client.invite_go_to_login') }}</span>
                         </a>
                     @elseif ($staffLoggedIn || $accountMismatch)
                         <div class="gv-invite-state-icon is-danger">
@@ -249,13 +80,17 @@
                         </div>
 
                         @if ($errors->any())
-                            <div class="gv-invite-alert">{{ $errors->first() }}</div>
+                            <div class="gv-invite-alert" role="alert">
+                                <x-filament::icon icon="heroicon-o-exclamation-circle" class="fi-icon" />
+                                <span>{{ $errors->first() }}</span>
+                            </div>
                         @endif
 
-                        <form method="POST" action="{{ route('client.invite.switch', ['token' => $token, 'lang' => $locale]) }}" novalidate class="gv-invite-form">
+                        <form method="POST" action="{{ route('client.invite.switch', ['token' => $token, 'lang' => $locale]) }}" novalidate class="gv-invite-form" data-invite-form>
                             @csrf
-                            <button type="submit" class="gv-invite-btn">
-                                {{ __('client.invite_sign_out_continue') }}
+                            <button type="submit" class="fi-btn fi-color-primary gv-invite-btn gv-invite-btn-primary">
+                                <x-filament::icon icon="heroicon-o-arrow-right-start-on-rectangle" class="fi-icon" />
+                                <span>{{ __('client.invite_sign_out_continue') }}</span>
                             </button>
                         </form>
                     @elseif ($invitation->is_existing_buyer)
@@ -268,7 +103,10 @@
                         </div>
 
                         @if ($errors->any())
-                            <div class="gv-invite-alert">{{ $errors->first() }}</div>
+                            <div class="gv-invite-alert" role="alert">
+                                <x-filament::icon icon="heroicon-o-exclamation-circle" class="fi-icon" />
+                                <span>{{ $errors->first() }}</span>
+                            </div>
                         @endif
 
                         <dl class="gv-invite-meta" style="margin-bottom: 18px;">
@@ -289,115 +127,209 @@
                         </dl>
 
                         @if ($authUser)
-                            <form method="POST" action="{{ route('client.invite.accept', ['token' => $token, 'lang' => $locale]) }}" novalidate class="gv-invite-form">
+                            <form method="POST" action="{{ route('client.invite.accept', ['token' => $token, 'lang' => $locale]) }}" novalidate class="gv-invite-form" data-invite-form>
                                 @csrf
-                                <button type="submit" class="gv-invite-btn">
-                                    {{ __('client.invite_existing_accept_btn') }}
+                                <button type="submit" class="fi-btn fi-color-primary gv-invite-btn gv-invite-btn-primary">
+                                    <x-filament::icon icon="heroicon-o-check-circle" class="fi-icon" />
+                                    <span>{{ __('client.invite_existing_accept_btn') }}</span>
                                 </button>
                             </form>
                         @else
                             <div class="gv-invite-info" style="margin-bottom: 16px;">
                                 {{ __('client.invite_existing_login_prompt') }}
                             </div>
-                            <a href="{{ $loginUrl }}" class="gv-invite-btn">
-                                {{ __('client.invite_existing_login_btn') }}
+                            <a href="{{ $loginUrl }}" class="fi-btn fi-color-primary gv-invite-btn gv-invite-btn-primary">
+                                <x-filament::icon icon="heroicon-o-arrow-right-end-on-rectangle" class="fi-icon" />
+                                <span>{{ __('client.invite_existing_login_btn') }}</span>
                             </a>
                         @endif
                     @else
-                        <div class="fi-simple-header" style="margin-bottom: 18px;">
+                        <div class="fi-simple-header">
                             <h1 class="fi-simple-header-heading">{{ __('client.invite_new_heading') }}</h1>
                             <p class="fi-simple-header-subheading">{{ __('client.invite_new_subheading') }}</p>
                         </div>
 
                         @if ($errors->has('token') || $errors->has('email'))
-                            <div class="gv-invite-alert">{{ $errors->first('token') ?: $errors->first('email') }}</div>
+                            <div class="gv-invite-alert" role="alert">
+                                <x-filament::icon icon="heroicon-o-exclamation-circle" class="fi-icon" />
+                                <span>{{ $errors->first('token') ?: $errors->first('email') }}</span>
+                            </div>
                         @endif
 
-                        <form method="POST" action="{{ route('client.invite.accept', ['token' => $token, 'lang' => $locale]) }}" novalidate class="gv-invite-form">
+                        <form method="POST" action="{{ route('client.invite.accept', ['token' => $token, 'lang' => $locale]) }}" novalidate class="gv-invite-form" data-invite-form>
                             @csrf
+                            <input type="hidden" name="locale" value="{{ $locale }}">
 
                             <div class="gv-invite-field">
                                 <label class="gv-invite-label" for="invite-email">{{ __('admin.email_address') }}</label>
-                                <input id="invite-email" type="email" value="{{ $invitation->email }}" readonly class="gv-invite-input">
+                                <div class="fi-input-wrp fi-disabled">
+                                    <div class="fi-input-wrp-prefix fi-input-wrp-prefix-has-content">
+                                        <x-filament::icon icon="heroicon-o-envelope" class="fi-icon" />
+                                    </div>
+                                    <div class="fi-input-wrp-content-ctn">
+                                        <input id="invite-email" type="email" value="{{ $invitation->email }}" readonly tabindex="-1" class="fi-input">
+                                    </div>
+                                    <span class="gv-invite-verified-pill">
+                                        <x-filament::icon icon="heroicon-o-check-badge" class="fi-icon" />
+                                        {{ __('client.invite_email_verified_badge') }}
+                                    </span>
+                                </div>
                             </div>
 
                             <div class="gv-invite-field">
                                 <label class="gv-invite-label" for="invite-name">{{ __('client.buyer_name') }}</label>
-                                <input
-                                    id="invite-name"
-                                    name="name"
-                                    type="text"
-                                    value="{{ old('name', $invitation->buyer_name) }}"
-                                    autocomplete="name"
-                                    maxlength="150"
-                                    class="gv-invite-input {{ $errors->has('name') ? 'is-invalid' : '' }}"
-                                >
+                                <div class="fi-input-wrp {{ $errors->has('name') ? 'fi-invalid' : '' }}">
+                                    <div class="fi-input-wrp-prefix fi-input-wrp-prefix-has-content">
+                                        <x-filament::icon icon="heroicon-o-user" class="fi-icon" />
+                                    </div>
+                                    <div class="fi-input-wrp-content-ctn">
+                                        <input
+                                            id="invite-name"
+                                            name="name"
+                                            type="text"
+                                            value="{{ old('name', $invitation->buyer_name) }}"
+                                            autocomplete="name"
+                                            maxlength="150"
+                                            class="fi-input"
+                                            @if ($errors->has('name')) aria-invalid="true" @endif
+                                        >
+                                    </div>
+                                </div>
                                 @error('name')
-                                    <span class="gv-invite-error">{{ $message }}</span>
+                                    <span class="gv-invite-error" role="alert">
+                                        <x-filament::icon icon="heroicon-o-exclamation-circle" class="fi-icon" />
+                                        <span>{{ $message }}</span>
+                                    </span>
                                 @enderror
                             </div>
 
-                            <div class="gv-invite-row">
-                                <div class="gv-invite-field">
-                                    <label class="gv-invite-label" for="invite-company">{{ __('client.company_name') }}</label>
-                                    <input
-                                        id="invite-company"
-                                        name="company_name"
-                                        type="text"
-                                        value="{{ old('company_name', $invitation->company_name) }}"
-                                        autocomplete="organization"
-                                        maxlength="180"
-                                        placeholder="{{ __('client.optional_placeholder') }}"
-                                        class="gv-invite-input {{ $errors->has('company_name') ? 'is-invalid' : '' }}"
-                                    >
-                                    @error('company_name')
-                                        <span class="gv-invite-error">{{ $message }}</span>
-                                    @enderror
+                            <div class="gv-invite-field">
+                                <label class="gv-invite-label" for="invite-company">
+                                    <span>{{ __('client.company_name') }}</span>
+                                    <span class="gv-invite-label-optional">({{ __('client.optional_placeholder') }})</span>
+                                </label>
+                                <div class="fi-input-wrp {{ $errors->has('company_name') ? 'fi-invalid' : '' }}">
+                                    <div class="fi-input-wrp-prefix fi-input-wrp-prefix-has-content">
+                                        <x-filament::icon icon="heroicon-o-building-office-2" class="fi-icon" />
+                                    </div>
+                                    <div class="fi-input-wrp-content-ctn">
+                                        <input
+                                            id="invite-company"
+                                            name="company_name"
+                                            type="text"
+                                            value="{{ old('company_name', $invitation->company_name) }}"
+                                            autocomplete="organization"
+                                            maxlength="180"
+                                            placeholder="{{ __('client.optional_placeholder') }}"
+                                            class="fi-input"
+                                            @if ($errors->has('company_name')) aria-invalid="true" @endif
+                                        >
+                                    </div>
                                 </div>
+                                @error('company_name')
+                                    <span class="gv-invite-error" role="alert">
+                                        <x-filament::icon icon="heroicon-o-exclamation-circle" class="fi-icon" />
+                                        <span>{{ $message }}</span>
+                                    </span>
+                                @enderror
+                            </div>
 
-                                <div class="gv-invite-field">
-                                    <label class="gv-invite-label" for="invite-locale">{{ __('admin.language') }}</label>
-                                    <select id="invite-locale" name="locale" class="gv-invite-input {{ $errors->has('locale') ? 'is-invalid' : '' }}">
-                                        @foreach ($locales as $code => $label)
-                                            <option value="{{ $code }}" @selected(old('locale', $locale) === $code)>{{ $label }}</option>
-                                        @endforeach
-                                    </select>
-                                    @error('locale')
-                                        <span class="gv-invite-error">{{ $message }}</span>
-                                    @enderror
-                                </div>
+                            <div class="gv-invite-divider" aria-hidden="true">
+                                <span>{{ __('client.invite_section_security') }}</span>
                             </div>
 
                             <div class="gv-invite-field">
                                 <label class="gv-invite-label" for="invite-password">{{ __('fields.new_password') }}</label>
-                                <input
-                                    id="invite-password"
-                                    name="password"
-                                    type="password"
-                                    autocomplete="new-password"
-                                    placeholder="{{ __('ui.password_new_placeholder') }}"
-                                    class="gv-invite-input {{ $errors->has('password') ? 'is-invalid' : '' }}"
-                                >
-                                <span class="gv-invite-help">{{ __('client.password_strong_help') }}</span>
+                                <div class="fi-input-wrp {{ $errors->has('password') ? 'fi-invalid' : '' }}">
+                                    <div class="fi-input-wrp-prefix fi-input-wrp-prefix-has-content">
+                                        <x-filament::icon icon="heroicon-o-lock-closed" class="fi-icon" />
+                                    </div>
+                                    <div class="fi-input-wrp-content-ctn">
+                                        <input
+                                            id="invite-password"
+                                            name="password"
+                                            type="password"
+                                            autocomplete="new-password"
+                                            placeholder="{{ __('ui.password_new_placeholder') }}"
+                                            class="fi-input"
+                                            aria-describedby="invite-password-rules"
+                                            data-password-input
+                                            @if ($errors->has('password')) aria-invalid="true" @endif
+                                        >
+                                    </div>
+                                    <div class="fi-input-wrp-actions">
+                                        <button
+                                            type="button"
+                                            class="fi-icon-btn gv-invite-eye-btn"
+                                            data-toggle-password="invite-password"
+                                            aria-pressed="false"
+                                            aria-label="{{ __('client.toggle_password_show') }}"
+                                            data-label-show="{{ __('client.toggle_password_show') }}"
+                                            data-label-hide="{{ __('client.toggle_password_hide') }}"
+                                        >
+                                            <span data-eye-icon="show"><x-filament::icon icon="heroicon-o-eye" class="fi-icon" /></span>
+                                            <span data-eye-icon="hide"><x-filament::icon icon="heroicon-o-eye-slash" class="fi-icon" /></span>
+                                        </button>
+                                    </div>
+                                </div>
+                                <div id="invite-password-rules" class="gv-invite-pw-rules" aria-label="{{ __('client.password_strong_help') }}">
+                                    <span class="gv-invite-pw-rule" data-pw-rule="length">
+                                        <x-filament::icon icon="heroicon-o-check-circle" class="fi-icon" />
+                                        {{ __('client.password_rule_length') }}
+                                    </span>
+                                    <span class="gv-invite-pw-rule" data-pw-rule="letters">
+                                        <x-filament::icon icon="heroicon-o-check-circle" class="fi-icon" />
+                                        {{ __('client.password_rule_letters') }}
+                                    </span>
+                                    <span class="gv-invite-pw-rule" data-pw-rule="numbers">
+                                        <x-filament::icon icon="heroicon-o-check-circle" class="fi-icon" />
+                                        {{ __('client.password_rule_numbers') }}
+                                    </span>
+                                </div>
                                 @error('password')
-                                    <span class="gv-invite-error">{{ $message }}</span>
+                                    <span class="gv-invite-error" role="alert">
+                                        <x-filament::icon icon="heroicon-o-exclamation-circle" class="fi-icon" />
+                                        <span>{{ $message }}</span>
+                                    </span>
                                 @enderror
                             </div>
 
                             <div class="gv-invite-field">
                                 <label class="gv-invite-label" for="invite-password-confirm">{{ __('fields.confirm_password') }}</label>
-                                <input
-                                    id="invite-password-confirm"
-                                    name="password_confirmation"
-                                    type="password"
-                                    autocomplete="new-password"
-                                    placeholder="{{ __('ui.password_confirm_placeholder') }}"
-                                    class="gv-invite-input"
-                                >
+                                <div class="fi-input-wrp">
+                                    <div class="fi-input-wrp-prefix fi-input-wrp-prefix-has-content">
+                                        <x-filament::icon icon="heroicon-o-lock-closed" class="fi-icon" />
+                                    </div>
+                                    <div class="fi-input-wrp-content-ctn">
+                                        <input
+                                            id="invite-password-confirm"
+                                            name="password_confirmation"
+                                            type="password"
+                                            autocomplete="new-password"
+                                            placeholder="{{ __('ui.password_confirm_placeholder') }}"
+                                            class="fi-input"
+                                        >
+                                    </div>
+                                    <div class="fi-input-wrp-actions">
+                                        <button
+                                            type="button"
+                                            class="fi-icon-btn gv-invite-eye-btn"
+                                            data-toggle-password="invite-password-confirm"
+                                            aria-pressed="false"
+                                            aria-label="{{ __('client.toggle_password_show') }}"
+                                            data-label-show="{{ __('client.toggle_password_show') }}"
+                                            data-label-hide="{{ __('client.toggle_password_hide') }}"
+                                        >
+                                            <span data-eye-icon="show"><x-filament::icon icon="heroicon-o-eye" class="fi-icon" /></span>
+                                            <span data-eye-icon="hide"><x-filament::icon icon="heroicon-o-eye-slash" class="fi-icon" /></span>
+                                        </button>
+                                    </div>
+                                </div>
                             </div>
 
-                            <button type="submit" class="gv-invite-btn" style="margin-top: 4px;">
-                                {{ __('client.invite_new_submit_btn') }}
+                            <button type="submit" class="fi-btn fi-color-primary gv-invite-btn gv-invite-btn-primary" style="margin-top: 4px;">
+                                <x-filament::icon icon="heroicon-o-check-circle" class="fi-icon" />
+                                <span>{{ __('client.invite_new_submit_btn') }}</span>
                             </button>
                         </form>
                     @endif
@@ -406,5 +338,46 @@
             </div>
         </div>
     </main>
+
+    <script>
+        (() => {
+            document.querySelectorAll('[data-toggle-password]').forEach((btn) => {
+                btn.addEventListener('click', () => {
+                    const input = document.getElementById(btn.getAttribute('data-toggle-password') || '');
+                    if (!input) return;
+                    const showing = input.type === 'text';
+                    input.type = showing ? 'password' : 'text';
+                    btn.setAttribute('aria-pressed', showing ? 'false' : 'true');
+                    btn.setAttribute('aria-label', showing ? (btn.dataset.labelShow || '') : (btn.dataset.labelHide || ''));
+                });
+            });
+
+            const pwInput = document.querySelector('[data-password-input]');
+            if (pwInput) {
+                const rules = {
+                    length: document.querySelector('[data-pw-rule="length"]'),
+                    letters: document.querySelector('[data-pw-rule="letters"]'),
+                    numbers: document.querySelector('[data-pw-rule="numbers"]'),
+                };
+                const syncRules = () => {
+                    const value = pwInput.value || '';
+                    rules.length?.classList.toggle('is-met', value.length >= 12);
+                    rules.letters?.classList.toggle('is-met', /\p{L}/u.test(value));
+                    rules.numbers?.classList.toggle('is-met', /\p{N}/u.test(value));
+                };
+                pwInput.addEventListener('input', syncRules);
+                syncRules();
+            }
+
+            document.querySelectorAll('[data-invite-form]').forEach((form) => {
+                form.addEventListener('submit', () => {
+                    const submit = form.querySelector('button[type="submit"]');
+                    if (submit && !submit.disabled) {
+                        submit.disabled = true;
+                    }
+                });
+            });
+        })();
+    </script>
 </body>
 </html>

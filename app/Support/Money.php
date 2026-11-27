@@ -30,6 +30,56 @@ final class Money
         };
     }
 
+    /**
+     * Parses a formatted or raw monetary input string (e.g. "3.000.000", "-500.000", 3000000) into integer smallest units.
+     */
+    public static function parseInput(mixed $value, bool $allowNegative = false): int
+    {
+        if (is_int($value)) {
+            return $allowNegative ? $value : max(0, $value);
+        }
+
+        if (is_float($value)) {
+            $int = (int) round($value);
+
+            return $allowNegative ? $int : max(0, $int);
+        }
+
+        $raw = trim((string) ($value ?? ''));
+        if ($raw === '') {
+            return 0;
+        }
+
+        $isNegative = str_starts_with($raw, '-');
+        if ($isNegative && ! $allowNegative) {
+            return 0;
+        }
+
+        $digits = preg_replace('/[^0-9]/', '', $raw) ?? '';
+        if ($digits === '') {
+            return 0;
+        }
+
+        $amount = (int) $digits;
+
+        return $isNegative ? -$amount : $amount;
+    }
+
+    /**
+     * Formats an integer or numeric string for display inside a masked money input (e.g. 3000000 -> "3.000.000").
+     */
+    public static function formatInput(mixed $value, bool $allowNegative = false): ?string
+    {
+        if ($value === null || (is_string($value) && trim($value) === '')) {
+            return null;
+        }
+
+        $int = self::parseInput($value, $allowNegative);
+        $sign = $allowNegative && $int < 0 ? '-' : '';
+
+        return $sign.number_format(abs($int), 0, ',', '.');
+    }
+
     public static function format(int $amount, string $currency = 'IDR', bool $signed = false): string
     {
         $currency = self::normalizeCurrency($currency);
@@ -66,12 +116,12 @@ final class Money
      */
     public static function estimateBreakdown(
         array $items,
-        int $manualInitialAmount,
-        int $discountAmount,
-        float $taxPercent,
+        int|string|null $manualInitialAmount,
+        int|string|null $discountAmount,
+        float|int|string|null $taxPercent,
     ): array {
-        $discount = max(0, $discountAmount);
-        $taxRate = max(0.0, min(100.0, $taxPercent));
+        $discount = self::parseInput($discountAmount ?? 0);
+        $taxRate = max(0.0, min(100.0, (float) ($taxPercent ?? 0)));
 
         if ($items !== []) {
             $subtotal = 0;
@@ -81,7 +131,7 @@ final class Money
                 }
                 $subtotal += self::calculateSubtotal(
                     $item['quantity'] ?? 1,
-                    (int) ($item['unit_price'] ?? 0),
+                    self::parseInput($item['unit_price'] ?? 0),
                 );
             }
             $afterDiscount = max(0, $subtotal - $discount);
@@ -98,7 +148,7 @@ final class Money
             ];
         }
 
-        $manual = max(0, $manualInitialAmount);
+        $manual = self::parseInput($manualInitialAmount ?? 0);
 
         return [
             'subtotal_items' => $manual,

@@ -61,6 +61,7 @@ final class AdminDefaults
         'changeStatus' => Heroicon::OutlinedArrowsRightLeft, 'inviteProjectBuyer' => Heroicon::OutlinedPaperAirplane,
         'proposeAddendum' => Heroicon::OutlinedDocumentPlus, 'manageTeam' => Heroicon::OutlinedUsers,
         'approveEstimation' => Heroicon::OutlinedCheckCircle, 'requestAdjustment' => Heroicon::OutlinedChatBubbleBottomCenterText,
+        'replyEstimationAdjustment' => Heroicon::OutlinedPaperAirplane,
         'approveAddendum' => Heroicon::OutlinedCheckCircle, 'rejectAddendum' => Heroicon::OutlinedXCircle,
         'revokeBuyerAccess' => Heroicon::OutlinedNoSymbol,
         'testSandboxConnection' => Heroicon::OutlinedSignal, 'testProductionConnection' => Heroicon::OutlinedSignal,

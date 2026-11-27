@@ -130,75 +130,54 @@
                                 </td>
                                 <td>{{ $term->due_date?->translatedFormat($d['dateFormat']) ?? '—' }}</td>
                                 <td class="gv-num">
-                                    <div class="gv-inline-actions">
+                                    <div class="gv-row-actions">
                                         @if ($canVerifyTerm)
-                                            <x-filament::button
-                                                wire:click="mountAction('reviewPaymentProof', { term: '{{ $term->id }}' })"
-                                                size="xs"
-                                                color="warning"
+                                            <x-ui.row-action
                                                 icon="heroicon-o-check-badge"
-                                            >
-                                                {{ __('client.review_manual_proof') }}
-                                            </x-filament::button>
+                                                :label="__('client.review_manual_proof')"
+                                                tone="warning"
+                                                wire:click="mountAction('reviewPaymentProof', { term: '{{ $term->id }}' })"
+                                            />
                                         @endif
-                                        <x-filament::button
-                                            tag="a"
+                                        <x-ui.row-action
+                                            icon="heroicon-o-printer"
+                                            :label="__('client.print_invoice')"
+                                            tone="info"
                                             :href="route('admin.client-payments.invoice', ['term' => $term->id])"
                                             target="_blank"
-                                            rel="noopener noreferrer"
-                                            size="xs"
-                                            color="gray"
-                                            outlined
-                                            icon="heroicon-o-printer"
-                                        >
-                                            {{ __('client.invoice_short') }}
-                                        </x-filament::button>
+                                        />
                                         @if (in_array($term->statusCode(), ['paid', 'refunded'], true) && filled($term->receipt_number))
-                                            <x-filament::button
-                                                tag="a"
+                                            <x-ui.row-action
+                                                icon="heroicon-o-document-check"
+                                                :label="__('client.print_receipt')"
+                                                tone="success"
                                                 :href="route('admin.client-payments.receipt', ['term' => $term->id])"
                                                 target="_blank"
-                                                rel="noopener noreferrer"
-                                                size="xs"
-                                                color="success"
-                                                outlined
-                                                icon="heroicon-o-document-check"
-                                            >
-                                                {{ __('client.receipt_short') }}
-                                            </x-filament::button>
+                                            />
                                         @endif
                                         @if ($canEditTerm)
-                                            <x-filament::button
-                                                wire:click="mountAction('editPaymentTerm', { term: '{{ $term->id }}' })"
-                                                size="xs"
-                                                color="gray"
-                                                outlined
+                                            <x-ui.row-action
                                                 icon="heroicon-o-pencil-square"
-                                            >
-                                                {{ __('admin.edit') }}
-                                            </x-filament::button>
+                                                :label="__('admin.edit')"
+                                                tone="primary"
+                                                wire:click="mountAction('editPaymentTerm', { term: '{{ $term->id }}' })"
+                                            />
                                         @endif
                                         @if ($canRefundTerm)
-                                            <x-filament::button
-                                                wire:click="mountAction('refundPaymentTerm', { term: '{{ $term->id }}' })"
-                                                size="xs"
-                                                color="danger"
-                                                outlined
+                                            <x-ui.row-action
                                                 icon="heroicon-o-arrow-uturn-left"
-                                            >
-                                                {{ __('client.refund_term_btn') }}
-                                            </x-filament::button>
+                                                :label="__('client.refund_term_btn')"
+                                                tone="danger"
+                                                wire:click="mountAction('refundPaymentTerm', { term: '{{ $term->id }}' })"
+                                            />
                                         @endif
                                         @if ($canDeleteTerm)
-                                            <x-filament::button
-                                                wire:click="mountAction('deletePaymentTerm', { term: '{{ $term->id }}' })"
-                                                size="xs"
-                                                color="danger"
-                                                outlined
+                                            <x-ui.row-action
                                                 icon="heroicon-o-trash"
-                                            >
-                                                {{ __('admin.delete') }}
-                                            </x-filament::button>
+                                                :label="__('admin.delete')"
+                                                tone="danger"
+                                                wire:click="mountAction('deletePaymentTerm', { term: '{{ $term->id }}' })"
+                                            />
                                         @endif
                                     </div>
                                 </td>

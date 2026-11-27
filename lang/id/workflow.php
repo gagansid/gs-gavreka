@@ -36,6 +36,7 @@ return [
         'client_project_assignees' => 'penugasan tim PIC proyek klien',
         'client_project_approvals' => 'persetujuan estimasi proyek klien',
         'client_addendum_decisions' => 'keputusan addendum proyek klien',
+        'client_estimation_notes' => 'riwayat penyesuaian estimasi proyek klien',
         'client_milestones' => 'penugasan tahapan proyek klien',
         'client_checklist_items' => 'item check progres proyek klien',
         'client_progress_updates' => 'pembaruan progres proyek klien',

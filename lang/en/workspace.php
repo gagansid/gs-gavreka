@@ -49,7 +49,7 @@ return [
     'open_client_projects' => 'View all client projects',
     'cp_active_projects' => 'Active Client Projects',
     'cp_total_projects_meta' => 'Total in your scope: :count project(s)',
-    'cp_awaiting_buyer' => 'Awaiting Buyer Review / Approval',
+    'cp_awaiting_buyer' => 'Awaiting Buyer Approval',
     'cp_awaiting_buyer_meta' => 'Estimations, addendums, or progress sign-offs',
     'cp_active_revisions' => 'Open Revisions',
     'cp_projects_in_revision_meta' => ':count project(s) in revision status',

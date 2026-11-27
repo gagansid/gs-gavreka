@@ -4,6 +4,7 @@ namespace App\Filament\Client\Resources;
 
 use App\Filament\Client\Resources\ClientPaymentResource\Pages\ListClientPayments;
 use App\Filament\Shared\BadgeColumn;
+use App\Filament\Shared\ResourceFields;
 use App\Models\ClientPaymentStatus;
 use App\Models\ClientPaymentTerm;
 use App\Models\ClientProject;
@@ -286,14 +287,16 @@ class ClientPaymentResource extends Resource
                     ];
                 }),
 
-            TextInput::make('transfer_amount')
-                ->label(__('client.transfer_amount'))
-                ->integer()
-                ->minValue(1)
-                ->default((int) $term->amount)
-                ->prefix(Money::prefix($term->currency))
-                ->required($isSelectedManual)
-                ->visible($isSelectedManual),
+            ResourceFields::money(
+                TextInput::make('transfer_amount')
+                    ->label(__('client.transfer_amount'))
+                    ->minValue(1)
+                    ->default((int) $term->amount)
+                    ->prefix(Money::prefix($term->currency))
+                    ->required($isSelectedManual)
+                    ->visible($isSelectedManual),
+                nullable: true,
+            ),
 
             DatePicker::make('transfer_date')
                 ->label(__('client.transfer_date'))

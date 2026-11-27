@@ -8,7 +8,7 @@
     $count = count($trend);
     $peak = max(1, ...array_map(fn ($day) => max($day['created'], $day['published']), $trend));
     $max = $peak <= 4 ? 4 : (int) (ceil($peak / 4) * 4);
-    [$w, $h, $left, $right, $top, $bottom] = [640, 200, 32, 72, 12, 26];
+    [$w, $h, $left, $right, $top, $bottom] = [640, 200, 32, 90, 12, 26];
     $x = fn (int $i) => $left + ($count > 1 ? $i * ($w - $left - $right) / ($count - 1) : ($w - $left - $right) / 2);
     $y = fn (int $value) => $top + ($h - $top - $bottom) * (1 - $value / $max);
     $points = fn (string $series) => collect($trend)->map(fn ($day, $i) => round($x($i), 1).','.round($y($day[$series]), 1))->join(' ');
@@ -63,7 +63,7 @@
                 @endif
             </header>
             <div class="gv-card-body">
-                <div class="gv-kpis">
+                <div class="gv-kpis gv-cp-kpis">
                     @if ($cp['projects'] !== null)
                         <a class="gv-kpi" {{ \Filament\Support\generate_href_html($cp['projects']['url']) }}>
                             <span class="gv-kpi-label">{{ __('workspace.cp_active_projects') }}</span>
@@ -220,8 +220,11 @@
                                 <span @class(['gv-chart-axis', 'gv-chart-x', 'gv-chart-x-minor' => $i !== 0 && $i !== $count - 1]) style="left: {{ round($x($i) / $w * 100, 2) }}%">{{ $day['label'] }}</span>
                             @endif
                         @endforeach
-                        <span class="gv-chart-label" style="top: {{ round($y($last['created']) / $h * 100, 2) }}%; left: {{ round(($w - $right + 6) / $w * 100, 2) }}%">{{ __('workspace.series_created') }} {{ $last['created'] }}</span>
-                        <span class="gv-chart-label" style="top: calc({{ round($y($last['published']) / $h * 100, 2) }}% + {{ $last['published'] === $last['created'] ? 14 : 0 }}px); left: {{ round(($w - $right + 6) / $w * 100, 2) }}%">{{ __('workspace.series_published') }} {{ $last['published'] }}</span>
+                        @php($sameEnd = $last['published'] === $last['created'])
+                        @php($createdOffset = $sameEnd && $last['created'] === 0 ? -14 : 0)
+                        @php($publishedOffset = $sameEnd && $last['published'] > 0 ? 14 : 0)
+                        <span class="gv-chart-label" style="top: calc({{ round($y($last['created']) / $h * 100, 2) }}% + {{ $createdOffset }}px); left: {{ round(($w - $right + 12) / $w * 100, 2) }}%">{{ __('workspace.series_created') }} {{ $last['created'] }}</span>
+                        <span class="gv-chart-label" style="top: calc({{ round($y($last['published']) / $h * 100, 2) }}% + {{ $publishedOffset }}px); left: {{ round(($w - $right + 12) / $w * 100, 2) }}%">{{ __('workspace.series_published') }} {{ $last['published'] }}</span>
                         <div class="gv-chart-tooltip" x-show="hover !== null" x-cloak x-bind:style="`left: ${({{ $left }} + (hover ?? 0) * {{ $step }}) / {{ $w }} * 100}%`">
                             <strong x-text="hover === null ? '' : days[hover].label"></strong>
                             <span><i class="gv-series-1"></i>{{ __('workspace.series_created') }} <b x-text="hover === null ? '' : days[hover].created"></b></span>
@@ -255,7 +258,7 @@
                         @foreach ($workflow['states'] as $state)
                             <li>
                                 <span class="gv-status-name"><x-ui.badge :label="$state['label']" :tone="$state['tone']" /></span>
-                                <span class="gv-status-bar" aria-hidden="true"><i class="gv-tone-{{ \App\Filament\Shared\Badge::tone($state['tone']) }}" style="width: {{ round($state['count'] / $totalVersions * 100, 1) }}%"></i></span>
+                                <span class="gv-status-bar" aria-hidden="true">@if ($state['count'] > 0)<i class="gv-tone-{{ \App\Filament\Shared\Badge::tone($state['tone']) }}" style="width: {{ round($state['count'] / $totalVersions * 100, 1) }}%"></i>@endif</span>
                                 <span class="gv-num">{{ $state['count'] }}</span>
                             </li>
                         @endforeach

@@ -190,16 +190,7 @@
     row-gap: 6px;
 }
 
-/* Checkbox "Ingat saya" sama dengan halaman masuk lain: kotak 16px radius 4px, garis abu */
-.fi-auth-shell .fi-checkbox-input {
-    border-radius: 4px;
-    box-shadow: inset 0 0 0 1px #c4c8cf;
-}
-
-.fi-auth-shell .fi-checkbox-input:checked {
-    box-shadow: none;
-}
-
+/* Label checkbox "Ingat saya" memakai bobot normal agar tidak bersaing dengan judul field */
 .fi-auth-shell .fi-fo-checkbox .fi-fo-field-label-content,
 .fi-auth-shell .fi-fo-field-label:has(.fi-checkbox-input) .fi-fo-field-label-content {
     font-weight: 400;
@@ -343,4 +334,623 @@
 .dark .fi-auth-shell .fi-checkbox-input:checked {
     background-color: var(--primary);
     border-color: var(--primary);
+}
+
+/* =====================================================================
+ * Buyer Invitation Onboarding (.gv-invite-shell)
+ * Aligns controls, prefix icons, select chevron spacing, and buttons with
+ * Filament Admin forms while keeping the shared auth split shell.
+ * ===================================================================== */
+.gv-invite-shell {
+    --control-h: 36px;
+}
+
+@media (max-width: 700px), (pointer: coarse) {
+    .gv-invite-shell {
+        --control-h: 42px;
+    }
+}
+
+@media (min-width: 900px) {
+    .gv-invite-shell .cashier-auth-inner {
+        grid-template-columns: minmax(0, 1fr) 448px;
+        max-width: 960px;
+    }
+}
+
+.gv-invite-shell .cashier-auth-card {
+    padding: 28px 30px 26px;
+}
+
+@media (max-width: 480px) {
+    .gv-invite-shell .cashier-auth-card {
+        padding: 22px 18px 20px;
+    }
+}
+
+.gv-invite-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 16px;
+}
+
+.gv-invite-eyebrow {
+    display: none;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 10px;
+    border: 1px solid rgb(45 66 130 / 0.14);
+    border-radius: 999px;
+    background: rgb(45 66 130 / 0.06);
+    color: var(--primary);
+    font-size: 11.5px;
+    font-weight: 600;
+    letter-spacing: 0.01em;
+}
+
+.gv-invite-eyebrow .fi-icon {
+    width: 14px;
+    height: 14px;
+}
+
+@media (min-width: 900px) {
+    .gv-invite-eyebrow {
+        display: inline-flex;
+    }
+}
+
+.gv-invite-lang {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+    margin-inline-start: auto;
+    padding: 2px;
+    border: 1px solid var(--field-border);
+    border-radius: var(--control-radius);
+    background: var(--bg-surface-secondary);
+}
+
+.gv-invite-lang a {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 30px;
+    height: 24px;
+    padding: 0 8px;
+    border-radius: 4px;
+    font-size: 11.5px;
+    font-weight: 600;
+    color: var(--site-muted);
+    text-decoration: none;
+    transition: background-color 120ms ease, color 120ms ease;
+}
+
+.gv-invite-lang a:hover:not(.is-active) {
+    color: var(--site-text);
+    background: rgb(30 38 51 / 0.05);
+}
+
+.gv-invite-lang a.is-active {
+    background: var(--primary-btn);
+    color: #ffffff;
+    box-shadow: 0 1px 2px rgb(15 23 42 / 0.14);
+}
+
+.gv-invite-shell .fi-simple-header {
+    margin-bottom: 18px;
+}
+
+.gv-invite-shell .fi-simple-header-subheading {
+    line-height: 1.5;
+}
+
+.gv-invite-form {
+    display: grid;
+    gap: 14px;
+}
+
+.gv-invite-field {
+    display: grid;
+    gap: 6px;
+}
+
+.gv-invite-label {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    font-size: 13px;
+    font-weight: 500;
+    line-height: 1.35;
+    color: var(--site-text);
+}
+
+.gv-invite-label-optional {
+    font-size: 11.5px;
+    font-weight: 400;
+    color: var(--text-muted);
+}
+
+/* Match Admin crisp white field surface & inset 1px border (stronger contrast than flat gray). */
+.fi-body .gv-invite-shell .fi-input-wrp {
+    --auth-field-bg: var(--bg-surface);
+    display: flex;
+    align-items: center;
+    min-height: var(--control-h);
+    border-radius: var(--control-radius);
+    background-color: var(--auth-field-bg);
+    box-shadow: inset 0 0 0 1px var(--field-border);
+    transition: box-shadow 120ms ease, background-color 120ms ease;
+}
+
+.fi-body .gv-invite-shell .fi-input-wrp:not(.fi-disabled):not(.fi-invalid):hover {
+    box-shadow: inset 0 0 0 1px var(--field-border-hover);
+}
+
+.fi-body .gv-invite-shell .fi-input-wrp:not(.fi-disabled):not(:has(.fi-icon-btn:focus)):focus-within {
+    --auth-field-bg: var(--bg-surface);
+    background-color: var(--auth-field-bg);
+    box-shadow: inset 0 0 0 1px var(--primary), 0 0 0 3px var(--field-focus-ring);
+}
+
+.fi-body .gv-invite-shell .fi-input-wrp.fi-invalid {
+    --auth-field-bg: color-mix(in srgb, #d63939 3%, var(--bg-surface));
+    background-color: var(--auth-field-bg);
+    box-shadow: inset 0 0 0 1px #d63939;
+}
+
+.fi-body .gv-invite-shell .fi-input-wrp.fi-invalid:not(.fi-disabled):not(:has(.fi-icon-btn:focus)):focus-within {
+    box-shadow: inset 0 0 0 1px #d63939, 0 0 0 3px rgb(214 57 57 / 0.14);
+}
+
+.fi-body .gv-invite-shell .fi-input-wrp.fi-disabled {
+    --auth-field-bg: #f4f6fa;
+    background-color: var(--auth-field-bg);
+    box-shadow: inset 0 0 0 1px #e2e6ee;
+}
+
+.gv-invite-shell .fi-input-wrp .fi-input-wrp-prefix {
+    display: flex;
+    align-items: center;
+    padding-inline: 12px 0;
+    border-width: 0;
+    flex: none;
+}
+
+.gv-invite-shell .fi-input-wrp .fi-input-wrp-prefix .fi-icon {
+    width: 16px;
+    height: 16px;
+    color: #8a94a6;
+    transition: color 120ms ease;
+}
+
+.gv-invite-shell .fi-input-wrp:not(.fi-disabled):focus-within .fi-input-wrp-prefix .fi-icon {
+    color: var(--primary);
+}
+
+.gv-invite-shell .fi-input-wrp.fi-invalid .fi-input-wrp-prefix .fi-icon {
+    color: #d63939;
+}
+
+.gv-invite-shell .fi-input-wrp .fi-input {
+    width: 100%;
+    height: calc(var(--control-h) - 2px);
+    min-height: 0;
+    margin-block: 1px;
+    padding: 0 12px 0 8px;
+    border: 0;
+    border-radius: calc(var(--control-radius) - 1px);
+    background: transparent;
+    color: var(--site-text);
+    font-size: var(--control-font);
+    line-height: var(--control-line);
+    outline: none;
+    box-shadow: none;
+}
+
+.gv-invite-shell .fi-input-wrp .fi-input::placeholder {
+    color: #9aa2b1;
+}
+
+.gv-invite-shell .fi-input-wrp.fi-disabled .fi-input {
+    color: var(--site-muted);
+    font-weight: 500;
+    cursor: default;
+}
+
+.gv-invite-verified-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    margin-inline-end: 8px;
+    padding: 2px 7px;
+    border-radius: 4px;
+    background: rgb(22 163 74 / 0.1);
+    color: #15803d;
+    font-size: 11px;
+    font-weight: 600;
+    white-space: nowrap;
+    flex: none;
+}
+
+.gv-invite-verified-pill .fi-icon {
+    width: 12px;
+    height: 12px;
+}
+
+/* Password reveal toggle matching Admin inputs (12px inset from right border) */
+.gv-invite-shell .fi-input-wrp .fi-input-wrp-actions {
+    display: flex;
+    align-items: center;
+    padding-inline-end: 6px;
+    flex: none;
+}
+
+.gv-invite-shell .fi-input-wrp .fi-input-wrp-actions .fi-icon-btn.gv-invite-eye-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 28px;
+    height: 28px;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    border-radius: 5px;
+    background: transparent;
+    color: #8a94a6;
+    cursor: pointer;
+    transition: color 120ms ease, background-color 120ms ease;
+}
+
+.gv-invite-shell .fi-input-wrp .fi-input-wrp-actions .fi-icon-btn.gv-invite-eye-btn:hover {
+    background: var(--primary-lt);
+    color: var(--primary);
+}
+
+.gv-invite-shell .fi-input-wrp .fi-input-wrp-actions .fi-icon-btn.gv-invite-eye-btn:focus-visible {
+    outline: 2px solid var(--primary);
+    outline-offset: 1px;
+}
+
+.gv-invite-shell .fi-input-wrp .fi-input-wrp-actions .fi-icon-btn.gv-invite-eye-btn .fi-icon {
+    width: 16px;
+    height: 16px;
+}
+
+.gv-invite-shell .fi-input-wrp .fi-input-wrp-actions .fi-icon-btn.gv-invite-eye-btn [data-eye-icon='show'],
+.gv-invite-shell .fi-input-wrp .fi-input-wrp-actions .fi-icon-btn.gv-invite-eye-btn [data-eye-icon='hide'] {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.gv-invite-shell .fi-input-wrp .fi-input-wrp-actions .fi-icon-btn.gv-invite-eye-btn [data-eye-icon='hide'] {
+    display: none;
+}
+
+.gv-invite-shell .fi-input-wrp .fi-input-wrp-actions .fi-icon-btn.gv-invite-eye-btn[aria-pressed='true'] [data-eye-icon='show'] {
+    display: none;
+}
+
+.gv-invite-shell .fi-input-wrp .fi-input-wrp-actions .fi-icon-btn.gv-invite-eye-btn[aria-pressed='true'] [data-eye-icon='hide'] {
+    display: inline-flex;
+}
+
+/* Subtle section divider between profile info & password setup */
+.gv-invite-divider {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin: 2px 0 -2px;
+    color: var(--text-muted);
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+}
+
+.gv-invite-divider::before,
+.gv-invite-divider::after {
+    content: '';
+    flex: 1;
+    height: 1px;
+    background: var(--border-color-light);
+}
+
+/* Live subtle password rule chips */
+.gv-invite-pw-rules {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 2px;
+}
+
+.gv-invite-pw-rule {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 2px 8px;
+    border-radius: 999px;
+    border: 1px solid var(--border-color);
+    background: var(--bg-surface-secondary);
+    color: var(--text-muted);
+    font-size: 11.5px;
+    font-weight: 500;
+    line-height: 1.4;
+    transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease;
+}
+
+.gv-invite-pw-rule .fi-icon {
+    width: 13px;
+    height: 13px;
+    opacity: 0.7;
+}
+
+.gv-invite-pw-rule.is-met {
+    border-color: rgb(22 163 74 / 0.28);
+    background: rgb(22 163 74 / 0.08);
+    color: #15803d;
+}
+
+.gv-invite-pw-rule.is-met .fi-icon {
+    opacity: 1;
+}
+
+.gv-invite-error {
+    display: flex;
+    align-items: flex-start;
+    gap: 5px;
+    font-size: 12px;
+    font-weight: 500;
+    line-height: 1.45;
+    color: #d12f2f;
+}
+
+.gv-invite-error .fi-icon {
+    width: 14px;
+    height: 14px;
+    margin-top: 1px;
+    flex: none;
+}
+
+.gv-invite-alert {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    padding: 11px 13px;
+    border-radius: var(--radius-lg);
+    border: 1px solid #fecaca;
+    background: #fef2f2;
+    color: #991b1b;
+    font-size: 12.5px;
+    line-height: 1.5;
+    margin-bottom: 14px;
+}
+
+.gv-invite-alert .fi-icon {
+    width: 16px;
+    height: 16px;
+    margin-top: 1px;
+    color: #d12f2f;
+    flex: none;
+}
+
+.gv-invite-info {
+    padding: 12px 14px;
+    border-radius: var(--radius-lg);
+    border: 1px solid #dbe4f0;
+    background: #f8fafc;
+    color: #334155;
+    font-size: 13px;
+    line-height: 1.55;
+}
+
+/* Primary & Secondary Buttons matching Filament Admin (.fi-btn) */
+.gv-invite-shell .gv-invite-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    width: 100%;
+    height: var(--control-h);
+    min-height: var(--control-h);
+    padding: 0 16px;
+    border-radius: var(--control-radius);
+    font-size: var(--button-font, var(--control-font));
+    font-weight: 600;
+    line-height: var(--control-line);
+    text-decoration: none;
+    cursor: pointer;
+    transition: background-color 120ms ease, border-color 120ms ease, box-shadow 120ms ease, transform 80ms ease;
+}
+
+.gv-invite-shell .gv-invite-btn .fi-icon {
+    width: 16px;
+    height: 16px;
+    flex: none;
+}
+
+.gv-invite-shell .fi-btn.gv-invite-btn-primary {
+    border: 1px solid rgb(0 0 0 / 0.08);
+    background-color: var(--primary-btn);
+    color: #ffffff;
+    box-shadow: 0 1px 2px rgb(15 23 42 / 0.16), inset 0 1px 0 rgb(255 255 255 / 0.14);
+}
+
+.gv-invite-shell .fi-btn.gv-invite-btn-primary .fi-icon {
+    color: #ffffff;
+}
+
+.gv-invite-shell .fi-btn.gv-invite-btn-primary:hover:not(:disabled) {
+    background-color: var(--primary-btn-hover);
+    box-shadow: 0 2px 6px rgb(45 66 130 / 0.24), inset 0 1px 0 rgb(255 255 255 / 0.16);
+}
+
+.gv-invite-shell .fi-btn.gv-invite-btn-primary:active:not(:disabled) {
+    transform: translateY(0.5px);
+}
+
+.gv-invite-shell .fi-btn.gv-invite-btn-primary:focus-visible {
+    outline: 2px solid var(--primary);
+    outline-offset: 2px;
+}
+
+.gv-invite-shell .fi-btn.gv-invite-btn-primary:disabled {
+    opacity: 0.7;
+    cursor: wait;
+}
+
+.gv-invite-shell .fi-btn.gv-invite-btn-secondary {
+    border: 1px solid var(--field-border);
+    background-color: var(--bg-surface);
+    color: var(--site-text);
+    box-shadow: 0 1px 2px rgb(15 23 42 / 0.04);
+}
+
+.gv-invite-shell .fi-btn.gv-invite-btn-secondary .fi-icon {
+    color: var(--site-muted);
+}
+
+.gv-invite-shell .fi-btn.gv-invite-btn-secondary:hover {
+    border-color: var(--field-border-hover);
+    background-color: var(--bg-surface-secondary);
+}
+
+.gv-invite-shell .fi-btn.gv-invite-btn-secondary:focus-visible {
+    outline: 2px solid var(--primary);
+    outline-offset: 2px;
+}
+
+.gv-invite-state-icon {
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    border-radius: 10px;
+    margin-bottom: 14px;
+    background: rgb(45 66 130 / 0.08);
+    color: var(--site-primary);
+}
+
+.gv-invite-state-icon.is-danger {
+    background: rgb(214 57 57 / 0.1);
+    color: #d12f2f;
+}
+
+.gv-invite-state-icon svg {
+    width: 22px;
+    height: 22px;
+}
+
+.gv-invite-meta {
+    display: grid;
+    gap: 8px;
+    padding: 12px 14px;
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-lg);
+    background: var(--bg-surface-secondary);
+    font-size: 13px;
+}
+
+.gv-invite-meta div {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+}
+
+.gv-invite-meta dt {
+    color: var(--site-muted);
+}
+
+.gv-invite-meta dd {
+    color: var(--site-text);
+    font-weight: 600;
+    text-align: right;
+    word-break: break-word;
+}
+
+/* Dark mode parity for Buyer Invitation Onboarding */
+.dark .gv-invite-eyebrow {
+    border-color: rgb(142 162 224 / 0.22);
+    background: rgb(142 162 224 / 0.12);
+    color: var(--primary);
+}
+
+.dark .gv-invite-lang {
+    border-color: var(--field-border);
+    background: var(--bg-surface-secondary);
+}
+
+.dark .gv-invite-lang a {
+    color: var(--text-muted);
+}
+
+.dark .gv-invite-lang a:hover:not(.is-active) {
+    color: var(--text);
+    background: rgb(255 255 255 / 0.06);
+}
+
+.dark .gv-invite-label {
+    color: var(--text);
+}
+
+.dark .fi-body .gv-invite-shell .fi-input-wrp {
+    --auth-field-bg: var(--bg-surface-secondary);
+    background-color: var(--auth-field-bg);
+    box-shadow: inset 0 0 0 1px var(--field-border);
+}
+
+.dark .fi-body .gv-invite-shell .fi-input-wrp:not(.fi-disabled):not(.fi-invalid):hover {
+    box-shadow: inset 0 0 0 1px var(--field-border-hover);
+}
+
+.dark .fi-body .gv-invite-shell .fi-input-wrp:not(.fi-disabled):not(:has(.fi-icon-btn:focus)):focus-within {
+    --auth-field-bg: var(--bg-surface);
+    background-color: var(--auth-field-bg);
+    box-shadow: inset 0 0 0 1px var(--primary), 0 0 0 3px var(--field-focus-ring);
+}
+
+.dark .fi-body .gv-invite-shell .fi-input-wrp.fi-disabled {
+    --auth-field-bg: rgb(148 163 204 / 0.06);
+    box-shadow: inset 0 0 0 1px var(--border-color);
+}
+
+.dark .gv-invite-shell .fi-input-wrp .fi-input {
+    color: var(--text);
+}
+
+.dark .gv-invite-shell .fi-input-wrp.fi-disabled .fi-input {
+    color: var(--text-muted);
+}
+
+.dark .gv-invite-verified-pill {
+    background: rgb(34 197 94 / 0.14);
+    color: #86efac;
+}
+
+.dark .gv-invite-pw-rule {
+    border-color: var(--border-color);
+    background: var(--bg-surface-secondary);
+    color: var(--text-muted);
+}
+
+.dark .gv-invite-pw-rule.is-met {
+    border-color: rgb(34 197 94 / 0.3);
+    background: rgb(34 197 94 / 0.14);
+    color: #86efac;
+}
+
+.dark .gv-invite-error {
+    color: #fca5a5;
+}
+
+.dark .gv-invite-meta dd {
+    color: var(--text);
+}
+
+.dark .gv-invite-shell .gv-invite-btn-secondary {
+    background-color: var(--bg-surface-secondary);
+    border-color: var(--field-border);
+    color: var(--text);
 }

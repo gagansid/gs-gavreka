@@ -49,7 +49,7 @@ return [
     'open_client_projects' => 'Lihat semua proyek klien',
     'cp_active_projects' => 'Proyek Klien Aktif',
     'cp_total_projects_meta' => 'Total dalam cakupan: :count proyek',
-    'cp_awaiting_buyer' => 'Menunggu Review / Approval Buyer',
+    'cp_awaiting_buyer' => 'Menunggu Approval Buyer',
     'cp_awaiting_buyer_meta' => 'Estimasi, addendum, atau check progres',
     'cp_active_revisions' => 'Revisi Aktif',
     'cp_projects_in_revision_meta' => ':count proyek sedang berstatus revisi',

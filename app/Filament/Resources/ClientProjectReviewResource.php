@@ -104,7 +104,7 @@ class ClientProjectReviewResource extends RecordResource
             ->heading(view('filament.table-heading', ['icon' => static::getNavigationIcon(), 'label' => static::getPluralModelLabel()]))
             ->columns([
                 TextColumn::make('project.code')
-                    ->label(__('admin.models.ClientProject'))
+                    ->label(__('client.project_label'))
                     ->weight(FontWeight::Medium)
                     ->description(fn (ClientProjectReview $record): ?string => $record->project?->title)
                     ->url(fn (ClientProjectReview $record): ?string => $record->project instanceof ClientProject

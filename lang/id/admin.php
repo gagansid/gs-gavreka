@@ -73,6 +73,7 @@ return [
     'restore' => 'Pulihkan',
     'force_delete' => 'Hapus permanen',
     'create_title' => 'Tambah :label',
+    'empty_create_hint' => 'Tambahkan :label baru untuk mulai.',
     'edit_title' => 'Edit :label',
     'view_title' => 'Detail :label',
     'delete_title' => 'Hapus :label',

@@ -151,6 +151,9 @@ class ClientProject extends BusinessModel
                     $addendum->forceDeletingParent = true;
                     $addendum->forceDelete();
                 }
+                foreach ($project->estimationNotes()->withTrashed()->get() as $estimationNote) {
+                    $estimationNote->forceDelete();
+                }
                 foreach ($project->buyerAccesses()->withTrashed()->get() as $access) {
                     $access->forceDelete();
                 }
@@ -216,6 +219,12 @@ class ClientProject extends BusinessModel
     public function addendums(): HasMany
     {
         return $this->hasMany(ClientProjectAddendum::class, 'client_project_id')
+            ->orderBy('created_at');
+    }
+
+    public function estimationNotes(): HasMany
+    {
+        return $this->hasMany(ClientProjectEstimationNote::class, 'client_project_id')
             ->orderBy('created_at');
     }
 

@@ -1,4 +1,5 @@
 @php
+    use App\Filament\Resources\ClientProjectResource;
     use App\Models\ClientProjectAddendum;
     use App\Support\Money;
 
@@ -94,13 +95,41 @@
             </div>
         @endif
 
-        @if (filled($record->estimation_adjustment_note) && $record->estimation_approved_at === null)
-            <div class="gv-notice gv-notice-warning" role="status">
-                <x-filament::icon icon="heroicon-o-chat-bubble-bottom-center-text" class="gv-notice-icon" />
-                <div>
-                    <strong>{{ __('client.buyer_adjustment_requested_title') }}</strong>
-                    <p>{{ $record->estimation_adjustment_note }}</p>
+        @if ($d['canViewFinancials'] && filled($record->estimation_adjustment_note) && $record->estimation_approved_at === null)
+            <div class="gv-notice gv-notice-warning gv-notice-with-actions" role="status">
+                <div class="gv-notice-lead">
+                    <x-filament::icon icon="heroicon-o-chat-bubble-bottom-center-text" class="gv-notice-icon" />
+                    <div>
+                        <strong>{{ __('client.buyer_adjustment_requested_title') }}</strong>
+                        <p>{{ $record->estimation_adjustment_note }}</p>
+                    </div>
                 </div>
+                @if ($d['canReplyEstimationAdjustment'] || $d['canEditProject'])
+                    <div class="gv-inline-actions">
+                        @if ($d['canEditProject'])
+                            <x-filament::button
+                                tag="a"
+                                :href="ClientProjectResource::getUrl('edit', ['record' => $record])"
+                                size="xs"
+                                color="gray"
+                                outlined
+                                icon="heroicon-o-pencil-square"
+                            >
+                                {{ __('client.edit_estimation_btn') }}
+                            </x-filament::button>
+                        @endif
+                        @if ($d['canReplyEstimationAdjustment'])
+                            <x-filament::button
+                                wire:click="mountAction('replyEstimationAdjustment')"
+                                size="xs"
+                                color="primary"
+                                icon="heroicon-o-paper-airplane"
+                            >
+                                {{ __('client.reply_estimation_adjustment_btn') }}
+                            </x-filament::button>
+                        @endif
+                    </div>
+                @endif
             </div>
         @endif
 
@@ -278,6 +307,11 @@
                                     </tfoot>
                                 </table>
                             </div>
+
+                            @include('filament.shared.estimation-adjustment-history', [
+                                'd' => $d,
+                                'canReply' => $d['canReplyEstimationAdjustment'],
+                            ])
                         </div>
                     </section>
 
@@ -358,25 +392,19 @@
                                                 @if ($d['canManageFinancials'])
                                                     <td class="gv-num">
                                                         @if ($addendum->isProposed())
-                                                            <div class="gv-inline-actions">
-                                                                <x-filament::button
-                                                                    wire:click="mountAction('editAddendum', { addendum: '{{ $addendum->id }}' })"
-                                                                    size="xs"
-                                                                    color="gray"
-                                                                    outlined
+                                                            <div class="gv-row-actions">
+                                                                <x-ui.row-action
                                                                     icon="heroicon-o-pencil-square"
-                                                                >
-                                                                    {{ __('admin.edit') }}
-                                                                </x-filament::button>
-                                                                <x-filament::button
-                                                                    wire:click="mountAction('deleteAddendum', { addendum: '{{ $addendum->id }}' })"
-                                                                    size="xs"
-                                                                    color="danger"
-                                                                    outlined
+                                                                    :label="__('admin.edit')"
+                                                                    tone="primary"
+                                                                    wire:click="mountAction('editAddendum', { addendum: '{{ $addendum->id }}' })"
+                                                                />
+                                                                <x-ui.row-action
                                                                     icon="heroicon-o-trash"
-                                                                >
-                                                                    {{ __('admin.delete') }}
-                                                                </x-filament::button>
+                                                                    :label="__('admin.delete')"
+                                                                    tone="danger"
+                                                                    wire:click="mountAction('deleteAddendum', { addendum: '{{ $addendum->id }}' })"
+                                                                />
                                                             </div>
                                                         @elseif ($addendum->isApproved())
                                                             <span class="gv-page-note">{{ __('client.locked_label') }}</span>
@@ -549,15 +577,14 @@
                                             @if ($d['canManageBuyers'])
                                                 <td class="gv-num">
                                                     @if ($access->isActiveAccess())
-                                                        <x-filament::button
-                                                            wire:click="mountAction('revokeBuyerAccess', { access: '{{ $access->id }}' })"
-                                                            size="xs"
-                                                            color="danger"
-                                                            outlined
-                                                            icon="heroicon-o-no-symbol"
-                                                        >
-                                                            {{ __('client.revoke_buyer_access') }}
-                                                        </x-filament::button>
+                                                        <div class="gv-row-actions">
+                                                            <x-ui.row-action
+                                                                icon="heroicon-o-no-symbol"
+                                                                :label="__('client.revoke_buyer_access')"
+                                                                tone="danger"
+                                                                wire:click="mountAction('revokeBuyerAccess', { access: '{{ $access->id }}' })"
+                                                            />
+                                                        </div>
                                                     @else
                                                         —
                                                     @endif

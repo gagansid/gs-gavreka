@@ -203,11 +203,16 @@ class ClientBuyerAndInviteTest extends TestCase
         $this->assertDatabaseHas('notifications', ['notifiable_id' => $admin->id]);
 
         // Buyer accesses Buyer Portal Dashboard & Profile cleanly with gs.POS theme & noindex.
-        $this->get('/client')
+        // Profile is accessible via top-right user menu only (no duplicate sidebar navigation item).
+        $dashboardResponse = $this->get('/client')
             ->assertOk()
             ->assertHeader('X-Robots-Tag', 'noindex, nofollow')
             ->assertSee('Andi Pratama')
             ->assertSee('Nusantara Tech');
+        $this->assertDoesNotMatchRegularExpression(
+            '/<nav[^>]*class="[^"]*fi-sidebar-nav[^"]*"[^>]*>[\s\S]*?\/client\/profile[\s\S]*?<\/nav>/',
+            $dashboardResponse->getContent(),
+        );
 
         $this->get('/client/profile')
             ->assertOk()
@@ -738,5 +743,83 @@ class ClientBuyerAndInviteTest extends TestCase
             ->assertNotified(__('client.invitation_revoked_notice'));
 
         $this->assertSame('revoked', $invitation->fresh('status')->status->code);
+    }
+
+    public function test_cannot_send_duplicate_invitation_to_same_buyer_on_same_project(): void
+    {
+        Mail::fake();
+        app(SiteSettings::class)->put('smtp_host', '', 'email');
+
+        $admin = $this->makeUser('Admin');
+        $buyerUser = $this->makeUser('Buyer', ['name' => 'Buyer Sama', 'email' => 'same.buyer@example.com']);
+        $profile = BuyerProfile::create(['user_id' => $buyerUser->id, 'company_name' => 'PT Sama']);
+
+        $this->actingAs($admin);
+        $projectA = ClientProject::create([
+            'buyer_profile_id' => $profile->id,
+            'title' => 'Proyek A',
+        ]);
+        $projectB = ClientProject::create([
+            'buyer_profile_id' => $profile->id,
+            'title' => 'Proyek B',
+        ]);
+
+        $service = app(ClientInvitationService::class);
+
+        // 1) First invitation for Buyer -> Project A succeeds.
+        $first = $service->createInvitation($admin, [
+            'email' => 'same.buyer@example.com',
+            'buyer_name' => 'Buyer Sama',
+            'locale' => 'id',
+            'client_project_id' => $projectA->id,
+        ]);
+
+        // 2) Second pending invitation for SAME Buyer -> SAME Project A (even uppercase email) is blocked!
+        try {
+            $service->createInvitation($admin, [
+                'email' => 'SAME.BUYER@example.com',
+                'buyer_name' => 'Buyer Sama',
+                'locale' => 'id',
+                'client_project_id' => $projectA->id,
+            ]);
+            $this->fail('Duplicate pending invitation for the same buyer and project must be rejected.');
+        } catch (ValidationException $e) {
+            $this->assertSame(__('client.invite_pending_already_exists_for_project'), $e->errors()['email'][0]);
+        }
+
+        // 3) Buyer accepts invitation to Project A -> active membership exists.
+        $token = basename((string) parse_url($first['plain_url'], PHP_URL_PATH));
+        $service->acceptExistingBuyer($token, $buyerUser);
+
+        // 4) Inviting SAME Buyer again to Project A after acceptance is blocked!
+        try {
+            $service->createInvitation($admin, [
+                'email' => 'same.buyer@example.com',
+                'buyer_name' => 'Buyer Sama',
+                'locale' => 'id',
+                'client_project_id' => $projectA->id,
+            ]);
+            $this->fail('Inviting a buyer who already has active access to the project must be rejected.');
+        } catch (ValidationException $e) {
+            $this->assertSame(__('client.invite_buyer_already_in_project'), $e->errors()['email'][0]);
+        }
+
+        // 5) Inviting SAME Buyer to a DIFFERENT Project B succeeds!
+        $forProjectB = $service->createInvitation($admin, [
+            'email' => 'same.buyer@example.com',
+            'buyer_name' => 'Buyer Sama',
+            'locale' => 'id',
+            'client_project_id' => $projectB->id,
+        ]);
+        $this->assertSame($projectB->id, $forProjectB['invitation']->client_project_id);
+
+        // 6) Inviting a DIFFERENT stakeholder email to Project A succeeds!
+        $secondStakeholder = $service->createInvitation($admin, [
+            'email' => 'finance.stakeholder@example.com',
+            'buyer_name' => 'Finance Stakeholder',
+            'locale' => 'id',
+            'client_project_id' => $projectA->id,
+        ]);
+        $this->assertSame($projectA->id, $secondStakeholder['invitation']->client_project_id);
     }
 }

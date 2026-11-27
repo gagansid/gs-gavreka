@@ -860,12 +860,6 @@
     background-color: var(--bg-surface);
 }
 
-/* Filter checkbox (mis. "Stok habis") sejajar dengan baris input, bukan dengan label */
-.fi-ta-ctn .gs-ta-filters-collapsible .fi-grid-col:has(.fi-checkbox-input) {
-    align-self: end;
-    padding-bottom: 7px;
-}
-
 /* HP: baris 1 = judul + tombol tambah, baris 2 = pencarian & tombol ikon */
 @media (max-width: 40rem) {
     .fi-ta-ctn .fi-ta-header > .fi-ta-actions {
@@ -1309,6 +1303,17 @@
     font-size: var(--control-font);
 }
 
+.fi-dropdown-list-item:not(.fi-disabled):not([disabled]):not([aria-disabled='true']),
+.fi-dropdown-list-item:not(.fi-disabled):not([disabled]):not([aria-disabled='true']) * {
+    cursor: pointer;
+}
+
+.fi-dropdown-list-item.fi-disabled,
+.fi-dropdown-list-item[disabled],
+.fi-dropdown-list-item[aria-disabled='true'] {
+    cursor: not-allowed;
+}
+
 .fi-dropdown-list-item .fi-dropdown-list-item-label {
     font-size: var(--control-font);
 }
@@ -1679,6 +1684,14 @@ select.fi-select-input {
     line-height: 18px;
 }
 
+select.fi-select-input:not(:disabled) {
+    cursor: pointer;
+}
+
+select.fi-select-input:disabled {
+    cursor: not-allowed;
+}
+
 /* Select bersearch (JS): wadah & tombol pemicu setinggi kontrol (bawaan min-height 36px) */
 .fi-select-input > div,
 .fi-select-input div[x-ref="select"] {
@@ -1692,6 +1705,37 @@ select.fi-select-input {
     border-radius: var(--control-radius);
     font-size: var(--control-font);
     line-height: var(--control-line);
+}
+
+.fi-select-input .fi-select-input-ctn:not(.fi-disabled),
+.fi-select-input .fi-select-input-btn:not(:disabled),
+.fi-select-input .fi-select-input-btn:not(:disabled) *,
+.fi-select-input .fi-select-input-value-remove-btn:not(:disabled),
+.fi-select-input .fi-select-input-value-remove-btn:not(:disabled) *,
+.fi-select-input .fi-badge-delete-btn:not(:disabled),
+.fi-select-input .fi-badge-delete-btn:not(:disabled) *,
+.fi-select-input .fi-select-input-option:not(.fi-disabled):not([aria-disabled='true']),
+.fi-select-input .fi-select-input-option:not(.fi-disabled):not([aria-disabled='true']) * {
+    cursor: pointer;
+}
+
+.fi-select-input .fi-select-input-search-ctn,
+.fi-select-input .fi-dropdown-header,
+.fi-select-input .fi-select-input-message,
+.fi-select-input .fi-select-input-max-items-message {
+    cursor: default;
+}
+
+.fi-select-input .fi-select-input-search-ctn .fi-input {
+    cursor: text;
+}
+
+.fi-select-input .fi-select-input-ctn.fi-disabled,
+.fi-select-input .fi-select-input-btn:disabled,
+.fi-select-input .fi-select-input-btn:disabled *,
+.fi-select-input .fi-select-input-option.fi-disabled,
+.fi-select-input .fi-select-input-option[aria-disabled='true'] {
+    cursor: not-allowed;
 }
 
 /* Single selects stay one line; multiple-value controls grow without clipping chips. */
@@ -1753,6 +1797,97 @@ select.fi-select-input {
     color: var(--text-muted);
     font-size: 12px;
     line-height: 16px;
+}
+
+/* Checkbox & toggle: garis tepi tegas, kursor pointer pada kontrol aktif, serta rata tengah dengan label dan input sejajar. */
+input[type='checkbox'].fi-checkbox-input {
+    border-radius: 4px;
+    box-shadow: inset 0 0 0 1px var(--field-border-hover);
+    cursor: pointer;
+    transition: background-color 120ms, box-shadow 120ms, border-color 120ms;
+}
+
+input[type='checkbox'].fi-checkbox-input:hover:not(:disabled):not(:checked):not(:indeterminate) {
+    box-shadow: inset 0 0 0 1px var(--primary);
+}
+
+input[type='checkbox'].fi-checkbox-input.fi-invalid:not(:checked):not(:indeterminate) {
+    box-shadow: inset 0 0 0 1px #d63939;
+}
+
+input[type='checkbox'].fi-checkbox-input:checked,
+input[type='checkbox'].fi-checkbox-input:indeterminate {
+    box-shadow: none;
+}
+
+input[type='checkbox'].fi-checkbox-input:disabled {
+    cursor: not-allowed;
+    opacity: 0.65;
+}
+
+.fi-fo-field .fi-fo-field-label:has(> :is(.fi-checkbox-input, .fi-toggle)),
+.fi-fo-checkbox-list .fi-fo-checkbox-list-option {
+    align-items: center;
+    column-gap: 8px;
+    cursor: pointer;
+}
+
+.fi-fo-field .fi-fo-field-label > :is(.fi-checkbox-input, .fi-toggle),
+.fi-fo-checkbox-list .fi-fo-checkbox-list-option .fi-checkbox-input {
+    margin: 0;
+}
+
+.fi-fo-field .fi-fo-field-label:has(> :is(.fi-checkbox-input:disabled, .fi-toggle:disabled)),
+.fi-fo-checkbox-list .fi-fo-checkbox-list-option:has(.fi-checkbox-input:disabled),
+.fi-toggle:disabled,
+.fi-toggle[disabled] {
+    cursor: not-allowed;
+}
+
+/* Samakan kontras toggle dengan tombol utama dan checkbox (Filament default memakai primary-400 pucat). */
+.fi-toggle.fi-toggle-on.fi-color-primary,
+.dark .fi-toggle.fi-toggle-on.fi-color-primary {
+    background-color: var(--primary-btn);
+}
+
+.fi-toggle.fi-toggle-off:not(.fi-color),
+.dark .fi-toggle.fi-toggle-off:not(.fi-color) {
+    background-color: var(--field-border-hover);
+}
+
+.fi-toggle:not(:disabled):hover {
+    filter: brightness(0.95);
+}
+
+.dark .fi-toggle:not(:disabled):hover {
+    filter: brightness(1.08);
+}
+
+.fi-toggle:disabled,
+.fi-toggle[disabled] {
+    opacity: 0.52;
+}
+
+.fi-fo-field .fi-fo-field-label:has(> :is(.fi-checkbox-input:disabled, .fi-toggle:disabled)) .fi-fo-field-label-content {
+    color: var(--text-muted);
+}
+
+/* Tinggi baris kontrol agar toggle/checkbox sejajar vertikal dengan input pada grid form/modal/filter. */
+.fi-section-content .fi-fo-field-label:has(> :is(.fi-checkbox-input, .fi-toggle)),
+.fi-modal-content .fi-fo-field-label:has(> :is(.fi-checkbox-input, .fi-toggle)),
+.fi-ta-filters .fi-fo-field-label:has(> :is(.fi-checkbox-input, .fi-toggle)) {
+    min-height: var(--control-h);
+}
+
+.fi-grid-col:has(> .fi-sc-component > .fi-fo-field > .fi-fo-field-label-col .fi-fo-field-label > :is(.fi-checkbox-input, .fi-toggle)):not(:has(.fi-sc-text)) {
+    align-self: end;
+}
+
+@media (min-width: 40rem) {
+    .fi-grid-col:has(> .fi-sc-component > .fi-fo-field > .fi-fo-field-content-col)
+        + .fi-grid-col:not([style*='1 / -1']):has(> .fi-sc-component > .fi-fo-field > .fi-fo-field-label-col .fi-fo-field-label > :is(.fi-checkbox-input, .fi-toggle)):has(.fi-sc-text) {
+        padding-top: 24px;
+    }
 }
 
 /* ---------- Badge: kotak radius 6px, latar tint lembut + garis tipis (badge.md) ---------- */

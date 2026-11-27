@@ -73,6 +73,7 @@ return [
     'restore' => 'Restore',
     'force_delete' => 'Delete permanently',
     'create_title' => 'Add :label',
+    'empty_create_hint' => 'Add a new :label to get started.',
     'edit_title' => 'Edit :label',
     'view_title' => ':label details',
     'delete_title' => 'Delete :label',

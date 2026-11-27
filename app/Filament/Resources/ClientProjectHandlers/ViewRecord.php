@@ -7,6 +7,7 @@ use App\Filament\Resources\ClientInvitationResource;
 use App\Filament\Resources\ClientPaymentTermResource;
 use App\Filament\Resources\ClientProjectResource;
 use App\Filament\Shared\Concerns\HasIconBreadcrumbs;
+use App\Filament\Shared\ResourceFields;
 use App\Filament\Shared\ResourceTable;
 use App\Models\ClientChecklistItem;
 use App\Models\ClientMilestone;
@@ -38,6 +39,7 @@ use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\FileUpload;
 use Filament\Forms\Components\MarkdownEditor;
 use Filament\Forms\Components\Repeater;
+use Filament\Forms\Components\Repeater\TableColumn;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
@@ -47,6 +49,7 @@ use Filament\Resources\Pages\ViewRecord as BaseViewRecord;
 use Filament\Schemas\Components\Component;
 use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Components\Utilities\Set;
+use Filament\Support\Enums\Alignment;
 use Filament\Support\Enums\Width;
 use Filament\Support\Icons\Heroicon;
 use Illuminate\Contracts\Support\Htmlable;
@@ -229,6 +232,7 @@ class ViewRecord extends BaseViewRecord
 
         $items = $canViewFinancials ? $record->items()->get() : collect();
         $addendums = $canViewFinancials ? $record->addendums()->with('decider')->get() : collect();
+        $estimationNotes = $canViewFinancials ? $record->estimationNotes()->with('author')->get() : collect();
         $subtotalItems = $canViewFinancials ? (int) $items->sum('subtotal') : 0;
         $discount = $canViewFinancials ? max(0, (int) $record->discount_amount) : 0;
         $afterDiscount = $canViewFinancials && $items->isNotEmpty() ? max(0, $subtotalItems - $discount) : 0;
@@ -286,6 +290,7 @@ class ViewRecord extends BaseViewRecord
             ->merge($progressUpdates->pluck('author'))
             ->merge($publicComments->pluck('author'))
             ->merge($internalNotes->pluck('author'))
+            ->merge($estimationNotes->pluck('author'))
             ->filter(fn (mixed $u): bool => $u instanceof User)
             ->unique('id');
         foreach ($authors as $author) {
@@ -339,6 +344,8 @@ class ViewRecord extends BaseViewRecord
             'scopeHtml' => filled($record->scope_markdown) ? ContentRenderer::render($record->scope_markdown) : null,
             'canViewFinancials' => $canViewFinancials,
             'canManageFinancials' => $canManageFinancials && ! $record->trashed() && ! in_array($record->status?->code, ['cancelled', 'completed'], true),
+            'canEditProject' => ! $record->trashed() && ClientProjectResource::canEdit($record),
+            'canReplyEstimationAdjustment' => $canManageFinancials && ! $record->trashed() && $record->hasPendingEstimationForBuyer(),
             'canAssignTeam' => $canAssignTeam && ! $record->trashed(),
             'canManageBuyers' => $canManageBuyers && ! $record->trashed(),
             'canInviteBuyer' => $canInviteBuyer && ! $record->trashed() && $record->status?->code !== 'cancelled',
@@ -373,6 +380,7 @@ class ViewRecord extends BaseViewRecord
             'invitations' => $record->invitations()->with('status')->latest('created_at')->get(),
             'items' => $items,
             'addendums' => $addendums,
+            'estimationNotes' => $estimationNotes,
             'subtotalItems' => $subtotalItems,
             'discountAmount' => $discount,
             'taxAmount' => $taxAmount,
@@ -503,6 +511,30 @@ class ViewRecord extends BaseViewRecord
                 $record = $this->getRecord();
                 $buyerUser = $record->buyerProfile?->user;
 
+                $primaryAlreadyJoinedOrInvited = false;
+                if ($buyerUser instanceof User) {
+                    $primaryAlreadyJoinedOrInvited = $record->buyerAccesses()
+                        ->where('user_id', $buyerUser->id)
+                        ->whereNotNull('accepted_at')
+                        ->whereNull('revoked_at')
+                        ->exists()
+                        || $record->invitations()
+                            ->whereRaw('LOWER(email) = ?', [mb_strtolower($buyerUser->email)])
+                            ->whereHas('status', fn ($q) => $q->where('code', 'pending'))
+                            ->where('expires_at', '>', now('UTC'))
+                            ->exists();
+                }
+
+                if ($primaryAlreadyJoinedOrInvited) {
+                    return [
+                        'email' => '',
+                        'buyer_name' => '',
+                        'company_name' => $record->buyerProfile?->company_name ?? '',
+                        'job_title' => '',
+                        'locale' => $buyerUser?->locale ?: Locales::default(),
+                    ];
+                }
+
                 return [
                     'email' => $buyerUser?->email ?? '',
                     'buyer_name' => $buyerUser?->name ?? '',
@@ -551,6 +583,66 @@ class ViewRecord extends BaseViewRecord
                 }
             })
             ->registerModalActions([ClientInvitationResource::makeShowInvitationLinkAction()]);
+    }
+
+    public function replyEstimationAdjustmentAction(): Action
+    {
+        return Action::make('replyEstimationAdjustment')
+            ->label(__('client.reply_estimation_adjustment_btn'))
+            ->icon(Heroicon::OutlinedPaperAirplane)
+            ->color('primary')
+            ->visible(function (): bool {
+                /** @var ClientProject $record */
+                $record = $this->getRecord();
+
+                return ! $record->trashed()
+                    && $record->hasPendingEstimationForBuyer()
+                    && Gate::allows('manageFinancials', $record);
+            })
+            ->modalWidth(Width::Large)
+            ->modalIcon(Heroicon::OutlinedChatBubbleLeftRight)
+            ->modalHeading(__('client.reply_estimation_adjustment_heading'))
+            ->modalDescription(function (): string {
+                /** @var ClientProject $record */
+                $record = $this->getRecord();
+
+                return __('client.reply_estimation_adjustment_desc', [
+                    'amount' => Money::format((int) $record->active_total_amount, $record->currency),
+                ]);
+            })
+            ->modalSubmitActionLabel(__('client.send_estimation_reply_btn'))
+            ->schema([
+                Textarea::make('reply')
+                    ->label(__('client.estimation_reply_label'))
+                    ->required()
+                    ->minLength(3)
+                    ->maxLength(2000)
+                    ->rows(4)
+                    ->placeholder(__('client.estimation_reply_placeholder'))
+                    ->helperText(__('client.estimation_reply_help')),
+            ])
+            ->action(function (array $data): void {
+                try {
+                    /** @var ClientProject $record */
+                    $record = $this->getRecord();
+                    /** @var User $actor */
+                    $actor = auth()->user();
+
+                    app(ClientProjectWorkflow::class)->replyEstimationAdjustment(
+                        $record,
+                        $actor,
+                        (string) ($data['reply'] ?? ''),
+                    );
+                    $this->record = $record->fresh();
+
+                    Notification::make()
+                        ->success()
+                        ->title(__('client.estimation_reply_sent_notice'))
+                        ->send();
+                } catch (ValidationException $e) {
+                    $this->rethrowMappedModalValidation($e);
+                }
+            });
     }
 
     public function proposeAddendumAction(): Action
@@ -616,7 +708,7 @@ class ViewRecord extends BaseViewRecord
                     $addendum->update([
                         'title' => trim((string) $data['title']),
                         'description' => trim((string) $data['description']),
-                        'amount_delta' => (int) $data['amount_delta'],
+                        'amount_delta' => Money::parseInput($data['amount_delta'] ?? 0, allowNegative: true),
                         'days_delta' => (int) ($data['days_delta'] ?? 0),
                     ]);
                     $this->record = $record->fresh();
@@ -694,6 +786,13 @@ class ViewRecord extends BaseViewRecord
             ->schema([
                 Repeater::make('assignees_repeater')
                     ->label(__('client.project_assignees'))
+                    ->hiddenLabel()
+                    ->compact()
+                    ->table([
+                        TableColumn::make(__('client.team_member'))->markAsRequired(),
+                        TableColumn::make(__('client.project_role_label'))->width('220px'),
+                        TableColumn::make(__('client.lead_pic'))->width('104px')->alignment(Alignment::Center),
+                    ])
                     ->schema([
                         Select::make('user_id')
                             ->label(__('client.team_member'))
@@ -710,8 +809,8 @@ class ViewRecord extends BaseViewRecord
                             ->label(__('client.lead_pic'))
                             ->default(false),
                     ])
-                    ->columns(['default' => 1, 'md' => 3])
                     ->addActionLabel(__('client.add_team_member'))
+                    ->addActionAlignment(Alignment::Start)
                     ->reorderable(false)
                     ->minItems(1),
             ])
@@ -1432,26 +1531,29 @@ class ViewRecord extends BaseViewRecord
                 ->step('0.01')
                 ->suffix('%')
                 ->live(onBlur: true)
+                ->extraInputAttributes(['class' => 'gv-num-input'])
                 ->afterStateUpdated(function (?string $state, Set $set) use ($record): void {
                     if (! is_numeric($state) || (int) $record->active_total_amount <= 0) {
                         return;
                     }
                     $calculated = (int) round((int) $record->active_total_amount * (float) $state / 100);
                     if ($calculated > 0) {
-                        $set('amount', $calculated);
+                        $set('amount', Money::formatInput($calculated));
                     }
                 })
                 ->helperText(__('client.term_percentage_help')),
-            TextInput::make('amount')
-                ->label(__('client.term_amount'))
-                ->integer()
-                ->minValue(1)
-                ->required()
-                ->prefix(Money::prefix($record->currency))
-                ->helperText(__('client.term_unbilled_remaining_help', [
-                    'remaining' => Money::format($summary['unbilled_total'], $record->currency),
-                    'total' => Money::format((int) $record->active_total_amount, $record->currency),
-                ])),
+            ResourceFields::money(
+                TextInput::make('amount')
+                    ->label(__('client.term_amount'))
+                    ->minValue(1)
+                    ->required()
+                    ->prefix(Money::prefix($record->currency))
+                    ->helperText(__('client.term_unbilled_remaining_help', [
+                        'remaining' => Money::format($summary['unbilled_total'], $record->currency),
+                        'total' => Money::format((int) $record->active_total_amount, $record->currency),
+                    ])),
+                nullable: true,
+            ),
             DatePicker::make('due_date')
                 ->label(__('client.due_date'))
                 ->displayFormat($dateFormat),
@@ -1679,13 +1781,15 @@ class ViewRecord extends BaseViewRecord
                 ->required()
                 ->rows(4)
                 ->maxLength(5000),
-            TextInput::make('amount_delta')
-                ->label(__('client.amount_delta'))
-                ->integer()
-                ->required()
-                ->default(0)
-                ->prefix(Money::prefix($record->currency))
-                ->helperText(__('client.amount_delta_help')),
+            ResourceFields::money(
+                TextInput::make('amount_delta')
+                    ->label(__('client.amount_delta'))
+                    ->required()
+                    ->default(0)
+                    ->prefix(Money::prefix($record->currency))
+                    ->helperText(__('client.amount_delta_help')),
+                allowNegative: true,
+            ),
             TextInput::make('days_delta')
                 ->label(__('client.days_delta'))
                 ->integer()

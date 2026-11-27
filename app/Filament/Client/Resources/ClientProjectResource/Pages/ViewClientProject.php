@@ -14,6 +14,7 @@ use App\Models\ClientProgressComment;
 use App\Models\ClientProgressUpdate;
 use App\Models\ClientProject;
 use App\Models\ClientProjectAddendum;
+use App\Models\ClientProjectEstimationNote;
 use App\Models\ClientProjectReview;
 use App\Models\ClientProjectStatus;
 use App\Models\User;
@@ -170,6 +171,14 @@ class ViewClientProject extends ViewRecord
             ->where('status', ClientProjectAddendum::STATUS_PROPOSED)
             ->values();
 
+        $estimationNotes = $record->estimationNotes()
+            ->with(['author' => fn ($q) => $q->select(['users.id', 'users.name'])])
+            ->get(['id', 'client_project_id', 'author_id', 'kind', 'body', 'amount_snapshot', 'currency', 'created_at']);
+
+        $latestAdminEstimationReply = $estimationNotes
+            ->where('kind', ClientProjectEstimationNote::KIND_ADMIN_REPLY)
+            ->last();
+
         $assignees = $record->assignees
             ->sortByDesc(fn (User $member): int => (int) ($member->pivot?->is_primary ?? false))
             ->values();
@@ -308,6 +317,7 @@ class ViewClientProject extends ViewRecord
             ->merge($progressUpdates->pluck('author'))
             ->merge($progressUpdates->flatMap(fn (ClientProgressUpdate $u) => $u->comments->pluck('author')))
             ->merge($visibleFiles->pluck('uploader'))
+            ->merge($estimationNotes->pluck('author'))
             ->filter(fn (mixed $u): bool => $u instanceof User)
             ->unique('id');
         foreach ($authors as $author) {
@@ -335,6 +345,8 @@ class ViewClientProject extends ViewRecord
             'items' => $items,
             'addendums' => $addendums,
             'proposedAddendums' => $proposedAddendums,
+            'estimationNotes' => $estimationNotes,
+            'latestAdminEstimationReply' => $latestAdminEstimationReply,
             'hasPendingEstimation' => $record->hasPendingEstimationForBuyer(),
             'subtotalItems' => $subtotalItems,
             'discountAmount' => $discountAmount,

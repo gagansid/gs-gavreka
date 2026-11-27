@@ -17,6 +17,7 @@ use App\Models\ClientProgressComment;
 use App\Models\ClientProgressUpdate;
 use App\Models\ClientProject;
 use App\Models\ClientProjectAddendum;
+use App\Models\ClientProjectEstimationNote;
 use App\Models\ClientProjectReview;
 use App\Models\User;
 use App\Support\Locales;
@@ -55,6 +56,8 @@ class ClientNotifier
 
     public const EVENT_ESTIMATION_ADJUSTMENT_REQUESTED = 'estimation.adjustment_requested';
 
+    public const EVENT_ESTIMATION_ADJUSTMENT_REPLIED = 'estimation.adjustment_replied';
+
     public const EVENT_ADDENDUM_PROPOSED = 'addendum.proposed';
 
     public const EVENT_ADDENDUM_DECIDED = 'addendum.decided';
@@ -90,6 +93,7 @@ class ClientNotifier
         self::EVENT_ESTIMATION_SENT => 'client_notify_email_estimation',
         self::EVENT_ESTIMATION_APPROVED => 'client_notify_email_estimation',
         self::EVENT_ESTIMATION_ADJUSTMENT_REQUESTED => 'client_notify_email_estimation',
+        self::EVENT_ESTIMATION_ADJUSTMENT_REPLIED => 'client_notify_email_estimation',
         self::EVENT_ADDENDUM_PROPOSED => 'client_notify_email_estimation',
         self::EVENT_ADDENDUM_DECIDED => 'client_notify_email_estimation',
         self::EVENT_PROGRESS_POSTED => 'client_notify_email_progress',
@@ -450,6 +454,7 @@ class ClientNotifier
     public function notifyEstimationAdjustmentRequested(ClientProject $project, User $buyer, string $note): void
     {
         $project->loadMissing(['assignees', 'creator']);
+        $excerpt = Str::limit($note, 180);
 
         $this->dispatchToUsers(
             recipients: $this->projectLeadAndCreatorRecipients($project),
@@ -465,12 +470,74 @@ class ClientNotifier
                     'code' => $project->code,
                     'title' => $project->title,
                     'buyer' => $buyer->name,
-                ], $locale),
+                ], $locale).' — "'.$excerpt.'"',
                 'cta_label' => __('client.mail_cta_open_project_admin', [], $locale),
                 'meta' => [
                     __('client.project_code', [], $locale) => $project->code,
                     __('client.buyer_name', [], $locale) => $buyer->name,
                     __('client.adjustment_note', [], $locale) => Str::limit($note, 300),
+                ],
+            ],
+        );
+    }
+
+    /**
+     * Event 7b: `estimation.adjustment_replied`.
+     */
+    public function notifyEstimationAdjustmentReplied(
+        ClientProject $project,
+        ClientProjectEstimationNote $reply,
+        User $actor,
+    ): void {
+        $project->loadMissing(['status', 'assignees', 'buyerAccesses.user']);
+        $excerpt = Str::limit($reply->body, 180);
+        $amountFormatted = Money::format((int) $project->active_total_amount, $project->currency);
+
+        if ((bool) $project->status?->is_visible_to_buyer) {
+            $this->dispatchToUsers(
+                recipients: $this->activeProjectBuyers($project),
+                eventCode: self::EVENT_ESTIMATION_ADJUSTMENT_REPLIED,
+                surface: 'client',
+                actor: $actor,
+                project: $project,
+                tone: 'info',
+                ctaUrl: $this->clientProjectUrl($project, 'overview'),
+                payloadBuilder: fn (string $locale): array => [
+                    'title' => __('client.notify_estimation_adjustment_replied_title', [], $locale),
+                    'body' => __('client.notify_estimation_adjustment_replied_body', [
+                        'code' => $project->code,
+                        'title' => $project->title,
+                        'actor' => $actor->name,
+                        'amount' => $amountFormatted,
+                    ], $locale).' — "'.$excerpt.'"',
+                    'cta_label' => __('client.review_estimation_cta', [], $locale),
+                    'meta' => [
+                        __('client.project_code', [], $locale) => $project->code,
+                        __('client.active_total_amount', [], $locale) => $amountFormatted,
+                        __('client.estimation_reply_label', [], $locale) => Str::limit($reply->body, 300),
+                    ],
+                ],
+            );
+        }
+
+        $this->ccLeadOnCollaboratorAction(
+            project: $project,
+            actor: $actor,
+            eventCode: self::EVENT_ESTIMATION_ADJUSTMENT_REPLIED,
+            tone: 'info',
+            tab: 'overview',
+            payloadBuilder: fn (string $locale): array => [
+                'title' => __('client.notify_estimation_adjustment_replied_title', [], $locale),
+                'body' => __('client.notify_collaborator_estimation_replied_body', [
+                    'code' => $project->code,
+                    'title' => $project->title,
+                    'actor' => $actor->name,
+                ], $locale).' — "'.$excerpt.'"',
+                'cta_label' => __('client.mail_cta_open_project_admin', [], $locale),
+                'meta' => [
+                    __('client.project_code', [], $locale) => $project->code,
+                    __('client.active_total_amount', [], $locale) => $amountFormatted,
+                    __('client.estimation_reply_label', [], $locale) => Str::limit($reply->body, 300),
                 ],
             ],
         );
@@ -1477,7 +1544,8 @@ class ClientNotifier
                         default => $notification->info(),
                     };
 
-                    $notification->sendToDatabase($recipient);
+                    // Deliver synchronously so bell notifications appear immediately without a queue daemon.
+                    $recipient->notifyNow($notification->toDatabase());
                     $anyDispatched = true;
 
                     if ($hasLogTable) {
@@ -1544,6 +1612,7 @@ class ClientNotifier
                         : $title.' — '.$brand;
 
                     try {
+                        MailRuntimeConfig::apply($this->settings);
                         Mail::to($recipient->email)->send(new ClientEventMail(
                             eventCode: $eventCode,
                             locale: $locale,

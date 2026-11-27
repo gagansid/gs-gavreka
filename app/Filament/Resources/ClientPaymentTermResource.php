@@ -4,6 +4,7 @@ namespace App\Filament\Resources;
 
 use App\Filament\Shared\BadgeColumn;
 use App\Filament\Shared\RecordResource;
+use App\Filament\Shared\ResourceFields;
 use App\Filament\Shared\ResourceTable;
 use App\Models\ClientMilestone;
 use App\Models\ClientPaymentStatus;
@@ -122,7 +123,7 @@ class ClientPaymentTermResource extends RecordResource
                 ->columnSpanFull()
                 ->schema([
                     Select::make('client_project_id')
-                        ->label(__('admin.models.ClientProject'))
+                        ->label(__('client.project_label'))
                         ->options(fn (?ClientPaymentTerm $record): array => self::accessibleProjectOptions($record?->client_project_id))
                         ->searchable()
                         ->required()
@@ -164,6 +165,7 @@ class ClientPaymentTermResource extends RecordResource
                         ->step('0.01')
                         ->suffix('%')
                         ->live(onBlur: true)
+                        ->extraInputAttributes(['class' => 'gv-num-input'])
                         ->afterStateUpdated(function (?string $state, Get $get, Set $set): void {
                             $projectId = (string) ($get('client_project_id') ?? '');
                             if ($projectId === '' || ! is_numeric($state)) {
@@ -175,37 +177,39 @@ class ClientPaymentTermResource extends RecordResource
                             }
                             $calculated = (int) round((int) $project->active_total_amount * (float) $state / 100);
                             if ($calculated > 0) {
-                                $set('amount', $calculated);
+                                $set('amount', Money::formatInput($calculated));
                             }
                         })
                         ->helperText(__('client.term_percentage_help')),
-                    TextInput::make('amount')
-                        ->label(__('client.term_amount'))
-                        ->integer()
-                        ->minValue(1)
-                        ->required()
-                        ->prefix(function (Get $get): string {
-                            $project = filled($get('client_project_id'))
-                                ? ClientProject::query()->find($get('client_project_id'))
-                                : null;
+                    ResourceFields::money(
+                        TextInput::make('amount')
+                            ->label(__('client.term_amount'))
+                            ->minValue(1)
+                            ->required()
+                            ->prefix(function (Get $get): string {
+                                $project = filled($get('client_project_id'))
+                                    ? ClientProject::query()->find($get('client_project_id'))
+                                    : null;
 
-                            return Money::prefix($project?->currency ?? 'IDR');
-                        })
-                        ->helperText(function (Get $get, ?ClientPaymentTerm $record): ?string {
-                            $project = filled($get('client_project_id'))
-                                ? ClientProject::query()->find($get('client_project_id'))
-                                : null;
-                            if (! $project) {
-                                return null;
-                            }
-                            $summary = $project->paymentSummary();
-                            $unbilled = $summary['unbilled_total'] + ($record && ! $record->isCancelled() && ! $record->isRefunded() ? (int) $record->amount : 0);
+                                return Money::prefix($project?->currency ?? 'IDR');
+                            })
+                            ->helperText(function (Get $get, ?ClientPaymentTerm $record): ?string {
+                                $project = filled($get('client_project_id'))
+                                    ? ClientProject::query()->find($get('client_project_id'))
+                                    : null;
+                                if (! $project) {
+                                    return null;
+                                }
+                                $summary = $project->paymentSummary();
+                                $unbilled = $summary['unbilled_total'] + ($record && ! $record->isCancelled() && ! $record->isRefunded() ? (int) $record->amount : 0);
 
-                            return __('client.term_unbilled_remaining_help', [
-                                'remaining' => Money::format($unbilled, $project->currency),
-                                'total' => Money::format((int) $project->active_total_amount, $project->currency),
-                            ]);
-                        }),
+                                return __('client.term_unbilled_remaining_help', [
+                                    'remaining' => Money::format($unbilled, $project->currency),
+                                    'total' => Money::format((int) $project->active_total_amount, $project->currency),
+                                ]);
+                            }),
+                        nullable: true,
+                    ),
                     DatePicker::make('due_date')
                         ->label(__('client.due_date'))
                         ->displayFormat($dateFormat),
@@ -273,14 +277,14 @@ class ClientPaymentTermResource extends RecordResource
                                     ->orWhereHas('user', fn (Builder $u) => $u->where('name', 'like', $like)))));
                     }),
                 TextColumn::make('project_display')
-                    ->label(__('admin.models.ClientProject'))
+                    ->label(__('client.project_label'))
                     ->state(fn (ClientPaymentTerm $record): string => $record->project ? $record->project->code.' — '.$record->project->title : '—')
                     ->url(fn (ClientPaymentTerm $record): ?string => $record->project && ! $record->project->trashed()
                         ? ClientProjectResource::getUrl('view', ['record' => $record->project]).'?tab=payments'
                         : null)
                     ->wrap(),
                 TextColumn::make('buyer_display')
-                    ->label(__('admin.models.BuyerProfile'))
+                    ->label(__('client.buyer_label'))
                     ->state(fn (ClientPaymentTerm $record): string => $record->project?->buyerProfile?->display_name ?? '—')
                     ->color('gray')
                     ->wrap(),
@@ -348,12 +352,12 @@ class ClientPaymentTermResource extends RecordResource
                     ->options(fn (): array => ClientPaymentStatus::query()->orderBy('sort_order')->get()->pluck('label', 'id')->all())
                     ->native(false),
                 SelectFilter::make('client_project_id')
-                    ->label(__('admin.models.ClientProject'))
+                    ->label(__('client.project_label'))
                     ->options(fn (): array => self::accessibleProjectOptions())
                     ->searchable()
                     ->native(false),
                 SelectFilter::make('buyer_profile_id')
-                    ->label(__('admin.models.BuyerProfile'))
+                    ->label(__('client.buyer_label'))
                     ->options(fn (): array => ClientProjectResource::accessibleBuyerOptions())
                     ->searchable()
                     ->native(false)

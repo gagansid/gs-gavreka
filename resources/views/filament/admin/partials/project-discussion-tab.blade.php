@@ -308,15 +308,14 @@
                                 @if ($d['canUpdateProgress'])
                                     <td class="gv-num">
                                         @if (! $revision->isResolved())
-                                            <x-filament::button
-                                                wire:click="mountAction('resolveRevision', { revision: '{{ $revision->id }}' })"
-                                                size="xs"
-                                                color="success"
-                                                outlined
-                                                icon="heroicon-o-check-circle"
-                                            >
-                                                {{ __('client.resolve_revision_btn') }}
-                                            </x-filament::button>
+                                            <div class="gv-row-actions">
+                                                <x-ui.row-action
+                                                    icon="heroicon-o-check-circle"
+                                                    :label="__('client.resolve_revision_btn')"
+                                                    tone="success"
+                                                    wire:click="mountAction('resolveRevision', { revision: '{{ $revision->id }}' })"
+                                                />
+                                            </div>
                                         @else
                                             —
                                         @endif

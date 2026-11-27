@@ -7,6 +7,7 @@ use App\Models\ClientInvitationStatus;
 use App\Models\ClientProject;
 use App\Models\ClientProjectAddendum;
 use App\Models\ClientProjectBuyer;
+use App\Models\ClientProjectEstimationNote;
 use App\Models\ClientProjectStatus;
 use App\Models\ClientProjectStatusTransition;
 use App\Models\User;
@@ -391,12 +392,64 @@ class ClientProjectWorkflow
             $locked->estimation_adjustment_note = $cleanNote;
             $locked->save();
 
+            ClientProjectEstimationNote::create([
+                'client_project_id' => $locked->id,
+                'author_id' => $buyer->id,
+                'kind' => ClientProjectEstimationNote::KIND_BUYER_REQUEST,
+                'body' => $cleanNote,
+                'amount_snapshot' => (int) $locked->active_total_amount,
+                'currency' => $locked->currency,
+            ]);
+
             return $locked->fresh(['status', 'assignees', 'creator']);
         });
 
         app(ClientNotifier::class)->notifyEstimationAdjustmentRequested($updated, $buyer, $cleanNote);
 
         return $updated;
+    }
+
+    public function replyEstimationAdjustment(ClientProject $project, User $actor, string $reply): ClientProjectEstimationNote
+    {
+        abort_unless(Gate::forUser($actor)->allows('manageFinancials', $project), 403);
+
+        $cleanReply = trim($reply);
+        Validator::make(['reply' => $cleanReply], [
+            'reply' => ['required', 'string', 'min:3', 'max:2000'],
+        ], [], ['reply' => __('client.estimation_reply_label')])->validate();
+
+        [$updated, $createdNote] = DB::transaction(function () use ($project, $actor, $cleanReply): array {
+            $locked = ClientProject::query()
+                ->whereKey($project->getKey())
+                ->lockForUpdate()
+                ->with(['status', 'assignees', 'buyerAccesses.user'])
+                ->firstOrFail();
+
+            if ($locked->trashed() || $locked->status?->code !== 'estimation') {
+                throw ValidationException::withMessages(['reply' => __('client.estimation_not_pending')]);
+            }
+            if ($locked->estimation_approved_at !== null) {
+                throw ValidationException::withMessages(['reply' => __('client.estimation_already_approved')]);
+            }
+
+            $note = ClientProjectEstimationNote::create([
+                'client_project_id' => $locked->id,
+                'author_id' => $actor->id,
+                'kind' => ClientProjectEstimationNote::KIND_ADMIN_REPLY,
+                'body' => $cleanReply,
+                'amount_snapshot' => (int) $locked->active_total_amount,
+                'currency' => $locked->currency,
+            ]);
+
+            $locked->estimation_adjustment_note = null;
+            $locked->save();
+
+            return [$locked->fresh(['status', 'assignees', 'buyerAccesses.user']), $note->fresh(['author'])];
+        });
+
+        app(ClientNotifier::class)->notifyEstimationAdjustmentReplied($updated, $createdNote, $actor);
+
+        return $createdNote;
     }
 
     /**

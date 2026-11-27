@@ -36,6 +36,7 @@ return [
         'client_project_assignees' => 'client project PIC assignment',
         'client_project_approvals' => 'client project estimation approval',
         'client_addendum_decisions' => 'client project addendum decision',
+        'client_estimation_notes' => 'client project estimation adjustment history',
         'client_milestones' => 'client project milestone assignment',
         'client_checklist_items' => 'client project checklist item',
         'client_progress_updates' => 'client project progress update',

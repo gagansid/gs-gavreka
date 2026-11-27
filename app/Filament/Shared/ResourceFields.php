@@ -18,6 +18,7 @@ use App\Models\User;
 use App\Services\MediaLibrary;
 use App\Services\SiteSettings;
 use App\Support\Locales;
+use App\Support\Money;
 use App\Support\UploadLimits;
 use App\Support\VideoEmbed;
 use Filament\Forms\Components\CheckboxList;
@@ -33,6 +34,7 @@ use Filament\Forms\Components\Toggle;
 use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Components\View;
 use Filament\Support\Icons\Heroicon;
+use Filament\Support\RawJs;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\HtmlString;
 use Illuminate\Support\Number;
@@ -118,6 +120,27 @@ class ResourceFields
         $icon = generate_icon_html(Heroicon::OutlinedArrowUpTray)?->toHtml();
 
         return (new HtmlString('<span class="gs-upload-idle">'.$icon.'<span>'.e(__('admin.upload_idle')).' <span class="filepond--label-action">'.e(__('admin.upload_action')).'</span></span><small>'.e($hint).'</small></span>'))->toHtml();
+    }
+
+    public static function money(TextInput $input, bool $allowNegative = false, bool $nullable = false): TextInput
+    {
+        $mask = $allowNegative
+            ? RawJs::make("\$money(\$input, ',', '.', 0)")
+            : RawJs::make("\$money(\$input.replaceAll('-', ''), ',', '.', 0)");
+
+        return $input
+            ->integer()
+            ->mask($mask)
+            ->stripCharacters(['.', ','])
+            ->formatStateUsing(static fn (mixed $state): ?string => Money::formatInput($state, $allowNegative))
+            ->dehydrateStateUsing(static function (mixed $state) use ($allowNegative, $nullable): ?int {
+                if ($state === null || (is_string($state) && trim($state) === '')) {
+                    return $nullable ? null : 0;
+                }
+
+                return Money::parseInput($state, $allowNegative);
+            })
+            ->extraInputAttributes(['class' => 'gv-money-input']);
     }
 
     public static function labelFields(): array

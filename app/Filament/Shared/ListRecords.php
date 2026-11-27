@@ -40,11 +40,15 @@ class ListRecords extends \Filament\Resources\Pages\ListRecords
     {
         $resource = static::getResource();
 
-        return parent::table($table)->headerActions($resource::canCreate() ? [
-            CreateAction::make()
-                ->authorize(fn () => $resource::canCreate())
-                ->modalWidth(in_array(class_basename($resource::getModel()), ['Category', 'Tag'], true) ? '2xl' : '3xl'),
-        ] : []);
+        return parent::table($table)
+            ->emptyStateDescription($resource::canCreate()
+                ? __('admin.empty_create_hint', ['label' => AdminDefaults::singular($resource::getModel())])
+                : null)
+            ->headerActions($resource::canCreate() ? [
+                CreateAction::make()
+                    ->authorize(fn () => $resource::canCreate())
+                    ->modalWidth(in_array(class_basename($resource::getModel()), ['Category', 'Tag'], true) ? '2xl' : '3xl'),
+            ] : []);
     }
 
     protected function getHeaderActions(): array

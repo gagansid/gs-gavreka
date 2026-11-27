@@ -20,11 +20,9 @@ use Filament\Http\Middleware\Authenticate;
 use Filament\Http\Middleware\AuthenticateSession;
 use Filament\Http\Middleware\DisableBladeIconComponents;
 use Filament\Http\Middleware\DispatchServingFilamentEvent;
-use Filament\Navigation\NavigationItem;
 use Filament\Panel;
 use Filament\PanelProvider;
 use Filament\Support\Enums\Width;
-use Filament\Support\Icons\Heroicon;
 use Filament\View\PanelsRenderHook;
 use Illuminate\Cookie\Middleware\AddQueuedCookiesToResponse;
 use Illuminate\Cookie\Middleware\EncryptCookies;
@@ -80,14 +78,6 @@ class ClientPanelProvider extends PanelProvider
             ->discoverPages(in: app_path('Filament/Client/Pages'), for: 'App\\Filament\\Client\\Pages')
             ->discoverWidgets(in: app_path('Filament/Client/Widgets'), for: 'App\\Filament\\Client\\Widgets')
             ->pages([ClientDashboard::class])
-            ->navigationItems([
-                NavigationItem::make('profile')
-                    ->label(fn (): string => __('ui.profile_security'))
-                    ->icon(Heroicon::OutlinedUserCircle)
-                    ->sort(90)
-                    ->url(fn (): string => (string) filament()->getProfileUrl())
-                    ->isActiveWhen(fn (): bool => request()->routeIs('filament.client.auth.profile')),
-            ])
             ->userMenuItems([
                 'profile' => Action::make('profile')
                     ->label(__('ui.profile_security'))

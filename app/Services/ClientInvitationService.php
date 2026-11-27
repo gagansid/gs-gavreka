@@ -89,6 +89,10 @@ class ClientInvitationService
             }
             $isExistingBuyer = true;
             $buyerProfileId = $existingUser->buyerProfile()->value('id');
+
+            if ($targetProject !== null && $this->hasActiveProjectBuyerAccess($targetProject->id, $existingUser->id)) {
+                throw ValidationException::withMessages(['email' => __('client.invite_buyer_already_in_project')]);
+            }
         }
 
         $handlerIds = $this->resolveHandlerIds($actor, $normalized['assigned_handler_ids'] ?? []);
@@ -97,22 +101,48 @@ class ClientInvitationService
         $pendingStatusId = $this->statusId('pending');
         $expiresAt = now('UTC')->addDays($this->ttlDays());
 
-        $invitation = DB::transaction(fn (): ClientInvitation => ClientInvitation::create([
-            'email' => $normalized['email'],
-            'buyer_name' => $normalized['buyer_name'],
-            'company_name' => $normalized['company_name'],
-            'job_title' => $normalized['job_title'],
-            'token_hash' => $tokenHash,
-            'client_project_id' => $normalized['client_project_id'] ?? null,
-            'buyer_profile_id' => $buyerProfileId,
-            'invited_by' => $actor->id,
-            'invitation_status_id' => $pendingStatusId,
-            'locale' => $normalized['locale'],
-            'is_existing_buyer' => $isExistingBuyer,
-            'delivery_status' => ClientInvitation::DELIVERY_PENDING,
-            'expires_at' => $expiresAt,
-            'assigned_handler_ids' => $handlerIds,
-        ]));
+        $invitation = DB::transaction(function () use (
+            $normalized,
+            $targetProject,
+            $existingUser,
+            $tokenHash,
+            $buyerProfileId,
+            $actor,
+            $pendingStatusId,
+            $isExistingBuyer,
+            $expiresAt,
+            $handlerIds,
+        ): ClientInvitation {
+            if ($targetProject !== null) {
+                // Re-check inside transaction with row lock to prevent concurrent duplicate invites for the same buyer + project.
+                ClientProject::query()->whereKey($targetProject->id)->lockForUpdate()->first();
+
+                if ($existingUser !== null && $this->hasActiveProjectBuyerAccess($targetProject->id, $existingUser->id)) {
+                    throw ValidationException::withMessages(['email' => __('client.invite_buyer_already_in_project')]);
+                }
+
+                if ($this->hasActivePendingProjectInvitation($targetProject->id, $normalized['email'], $pendingStatusId)) {
+                    throw ValidationException::withMessages(['email' => __('client.invite_pending_already_exists_for_project')]);
+                }
+            }
+
+            return ClientInvitation::create([
+                'email' => $normalized['email'],
+                'buyer_name' => $normalized['buyer_name'],
+                'company_name' => $normalized['company_name'],
+                'job_title' => $normalized['job_title'],
+                'token_hash' => $tokenHash,
+                'client_project_id' => $normalized['client_project_id'] ?? null,
+                'buyer_profile_id' => $buyerProfileId,
+                'invited_by' => $actor->id,
+                'invitation_status_id' => $pendingStatusId,
+                'locale' => $normalized['locale'],
+                'is_existing_buyer' => $isExistingBuyer,
+                'delivery_status' => ClientInvitation::DELIVERY_PENDING,
+                'expires_at' => $expiresAt,
+                'assigned_handler_ids' => $handlerIds,
+            ]);
+        });
 
         $plainUrl = $this->invitationUrl($plainToken);
         $this->deliverEmail($invitation, $plainUrl);
@@ -149,6 +179,9 @@ class ClientInvitationService
             $existingUser = User::withTrashed()->whereRaw('LOWER(email) = ?', [$locked->email])->first();
             if ($existingUser !== null && $existingUser->can('dashboard.access')) {
                 throw ValidationException::withMessages(['email' => __('client.invite_internal_user_forbidden')]);
+            }
+            if ($locked->client_project_id !== null && $existingUser !== null && $this->hasActiveProjectBuyerAccess($locked->client_project_id, $existingUser->id)) {
+                throw ValidationException::withMessages(['invitation' => __('client.invite_buyer_already_in_project')]);
             }
 
             $locked->forceFill([
@@ -230,7 +263,14 @@ class ClientInvitationService
             $rules['password'][] = 'confirmed';
         }
 
-        $validated = Validator::make($input, $rules)->validate();
+        $validated = Validator::make($input, $rules, [], [
+            'name' => __('client.buyer_name'),
+            'company_name' => __('client.company_name'),
+            'job_title' => __('client.job_title'),
+            'phone' => __('client.phone'),
+            'locale' => __('admin.language'),
+            'password' => __('fields.new_password'),
+        ])->validate();
         $tokenHash = hash('sha256', $plainToken);
         $acceptedStatusId = $this->statusId('accepted');
 
@@ -487,6 +527,7 @@ class ClientInvitationService
 
         try {
             $invitation->loadMissing(['inviter', 'buyerProfile']);
+            MailRuntimeConfig::apply($this->settings);
             Mail::to($invitation->email)->send(new ClientInvitationMail($invitation, $plainUrl));
             $invitation->forceFill(['delivery_status' => ClientInvitation::DELIVERY_SENT])->save();
             $notifier->logBuyerInvited($invitation, ClientNotificationLog::STATUS_SENT);
@@ -513,6 +554,26 @@ class ClientInvitationService
     private function ttlDays(): int
     {
         return max(1, min(30, (int) $this->settings->get('client_invitation_ttl_days', 7)));
+    }
+
+    private function hasActiveProjectBuyerAccess(string $projectId, string $userId): bool
+    {
+        return ClientProjectBuyer::query()
+            ->where('client_project_id', $projectId)
+            ->where('user_id', $userId)
+            ->whereNotNull('accepted_at')
+            ->whereNull('revoked_at')
+            ->exists();
+    }
+
+    private function hasActivePendingProjectInvitation(string $projectId, string $normalizedEmail, string $pendingStatusId): bool
+    {
+        return ClientInvitation::query()
+            ->where('client_project_id', $projectId)
+            ->whereRaw('LOWER(email) = ?', [$normalizedEmail])
+            ->where('invitation_status_id', $pendingStatusId)
+            ->where('expires_at', '>', now('UTC'))
+            ->exists();
     }
 
     private function nullableTrim(mixed $value): ?string

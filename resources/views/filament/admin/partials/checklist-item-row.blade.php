@@ -63,28 +63,22 @@
     </div>
 
     @if ($d['canUpdateProgress'] || $d['canDeleteProgress'])
-        <div class="gv-inline-actions">
+        <div class="gv-row-actions">
             @if ($d['canUpdateProgress'])
-                <x-filament::button
-                    wire:click="mountAction('editChecklistItem', { item: '{{ $item->id }}' })"
-                    size="xs"
-                    color="gray"
-                    outlined
+                <x-ui.row-action
                     icon="heroicon-o-pencil-square"
-                >
-                    {{ __('admin.edit') }}
-                </x-filament::button>
+                    :label="__('admin.edit')"
+                    tone="primary"
+                    wire:click="mountAction('editChecklistItem', { item: '{{ $item->id }}' })"
+                />
             @endif
             @if ($d['canDeleteProgress'])
-                <x-filament::button
-                    wire:click="mountAction('deleteChecklistItem', { item: '{{ $item->id }}' })"
-                    size="xs"
-                    color="danger"
-                    outlined
+                <x-ui.row-action
                     icon="heroicon-o-trash"
-                >
-                    {{ __('admin.delete') }}
-                </x-filament::button>
+                    :label="__('admin.delete')"
+                    tone="danger"
+                    wire:click="mountAction('deleteChecklistItem', { item: '{{ $item->id }}' })"
+                />
             @endif
         </div>
     @endif

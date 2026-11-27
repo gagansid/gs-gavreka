@@ -16,6 +16,7 @@ use App\Models\BuyerProfile;
 use App\Models\ClientProject;
 use App\Models\ClientProjectAddendum;
 use App\Models\ClientProjectBuyer;
+use App\Models\ClientProjectEstimationNote;
 use App\Models\ClientProjectItem;
 use App\Models\ClientProjectStatus;
 use App\Models\Role;
@@ -28,6 +29,7 @@ use App\Services\UserReferences;
 use App\Support\Money;
 use Filament\Facades\Filament;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Validation\ValidationException;
@@ -816,5 +818,198 @@ class ClientProjectWorkflowAndIsolationTest extends TestCase
         $this->assertSame('+Rp 2.500.000', Money::format(2500000, 'IDR', signed: true));
         $this->assertSame('$1,500.50', Money::format(150050, 'USD'));
         $this->assertSame('-$25.05', Money::format(-2505, 'USD'));
+        $this->assertSame(3000000, Money::parseInput('3.000.000'));
+        $this->assertSame(0, Money::parseInput('-500.000'));
+        $this->assertSame(-500000, Money::parseInput('-500.000', allowNegative: true));
+        $this->assertSame('3.000.000', Money::formatInput(3000000));
+        $this->assertSame('-500.000', Money::formatInput(-500000, allowNegative: true));
+        $this->assertNull(Money::formatInput(null));
+
+        $formattedBreakdown = Money::estimateBreakdown(
+            [
+                ['quantity' => 2, 'unit_price' => '2.500.000'],
+                ['quantity' => 1, 'unit_price' => '1.000.000'],
+            ],
+            '0',
+            '1.000.000',
+            10,
+        );
+        $this->assertSame(6000000, $formattedBreakdown['subtotal_items']);
+        $this->assertSame(1000000, $formattedBreakdown['discount_amount']);
+        $this->assertSame(500000, $formattedBreakdown['tax_amount']);
+        $this->assertSame(5500000, $formattedBreakdown['initial_amount']);
+    }
+
+    public function test_formatted_money_inputs_save_cleanly_in_project_addendum_and_payment_term_forms(): void
+    {
+        $admin = $this->makeUser('Admin', ['name' => 'Admin Money']);
+        $buyer = $this->makeBuyer('Buyer Money', 'money.buyer@example.com', 'PT Uang Rapi', [$admin]);
+        $this->actingAs($admin);
+
+        Livewire::test(CreateClientProject::class)
+            ->fillForm([
+                'buyer_profile_id' => $buyer['profile']->id,
+                'title' => 'Proyek Format Uang',
+                'currency' => 'IDR',
+                'discount_amount' => '1.000.000',
+                'tax_percent' => 0,
+                'items' => [
+                    [
+                        'title' => 'Modul Inti',
+                        'quantity' => 2,
+                        'unit' => 'paket',
+                        'unit_price' => '5.500.000',
+                        'description' => 'Implementasi inti',
+                    ],
+                ],
+            ])
+            ->call('create')
+            ->assertHasNoFormErrors();
+
+        $project = ClientProject::query()->where('title', 'Proyek Format Uang')->firstOrFail();
+        $this->assertSame(10000000, $project->initial_amount);
+        $this->assertSame(1000000, $project->discount_amount);
+        $this->assertSame(5500000, $project->items()->firstOrFail()->unit_price);
+
+        // Propose negative-signed addendum & create payment term using formatted money strings.
+        Livewire::test(ViewAdminClientProject::class, ['record' => $project->getRouteKey()])
+            ->callAction('proposeAddendum', data: [
+                'title' => 'Potongan Lingkup',
+                'description' => 'Pengurangan fitur tambahan sesuai kesepakatan.',
+                'amount_delta' => '-500.000',
+                'days_delta' => -2,
+            ])
+            ->assertHasNoActionErrors()
+            ->callAction('createPaymentTerm', data: [
+                'title' => 'DP 30%',
+                'percentage' => 30,
+                'amount' => '3.000.000',
+                'sort_order' => 1,
+            ])
+            ->assertHasNoActionErrors();
+
+        $this->assertDatabaseHas('client_project_addendums', [
+            'client_project_id' => $project->id,
+            'title' => 'Potongan Lingkup',
+            'amount_delta' => -500000,
+        ]);
+        $this->assertDatabaseHas('client_payment_terms', [
+            'client_project_id' => $project->id,
+            'title' => 'DP 30%',
+            'amount' => 3000000,
+        ]);
+    }
+
+    public function test_estimation_adjustment_history_admin_reply_and_synchronous_database_notifications(): void
+    {
+        Mail::fake();
+        app(SiteSettings::class)->put('smtp_host', '', 'email');
+
+        $admin = $this->makeUser('Admin', ['name' => 'Admin Estimasi']);
+        $leadPic = $this->makeUser('Account / Lead PIC', ['name' => 'Lead Estimasi']);
+        $dev = $this->makeUser('Project Developer', ['name' => 'Dev Isolasi']);
+        $buyer = $this->makeBuyer('Buyer Estimasi', 'est.buyer@example.com', 'PT Estimasi Maju', [$leadPic]);
+
+        $this->actingAs($admin);
+        $workflow = app(ClientProjectWorkflow::class);
+        $project = ClientProject::create([
+            'buyer_profile_id' => $buyer['profile']->id,
+            'title' => 'Proyek Riwayat Estimasi',
+            'currency' => 'IDR',
+            'initial_amount' => 10000000,
+        ]);
+        $workflow->syncAssignees($project, [
+            ['user_id' => $leadPic->id, 'is_primary' => true, 'project_role_label' => 'Lead'],
+            ['user_id' => $dev->id, 'is_primary' => false, 'project_role_label' => 'Backend'],
+        ], $admin);
+        $project = $workflow->transition($project, 'estimation', $admin);
+        $this->inviteAndAcceptBuyerForProject($admin, $project, $buyer['user']);
+
+        // Simulate real production/dev QUEUE_CONNECTION=database (no queue worker daemon).
+        $previousQueue = config('queue.default');
+        config(['queue.default' => 'database']);
+
+        try {
+            DB::table('notifications')->delete();
+            DB::table('jobs')->delete();
+
+            // 1) Buyer requests estimation adjustment -> recorded in history & bell notification hits DB immediately.
+            Filament::setCurrentPanel(Filament::getPanel('client'));
+            $this->actingAs($buyer['user']);
+
+            Livewire::test(ViewClientProject::class, ['record' => $project->id])
+                ->callAction('requestAdjustment', data: [
+                    'note' => 'Mohon sesuaikan harga paket instalasi menjadi 8,5 juta.',
+                ])
+                ->assertHasNoActionErrors();
+
+            $this->assertDatabaseHas('client_project_estimation_notes', [
+                'client_project_id' => $project->id,
+                'author_id' => $buyer['user']->id,
+                'kind' => ClientProjectEstimationNote::KIND_BUYER_REQUEST,
+                'body' => 'Mohon sesuaikan harga paket instalasi menjadi 8,5 juta.',
+                'amount_snapshot' => 10000000,
+            ]);
+            // Must land in `notifications` immediately (never stuck in `jobs` queue!).
+            $this->assertDatabaseHas('notifications', ['notifiable_id' => $leadPic->id]);
+            $this->assertDatabaseHas('notifications', ['notifiable_id' => $admin->id]);
+            $this->assertSame(0, DB::table('jobs')->count());
+
+            // 2) Developer without financial permissions MUST NOT see adjustment request/history and cannot reply.
+            Filament::setCurrentPanel(Filament::getPanel('admin'));
+            $this->actingAs($dev);
+            $this->get(ClientProjectResource::getUrl('view', ['record' => $project]))
+                ->assertOk()
+                ->assertDontSee('Mohon sesuaikan harga paket instalasi menjadi 8,5 juta.');
+
+            try {
+                $workflow->replyEstimationAdjustment($project, $dev, 'Developer tidak boleh membalas estimasi.');
+                $this->fail('Developer without manageFinancials must be blocked from replying to estimation adjustments.');
+            } catch (HttpException $e) {
+                $this->assertSame(403, $e->getStatusCode());
+            }
+
+            // 3) Admin sees adjustment history and replies -> recorded in history, clears pending banner, notifies Buyer synchronously!
+            $this->actingAs($admin);
+            $this->get(ClientProjectResource::getUrl('view', ['record' => $project]))
+                ->assertOk()
+                ->assertSee('Mohon sesuaikan harga paket instalasi menjadi 8,5 juta.');
+
+            Livewire::test(ViewAdminClientProject::class, ['record' => $project->getRouteKey()])
+                ->callAction('replyEstimationAdjustment', data: [
+                    'reply' => 'Baik, kami berikan diskon khusus sehingga total menjadi Rp 8.500.000. Silakan tinjau kembali.',
+                ])
+                ->assertHasNoActionErrors();
+
+            $project->refresh();
+            $this->assertNull($project->estimation_adjustment_note);
+            $this->assertDatabaseHas('client_project_estimation_notes', [
+                'client_project_id' => $project->id,
+                'author_id' => $admin->id,
+                'kind' => ClientProjectEstimationNote::KIND_ADMIN_REPLY,
+                'body' => 'Baik, kami berikan diskon khusus sehingga total menjadi Rp 8.500.000. Silakan tinjau kembali.',
+            ]);
+            // Buyer received bell notification synchronously (0 jobs queued).
+            $this->assertDatabaseHas('notifications', ['notifiable_id' => $buyer['user']->id]);
+            $this->assertSame(0, DB::table('jobs')->count());
+
+            // 4) Buyer sees full chronological history (request + admin reply) in Buyer Portal.
+            Filament::setCurrentPanel(Filament::getPanel('client'));
+            $this->actingAs($buyer['user']);
+            $this->get(BuyerClientProjectResource::getUrl('view', ['record' => $project], panel: 'client'))
+                ->assertOk()
+                ->assertSee('Mohon sesuaikan harga paket instalasi menjadi 8,5 juta.')
+                ->assertSee('Baik, kami berikan diskon khusus sehingga total menjadi Rp 8.500.000. Silakan tinjau kembali.');
+
+            // 5) Integrity registries include client_project_estimation_notes.
+            $this->assertContains('client_estimation_notes', UserReferences::for($buyer['user']));
+            $this->assertContains('client_project_estimation_notes', UserReferences::AUDIT_TABLES);
+            $this->assertLessThan(
+                array_search(ClientProject::class, Retention::TRASH_MODELS, true),
+                array_search(ClientProjectEstimationNote::class, Retention::TRASH_MODELS, true),
+            );
+        } finally {
+            config(['queue.default' => $previousQueue]);
+        }
     }
 }

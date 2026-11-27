@@ -41,8 +41,9 @@ class PublishingObserver implements ShouldHandleEventsAfterCommit
         foreach ($users as $u) {
             if ($u->id === auth()->id()) {
                 continue;
-            }$note = Notification::make()->title($m->title)->body(($m->locale ?? '').' · '.(PublicationStatus::find($m->publication_status_id)?->name[$u->locale] ?? $code));
-            $note->sendToDatabase($u);
+            }
+            $note = Notification::make()->title($m->title)->body(($m->locale ?? '').' · '.(PublicationStatus::find($m->publication_status_id)?->name[$u->locale] ?? $code));
+            $u->notifyNow($note->toDatabase());
         }
     }
 }
