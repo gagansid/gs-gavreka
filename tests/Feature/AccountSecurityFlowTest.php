@@ -16,6 +16,7 @@ use App\Models\Setting;
 use App\Models\User;
 use App\Services\AccountRecoveryCodes;
 use App\Services\AccountVerificationService;
+use App\Services\MailRuntimeConfig;
 use App\Services\SiteSettings;
 use App\Services\WhatsAppChannel;
 use Filament\Facades\Filament;
@@ -493,5 +494,64 @@ class AccountSecurityFlowTest extends TestCase
         $this->assertStringContainsString('Terima kasih atas pesan Anda.', $html);
         $this->assertStringContainsString(__('security.mail_category_reply'), $html);
         $this->assertStringContainsString('Kami ingin berdiskusi lebih lanjut.', $html);
+    }
+
+    public function test_mail_runtime_config_applies_sanitized_smtp_settings_and_diagnoses_failures(): void
+    {
+        Mail::fake();
+        MailRuntimeConfig::resetMemo();
+
+        $owner = $this->owner();
+        $this->actingAs($owner);
+
+        // Without saved SMTP host, test_email warns honestly instead of pretending to send via log mailer.
+        $this->assertFalse(MailRuntimeConfig::apply());
+        Livewire::test(SiteSettingsPage::class)
+            ->callAction('test_email')
+            ->assertNotified(__('fields.test_email_smtp_required'));
+        Mail::assertNothingSent();
+
+        // Sanitized runtime SMTP config (strips accidental scheme prefix, casts port, infers smtps on 465).
+        $settings = app(SiteSettings::class);
+        $settings->put('mail_from_name', ' Info Gavreka ', 'email');
+        $settings->put('mail_from_address', ' info@gavreka.test ', 'email');
+        $settings->put('smtp_host', ' smtp://smtp.gmail.com/ ', 'email');
+        $settings->put('smtp_port', '465', 'email');
+        $settings->put('smtp_username', ' user@gmail.com ', 'email');
+        $settings->put('smtp_password', 'super-secret-app-pass', 'email', true);
+        $settings->put('smtp_scheme', '', 'email');
+
+        $this->assertTrue(MailRuntimeConfig::apply($settings));
+        $this->assertSame('smtp', config('mail.default'));
+        $this->assertSame('Info Gavreka', config('mail.from.name'));
+        $this->assertSame('info@gavreka.test', config('mail.from.address'));
+        $this->assertSame('smtp.gmail.com', config('mail.mailers.smtp.host'));
+        $this->assertSame(465, config('mail.mailers.smtp.port'));
+        $this->assertSame('user@gmail.com', config('mail.mailers.smtp.username'));
+        $this->assertSame('super-secret-app-pass', config('mail.mailers.smtp.password'));
+        $this->assertSame('smtps', config('mail.mailers.smtp.scheme'));
+        $this->assertSame(15, config('mail.mailers.smtp.timeout'));
+
+        // Failure diagnostics categorize common SMTP errors safely without leaking credentials.
+        $this->assertSame(
+            __('fields.test_email_hint_dns'),
+            MailRuntimeConfig::diagnoseFailure(new \RuntimeException('php_network_getaddresses: getaddrinfo for smtp.gmail.com failed: nodename nor servname provided, or not known')),
+        );
+        $this->assertSame(
+            __('fields.test_email_hint_auth'),
+            MailRuntimeConfig::diagnoseFailure(new \RuntimeException('Failed to authenticate on SMTP server: 535-5.7.8 Username and Password not accepted')),
+        );
+        $this->assertSame(
+            __('fields.test_email_hint_tls'),
+            MailRuntimeConfig::diagnoseFailure(new \RuntimeException('stream_socket_enable_crypto(): SSL operation failed: wrong version number')),
+        );
+        $this->assertSame(
+            __('fields.test_email_hint_connection'),
+            MailRuntimeConfig::diagnoseFailure(new \RuntimeException('Connection could not be established: Operation timed out')),
+        );
+        $this->assertSame(
+            __('fields.test_email_hint_generic'),
+            MailRuntimeConfig::diagnoseFailure(new \RuntimeException('Unexpected transport error')),
+        );
     }
 }

@@ -2,11 +2,11 @@
 
 namespace App\Http\Middleware;
 
+use App\Services\MailRuntimeConfig;
 use App\Services\SiteSettings;
 use App\Support\SurfaceDomains;
 use Closure;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Config;
 use Illuminate\Support\Facades\View;
 
 class WebsiteContext
@@ -28,15 +28,7 @@ class WebsiteContext
             abort(503, $message);
         }
         View::share('site', $settings);
-        Config::set('mail.from.name', $settings->get('mail_from_name', config('mail.from.name')));
-        Config::set('mail.from.address', $settings->get('mail_from_address', config('mail.from.address')));
-        if ($settings->get('smtp_host')) {
-            Config::set('mail.default', 'smtp');
-            foreach (['host', 'port', 'username', 'password'] as $key) {
-                Config::set('mail.mailers.smtp.'.$key, $settings->get('smtp_'.$key));
-            }
-            Config::set('mail.mailers.smtp.scheme', $settings->get('smtp_scheme', 'smtp'));
-        }
+        MailRuntimeConfig::apply($settings);
         $response = $next($request);
         if ((! $settings->get('search_indexing', false) || SurfaceDomains::isPrivateSurface($request)) && ! $response->headers->has('X-Robots-Tag')) {
             $response->headers->set('X-Robots-Tag', 'noindex, nofollow');

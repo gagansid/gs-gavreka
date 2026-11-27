@@ -65,6 +65,7 @@ class AccountVerificationService
         });
 
         try {
+            MailRuntimeConfig::apply();
             $verifyUrl = route('admin.verify-email-link', ['token' => $token]);
             Mail::to($user->email)->send(new AccountVerificationMail($user, $code, $verifyUrl, self::TTL_MINUTES));
         } catch (\Throwable $e) {

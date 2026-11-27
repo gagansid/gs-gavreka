@@ -6,6 +6,7 @@ use App\Filament\Shared\Concerns\HasIconBreadcrumbs;
 use App\Filament\Shared\ResourceFields;
 use App\Mail\TestEmailMail;
 use App\Models\User;
+use App\Services\MailRuntimeConfig;
 use App\Services\SiteSettings as Settings;
 use App\Services\Turnstile;
 use App\Services\WhatsAppChannel;
@@ -219,10 +220,10 @@ class SiteSettings extends Page implements HasForms
             $tab('email', 'heroicon-o-envelope', [
                 $section('sender', [$input('mail_from_name'), $input('mail_from_address')->email()]),
                 $section('smtp', [
-                    $input('smtp_host'), TextInput::make('smtp_port')->label(__('fields.smtp_port'))->numeric()->minValue(1)->maxValue(65535),
+                    $input('smtp_host')->placeholder('smtp.gmail.com'), TextInput::make('smtp_port')->label(__('fields.smtp_port'))->numeric()->minValue(1)->maxValue(65535)->placeholder('587'),
                     $input('smtp_username'), $input('smtp_password')->password()->revealable()->autocomplete('new-password')->helperText(__('fields.smtp_password_help'))
                         ->extraInputAttributes(['readonly' => true, 'x-on:focus' => '$el.removeAttribute(\'readonly\')', 'x-on:pointerdown' => '$el.removeAttribute(\'readonly\')', 'data-lpignore' => 'true', 'data-1p-ignore' => 'true']),
-                    Select::make('smtp_scheme')->label(__('fields.smtp_scheme'))->options(['smtp' => 'SMTP / STARTTLS', 'smtps' => 'SMTPS'])->default('smtp'),
+                    Select::make('smtp_scheme')->label(__('fields.smtp_scheme'))->options(['smtp' => 'SMTP / STARTTLS', 'smtps' => 'SMTPS'])->default('smtp')->selectablePlaceholder(false)->helperText(__('fields.smtp_scheme_help')),
                 ]),
                 $section('whatsapp', [
                     Select::make('whatsapp_provider')
@@ -425,6 +426,16 @@ class SiteSettings extends Page implements HasForms
                 }),
             Action::make('test_email')->label(__('fields.test_email'))->icon(Heroicon::OutlinedPaperAirplane)->color('gray')->visible(fn () => auth()->user()->can('settings.email.update'))->requiresConfirmation()
                 ->modalSubmitAction(fn (Action $action) => $action->icon(Heroicon::OutlinedPaperAirplane))->action(function () {
+                    if (! MailRuntimeConfig::apply()) {
+                        Notification::make()
+                            ->title(__('fields.test_email_smtp_required'))
+                            ->body(__('fields.test_email_smtp_required_body'))
+                            ->warning()
+                            ->send();
+
+                        return;
+                    }
+
                     try {
                         /** @var User $user */
                         $user = auth()->user();
@@ -432,7 +443,11 @@ class SiteSettings extends Page implements HasForms
                         Notification::make()->title(__('fields.test_email_sent'))->success()->send();
                     } catch (\Throwable $e) {
                         report($e);
-                        Notification::make()->title(__('fields.test_email_failed'))->danger()->send();
+                        Notification::make()
+                            ->title(__('fields.test_email_failed'))
+                            ->body(MailRuntimeConfig::diagnoseFailure($e))
+                            ->danger()
+                            ->send();
                     }
                 }),
             Action::make('test_whatsapp')

@@ -30,6 +30,7 @@ class ContactReplies
         $settings = app(SiteSettings::class);
         $delivered = true;
         try {
+            MailRuntimeConfig::apply($settings);
             Mail::to($message->email)->send(new ContactReplyMail($message, $subject, $body, $settings->get('contact_email') ?: null));
         } catch (\Throwable $e) {
             $delivered = false;

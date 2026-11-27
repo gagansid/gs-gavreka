@@ -1,0 +1,141 @@
+<?php
+
+namespace App\Services;
+
+use Illuminate\Mail\MailManager;
+use Illuminate\Support\Facades\Config;
+use Illuminate\Support\Facades\Mail;
+
+/**
+ * Applies runtime SMTP and sender configuration stored in SiteSettings across HTTP,
+ * Livewire, and CLI/scheduler contexts, purging any cached SMTP mailer instance when
+ * settings change (without interfering with Mail::fake() in tests).
+ */
+class MailRuntimeConfig
+{
+    private static ?string $lastSignature = null;
+
+    public static function apply(?SiteSettings $settings = null): bool
+    {
+        $settings ??= app(SiteSettings::class);
+
+        $fromName = trim((string) ($settings->get('mail_from_name') ?? ''));
+        $fromAddress = trim((string) ($settings->get('mail_from_address') ?? ''));
+        if ($fromName !== '') {
+            Config::set('mail.from.name', $fromName);
+        }
+        if ($fromAddress !== '') {
+            Config::set('mail.from.address', $fromAddress);
+        }
+
+        $host = trim((string) ($settings->get('smtp_host') ?? ''));
+        if ($host === '') {
+            return false;
+        }
+
+        $host = preg_replace('#^smtps?://#i', '', $host) ?? $host;
+        $host = trim($host, " \t\n\r\0\x0B/");
+        if ($host === '') {
+            return false;
+        }
+
+        $rawPort = $settings->get('smtp_port');
+        $port = is_numeric($rawPort) && (int) $rawPort > 0 ? (int) $rawPort : null;
+
+        $scheme = strtolower(trim((string) ($settings->get('smtp_scheme') ?? '')));
+        if (! in_array($scheme, ['smtp', 'smtps'], true)) {
+            $scheme = $port === 465 ? 'smtps' : 'smtp';
+        }
+
+        $username = $settings->get('smtp_username');
+        $username = is_string($username) ? trim($username) : $username;
+        $username = filled($username) ? $username : null;
+
+        $password = $settings->get('smtp_password');
+        $password = is_string($password) && $password !== '' ? $password : null;
+
+        $timeout = config('mail.mailers.smtp.timeout');
+        $effectiveTimeout = is_numeric($timeout) && (int) $timeout > 0 ? (int) $timeout : 15;
+
+        Config::set('mail.default', 'smtp');
+        Config::set('mail.mailers.smtp.host', $host);
+        Config::set('mail.mailers.smtp.port', $port);
+        Config::set('mail.mailers.smtp.username', $username);
+        Config::set('mail.mailers.smtp.password', $password);
+        Config::set('mail.mailers.smtp.scheme', $scheme);
+        Config::set('mail.mailers.smtp.timeout', $effectiveTimeout);
+
+        $signature = hash('sha256', json_encode([
+            $host,
+            $port,
+            $username,
+            $password !== null ? hash('sha256', $password) : null,
+            $scheme,
+            $effectiveTimeout,
+        ], JSON_THROW_ON_ERROR));
+
+        if (self::$lastSignature !== $signature) {
+            $mailerRoot = Mail::getFacadeRoot();
+            if ($mailerRoot instanceof MailManager) {
+                $mailerRoot->purge('smtp');
+            }
+            self::$lastSignature = $signature;
+        }
+
+        return true;
+    }
+
+    /**
+     * Maps SMTP transport exceptions to safe, secret-free bilingual guidance messages.
+     */
+    public static function diagnoseFailure(\Throwable $e): string
+    {
+        $message = strtolower($e->getMessage());
+
+        if (
+            str_contains($message, 'getaddrinfo')
+            || str_contains($message, 'nodename nor servname')
+            || str_contains($message, 'name or service not known')
+            || str_contains($message, 'temporary failure in name resolution')
+        ) {
+            return __('fields.test_email_hint_dns');
+        }
+
+        if (
+            str_contains($message, 'failed to authenticate')
+            || str_contains($message, '535')
+            || str_contains($message, '534')
+            || str_contains($message, 'username and password not accepted')
+            || str_contains($message, 'authentication')
+        ) {
+            return __('fields.test_email_hint_auth');
+        }
+
+        if (
+            str_contains($message, 'ssl')
+            || str_contains($message, 'tls')
+            || str_contains($message, 'starttls')
+            || str_contains($message, 'wrong version number')
+            || str_contains($message, 'handshake')
+            || str_contains($message, 'crypto')
+        ) {
+            return __('fields.test_email_hint_tls');
+        }
+
+        if (
+            str_contains($message, 'timed out')
+            || str_contains($message, 'connection refused')
+            || str_contains($message, 'network is unreachable')
+            || str_contains($message, 'unable to connect')
+        ) {
+            return __('fields.test_email_hint_connection');
+        }
+
+        return __('fields.test_email_hint_generic');
+    }
+
+    public static function resetMemo(): void
+    {
+        self::$lastSignature = null;
+    }
+}
