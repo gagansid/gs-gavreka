@@ -2,6 +2,7 @@
 
 namespace App\Http\Middleware;
 
+use App\Services\AuthSessionConfig;
 use App\Services\MailRuntimeConfig;
 use App\Services\SiteSettings;
 use App\Support\SurfaceDomains;
@@ -29,6 +30,7 @@ class WebsiteContext
         }
         View::share('site', $settings);
         MailRuntimeConfig::apply($settings);
+        AuthSessionConfig::apply($settings);
         $response = $next($request);
         if ((! $settings->get('search_indexing', false) || SurfaceDomains::isPrivateSurface($request)) && ! $response->headers->has('X-Robots-Tag')) {
             $response->headers->set('X-Robots-Tag', 'noindex, nofollow');

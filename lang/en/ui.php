@@ -16,6 +16,7 @@ return [
     'login_projects' => 'Projects, work & collaborators',
     'login_security' => 'Access control & two-step verification',
     'password' => 'Password',
+    'remember_me_days' => 'Remember me (:days days)',
     'workspace' => 'Workspace',
     'open_site' => 'Open website',
     'toggle_theme' => 'Toggle color mode',

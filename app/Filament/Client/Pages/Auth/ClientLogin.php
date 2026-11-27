@@ -3,6 +3,7 @@
 namespace App\Filament\Client\Pages\Auth;
 
 use App\Services\Analytics\VisitRecorder;
+use App\Services\AuthSessionConfig;
 use App\Services\Turnstile;
 use Filament\Auth\Http\Responses\Contracts\LoginResponse;
 use Filament\Auth\Pages\Login;
@@ -78,6 +79,7 @@ class ClientLogin extends Login
         }
 
         RateLimiter::hit($throttleKey, 60);
+        AuthSessionConfig::apply();
 
         try {
             $response = parent::authenticate();
@@ -117,5 +119,11 @@ class ClientLogin extends Login
             ->prefixIcon(Heroicon::OutlinedLockClosed)
             ->placeholder(__('ui.password'))
             ->revealable();
+    }
+
+    protected function getRememberFormComponent(): Component
+    {
+        return parent::getRememberFormComponent()
+            ->label(__('ui.remember_me_days', ['days' => AuthSessionConfig::rememberDays()]));
     }
 }

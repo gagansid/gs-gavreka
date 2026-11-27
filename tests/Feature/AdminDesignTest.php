@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Filament\Client\Pages\Auth\ClientLogin;
 use App\Filament\Pages\Auth\AccountSecurity;
 use App\Filament\Pages\Auth\Login;
 use App\Filament\Pages\Dashboard;
@@ -12,6 +13,7 @@ use App\Filament\Resources\RoleHandlers\CreateRecord;
 use App\Filament\Shared\Badge;
 use App\Filament\Shared\ResourceFields;
 use App\Filament\Shared\Theme;
+use App\Models\BuyerProfile;
 use App\Models\Category;
 use App\Models\Permission;
 use App\Models\Post;
@@ -19,12 +21,14 @@ use App\Models\PostTranslation;
 use App\Models\PublicationStatus;
 use App\Models\Role;
 use App\Models\User;
+use App\Services\AuthSessionConfig;
 use App\Services\SiteSettings;
 use Filament\Actions\Testing\TestAction;
 use Filament\Facades\Filament;
 use Filament\Tables\Enums\FiltersLayout;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Cookie;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Livewire\Attributes\Url;
 use Livewire\Livewire;
@@ -315,5 +319,104 @@ class AdminDesignTest extends TestCase
         auth()->logout();
         $recoveryHtml = $this->get('/admin/account-recovery')->assertOk()->getContent();
         $this->assertMatchesRegularExpression('#<button[^>]*type="submit"[^>]*>.*?<svg[^>]*>.*?</svg>.*?'.preg_quote(__('security.recovery_submit'), '#').'#s', $recoveryHtml);
+    }
+
+    public function test_remember_me_duration_is_configurable_in_admin_and_persists_across_browser_restart(): void
+    {
+        $owner = User::factory()->create(['remember_token' => null]);
+        $owner->assignRole('Owner');
+        $this->actingAs($owner);
+
+        // 1) Admin configures Remember Me duration to 14 days in SiteSettings -> Security.
+        Livewire::test(SiteSettingsPage::class)
+            ->fillForm(['remember_me_days' => 14])
+            ->call('save')
+            ->assertHasNoFormErrors();
+
+        $this->assertSame(14, AuthSessionConfig::rememberDays());
+        $this->assertSame(14 * 1440, AuthSessionConfig::rememberMinutes());
+
+        // Validation rejects out-of-range duration (0 or > 365 days).
+        Livewire::test(SiteSettingsPage::class)
+            ->fillForm(['remember_me_days' => 0])
+            ->call('save')
+            ->assertHasFormErrors(['remember_me_days']);
+
+        Livewire::test(SiteSettingsPage::class)
+            ->fillForm(['remember_me_days' => 400])
+            ->call('save')
+            ->assertHasFormErrors(['remember_me_days']);
+
+        auth()->logout();
+
+        // 2) Both /admin/login and /client/login show the configured duration in Remember Me label.
+        $this->get('/admin/login')
+            ->assertOk()
+            ->assertSee(__('ui.remember_me_days', ['days' => 14]));
+        $this->get('/client/login')
+            ->assertOk()
+            ->assertSee(__('ui.remember_me_days', ['days' => 14]));
+
+        // 3) Admin login with Remember Me queues a 14-day persistent cookie & restores session after browser restart.
+        $cookieName = auth()->guard()->getRecallerName();
+        Cookie::unqueue($cookieName);
+        Filament::setCurrentPanel(Filament::getPanel('admin'));
+
+        Livewire::test(Login::class)
+            ->fillForm(['email' => $owner->email, 'password' => 'password', 'remember' => true])
+            ->call('authenticate')
+            ->assertHasNoFormErrors();
+
+        $recaller = Cookie::queued($cookieName);
+        $this->assertNotNull($recaller);
+        $expiresInMinutes = (int) round(($recaller->getExpiresTime() - time()) / 60);
+        $this->assertGreaterThanOrEqual(14 * 1440 - 2, $expiresInMinutes);
+        $this->assertLessThanOrEqual(14 * 1440 + 2, $expiresInMinutes);
+        $this->assertNotEmpty($owner->fresh()->getRememberToken());
+
+        // Simulate closing browser: wipe active session & drop session cookie, send ONLY remember cookie.
+        DB::table('sessions')->delete();
+        auth()->forgetGuards();
+
+        $this->withCookie($cookieName, (string) $recaller->getValue())
+            ->get('/admin')
+            ->assertOk();
+
+        auth()->forgetGuards();
+        $this->withCookie($cookieName, (string) $recaller->getValue())
+            ->get('/admin/login')
+            ->assertRedirect('/admin');
+
+        // 4) Buyer Portal login with Remember Me also respects 14-day duration & survives browser restart.
+        $buyer = User::factory()->create(['remember_token' => null]);
+        $buyer->assignRole('Buyer');
+        BuyerProfile::create(['user_id' => $buyer->id, 'company_name' => 'PT Ingat Selalu']);
+
+        auth()->logout();
+        Cookie::unqueue($cookieName);
+        Filament::setCurrentPanel(Filament::getPanel('client'));
+
+        Livewire::test(ClientLogin::class)
+            ->fillForm(['email' => $buyer->email, 'password' => 'password', 'remember' => true])
+            ->call('authenticate')
+            ->assertHasNoFormErrors();
+
+        $buyerRecaller = Cookie::queued($cookieName);
+        $this->assertNotNull($buyerRecaller);
+        $buyerMinutes = (int) round(($buyerRecaller->getExpiresTime() - time()) / 60);
+        $this->assertGreaterThanOrEqual(14 * 1440 - 2, $buyerMinutes);
+        $this->assertLessThanOrEqual(14 * 1440 + 2, $buyerMinutes);
+
+        DB::table('sessions')->delete();
+        auth()->forgetGuards();
+
+        $this->withCookie($cookieName, (string) $buyerRecaller->getValue())
+            ->get('/client')
+            ->assertOk();
+
+        auth()->forgetGuards();
+        $this->withCookie($cookieName, (string) $buyerRecaller->getValue())
+            ->get('/client/login')
+            ->assertRedirect('/client');
     }
 }

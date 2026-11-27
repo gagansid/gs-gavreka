@@ -6,6 +6,7 @@ use App\Filament\Shared\Concerns\HasIconBreadcrumbs;
 use App\Filament\Shared\ResourceFields;
 use App\Mail\TestEmailMail;
 use App\Models\User;
+use App\Services\AuthSessionConfig;
 use App\Services\MailRuntimeConfig;
 use App\Services\SiteSettings as Settings;
 use App\Services\Turnstile;
@@ -68,7 +69,7 @@ class SiteSettings extends Page implements HasForms
             'client_notify_email_invitations', 'client_notify_email_estimation',
             'client_notify_email_progress', 'client_notify_email_payments', 'client_notify_email_reviews',
         ],
-        'security' => ['require_2fa', 'require_email_verification', 'require_phone_verification', 'turnstile_login_enabled', 'turnstile_contact_enabled', 'turnstile_site_key', 'turnstile_secret_key', 'turnstile_hostnames'],
+        'security' => ['require_2fa', 'require_email_verification', 'require_phone_verification', 'remember_me_days', 'turnstile_login_enabled', 'turnstile_contact_enabled', 'turnstile_site_key', 'turnstile_secret_key', 'turnstile_hostnames'],
         'email' => ['mail_from_name', 'mail_from_address', 'smtp_host', 'smtp_port', 'smtp_username', 'smtp_password', 'smtp_scheme', 'whatsapp_provider', 'whatsapp_meta_phone_id', 'whatsapp_meta_version', 'whatsapp_meta_template', 'whatsapp_gateway_preset', 'whatsapp_gateway_url', 'whatsapp_waha_session', 'whatsapp_token', 'notify_in_review', 'notify_needs_revision', 'notify_scheduled', 'notify_published'],
     ];
 
@@ -97,6 +98,7 @@ class SiteSettings extends Page implements HasForms
         $defaults = [
             'media_types' => ['image/jpeg', 'image/png', 'image/webp'],
             'analytics_retention_days' => 90,
+            'remember_me_days' => AuthSessionConfig::DEFAULT_REMEMBER_DAYS,
             'whatsapp_provider' => 'none',
             'whatsapp_meta_version' => 'v21.0',
             'whatsapp_gateway_preset' => 'fonnte',
@@ -198,6 +200,16 @@ class SiteSettings extends Page implements HasForms
                     Toggle::make('require_2fa')->label(__('fields.require_2fa'))->helperText(__('fields.require_2fa_help'))->columnSpanFull(),
                     Toggle::make('require_email_verification')->label(__('fields.require_email_verification'))->helperText(__('fields.require_email_verification_help'))->columnSpanFull(),
                     Toggle::make('require_phone_verification')->label(__('fields.require_phone_verification'))->helperText(__('fields.require_phone_verification_help'))->columnSpanFull(),
+                    TextInput::make('remember_me_days')
+                        ->label(__('fields.remember_me_days'))
+                        ->integer()
+                        ->required()
+                        ->minValue(AuthSessionConfig::MIN_REMEMBER_DAYS)
+                        ->maxValue(AuthSessionConfig::MAX_REMEMBER_DAYS)
+                        ->default(AuthSessionConfig::DEFAULT_REMEMBER_DAYS)
+                        ->suffix(__('fields.days_unit'))
+                        ->helperText(__('fields.remember_me_days_help'))
+                        ->extraInputAttributes(['class' => 'gv-num-input']),
                 ], 'heroicon-o-lock-closed'),
                 Section::make(__('turnstile.title'))->description(__('turnstile.description'))
                     ->icon('heroicon-o-shield-check')->columns(2)->columnSpanFull()->schema([

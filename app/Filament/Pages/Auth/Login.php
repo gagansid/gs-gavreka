@@ -2,6 +2,7 @@
 
 namespace App\Filament\Pages\Auth;
 
+use App\Services\AuthSessionConfig;
 use App\Services\Turnstile;
 use Filament\Auth\Http\Responses\Contracts\LoginResponse;
 use Filament\Schemas\Components\Component;
@@ -57,6 +58,8 @@ class Login extends \Filament\Auth\Pages\Login
     #[Exposed]
     public function authenticate(): ?LoginResponse
     {
+        AuthSessionConfig::apply();
+
         try {
             return parent::authenticate();
         } finally {
@@ -85,5 +88,11 @@ class Login extends \Filament\Auth\Pages\Login
     protected function getPasswordFormComponent(): Component
     {
         return parent::getPasswordFormComponent()->hint(null)->prefixIcon(Heroicon::OutlinedLockClosed)->placeholder(__('ui.password'))->revealable();
+    }
+
+    protected function getRememberFormComponent(): Component
+    {
+        return parent::getRememberFormComponent()
+            ->label(__('ui.remember_me_days', ['days' => AuthSessionConfig::rememberDays()]));
     }
 }
