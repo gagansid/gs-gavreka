@@ -10,8 +10,17 @@ use SQLite3;
 
 class LocalBackup
 {
-    public function create(): string
+    /**
+     * @param  (callable(int, string): void)|null  $onProgress
+     */
+    public function create(?callable $onProgress = null): string
     {
+        $notify = static function (int $percent, string $step) use ($onProgress): void {
+            if ($onProgress !== null) {
+                $onProgress($percent, $step);
+            }
+        };
+
         if (DB::connection()->getDriverName() !== 'sqlite' || ! class_exists(SQLite3::class)) {
             throw new RuntimeException('SQLite with the sqlite3 extension is required.');
         }
@@ -25,6 +34,7 @@ class LocalBackup
         chmod($root, 0700);
         $dir = $root.'/'.now()->utc()->format('Ymd-His').'-'.Str::lower(Str::random(8));
         mkdir($dir, 0700);
+        $notify(15, __('queues.backup_steps.snapshot'));
         // A consistent SQLite snapshot includes committed WAL content.
         DB::connection()->getPdo()->exec('VACUUM INTO '.DB::connection()->getPdo()->quote($dir.'/database.sqlite'));
         chmod($dir.'/database.sqlite', 0600);
@@ -32,10 +42,12 @@ class LocalBackup
         if (config('filesystems.disks.public.driver') !== 'local' || ! is_dir($media)) {
             throw new RuntimeException('A local public media disk is required.');
         }
+        $notify(40, __('queues.backup_steps.media'));
         mkdir($dir.'/media', 0700);
         $files = [];
         $this->copyTree($media, $dir.'/media', 'media', $files, 'Media');
 
+        $notify(60, __('queues.backup_steps.client_private'));
         $clientPrivate = config('filesystems.disks.client_private.root');
         if (config('filesystems.disks.client_private.driver') === 'local' && is_string($clientPrivate) && $clientPrivate !== '') {
             if (is_link($clientPrivate)) {
@@ -47,6 +59,7 @@ class LocalBackup
             }
         }
         // Keep the effective key, not just .env: encrypted settings and MFA depend on it.
+        $notify(75, __('queues.backup_steps.manifest'));
         $key = config('app.key');
         $cipher = config('app.cipher');
         $encrypter = new Encrypter($this->decodeKey($key), $cipher);
@@ -60,7 +73,9 @@ class LocalBackup
             $files[$name] = hash_file('sha256', $dir.'/'.$name);
         }
         $this->write($dir.'/manifest.json', json_encode(['version' => 1, 'created_at' => now()->toIso8601String(), 'files' => $files, 'canary' => $encrypter->encryptString('gavreka-backup-v1')], JSON_THROW_ON_ERROR | JSON_PRETTY_PRINT));
+        $notify(90, __('queues.backup_steps.verify'));
         $this->verify($dir);
+        $notify(100, __('queues.backup_steps.done'));
 
         return $dir;
     }
@@ -109,6 +124,7 @@ class LocalBackup
             'payment_gateways' => ['sandbox_server_key', 'sandbox_webhook_secret', 'production_server_key', 'production_webhook_secret', 'sandbox_extra_config', 'production_extra_config'],
             'system_error_logs' => ['ip_address'],
             'system_error_occurrences' => ['ip_address'],
+            'queue_job_runs' => ['retry_spec'],
         ];
         foreach ($encryptedColumns as $table => $columns) {
             $existing = [];

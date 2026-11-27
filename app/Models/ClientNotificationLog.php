@@ -18,6 +18,8 @@ class ClientNotificationLog extends Model
 
     public const CHANNEL_DATABASE = 'database';
 
+    public const STATUS_QUEUED = 'queued';
+
     public const STATUS_SENT = 'sent';
 
     public const STATUS_FAILED = 'failed';

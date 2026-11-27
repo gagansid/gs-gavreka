@@ -47,8 +47,10 @@
                         <div><dt>{{ __('operations.audit_candidates') }}</dt><dd>{{ $retention['audit_candidates'] ?? 0 }}</dd></div>
                         <div><dt>{{ __('operations.error_log_days') }}</dt><dd>{{ ($retention['error_log_retention_days'] ?? 0) ?: __('operations.retention_off') }}</dd></div>
                         <div><dt>{{ __('operations.error_log_candidates') }}</dt><dd>{{ $retention['error_log_candidates'] ?? 0 }}</dd></div>
+                        <div><dt>{{ __('operations.queue_days') }}</dt><dd>{{ ($retention['queue_retention_days'] ?? 0) ?: __('operations.retention_off') }}</dd></div>
+                        <div><dt>{{ __('operations.queue_candidates') }}</dt><dd>{{ $retention['queue_candidates'] ?? 0 }}</dd></div>
                     </dl>
-                    <p class="gv-cli">{{ __('operations.cli_retention') }} <code>php artisan gavreka:prune-trash</code> · <code>php artisan gavreka:prune-audit</code> · <code>php artisan gavreka:prune-error-logs</code></p>
+                    <p class="gv-cli">{{ __('operations.cli_retention') }} <code>php artisan gavreka:prune-trash</code> · <code>php artisan gavreka:prune-audit</code> · <code>php artisan gavreka:prune-error-logs</code> · <code>php artisan gavreka:prune-queues</code></p>
                 </div>
             </section>
         </div>

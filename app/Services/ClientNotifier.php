@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Filament\Client\Resources\ClientProjectResource as BuyerClientProjectResource;
 use App\Filament\Resources\BuyerProfileResource;
 use App\Filament\Resources\ClientProjectResource as AdminClientProjectResource;
+use App\Jobs\Email\SendQueuedMailJob;
 use App\Mail\ClientEventMail;
 use App\Models\BuyerProfile;
 use App\Models\ClientChecklistItem;
@@ -1611,57 +1612,96 @@ class ClientNotifier
                         ? '['.$project->code.'] '.$title.' — '.$brand
                         : $title.' — '.$brand;
 
-                    try {
-                        MailRuntimeConfig::apply($this->settings);
-                        Mail::to($recipient->email)->send(new ClientEventMail(
-                            eventCode: $eventCode,
-                            locale: $locale,
-                            recipientName: $recipient->name,
-                            categoryLabel: $categoryLabel,
-                            subjectLine: $subjectLine,
-                            headingLine: $title,
-                            bodyText: $body,
-                            ctaLabel: $ctaLabel,
-                            ctaUrl: $ctaUrl,
-                            meta: $meta,
-                            tone: $tone,
-                        ));
-                        $anyDispatched = true;
-
+                    if ((bool) $this->settings->get('queue_async_mail', false)) {
+                        $notifLog = null;
                         if ($hasLogTable) {
-                            ClientNotificationLog::create([
+                            $notifLog = ClientNotificationLog::create([
                                 'event' => $eventCode,
                                 'channel' => ClientNotificationLog::CHANNEL_EMAIL,
                                 'notifiable_id' => $recipient->id,
                                 'client_project_id' => $project?->id,
                                 'dedupe_key' => $emailDedupe,
-                                'status' => ClientNotificationLog::STATUS_SENT,
+                                'status' => ClientNotificationLog::STATUS_QUEUED,
                                 'error_class' => null,
-                                'sent_at' => now('UTC'),
-                                'created_at' => now('UTC'),
-                            ]);
-                        }
-                    } catch (\Throwable $e) {
-                        if ($hasLogTable) {
-                            ClientNotificationLog::create([
-                                'event' => $eventCode,
-                                'channel' => ClientNotificationLog::CHANNEL_EMAIL,
-                                'notifiable_id' => $recipient->id,
-                                'client_project_id' => $project?->id,
-                                'dedupe_key' => $emailDedupe,
-                                'status' => ClientNotificationLog::STATUS_FAILED,
-                                'error_class' => mb_substr(class_basename($e), 0, 120),
                                 'sent_at' => null,
                                 'created_at' => now('UTC'),
                             ]);
                         }
-                        // Never log email addresses, tokens, or SMTP secrets.
-                        Log::channel('operations')->warning('Client notification email failed', [
-                            'event' => $eventCode,
-                            'notifiable_id' => $recipient->id,
-                            'client_project_id' => $project?->id,
-                            'error' => class_basename($e),
-                        ]);
+
+                        SendQueuedMailJob::dispatch(
+                            kind: SendQueuedMailJob::KIND_CLIENT_EVENT,
+                            recipientEmail: (string) $recipient->email,
+                            subjectLabel: $subjectLine,
+                            mailData: [
+                                'event_code' => $eventCode,
+                                'locale' => $locale,
+                                'recipient_name' => $recipient->name,
+                                'category_label' => $categoryLabel,
+                                'subject_line' => $subjectLine,
+                                'heading_line' => $title,
+                                'body_text' => $body,
+                                'cta_label' => $ctaLabel,
+                                'cta_url' => $ctaUrl,
+                                'meta' => $meta,
+                                'tone' => $tone,
+                                'client_project_id' => $project?->id,
+                            ],
+                            notificationLogId: $notifLog?->id,
+                        );
+                        $anyDispatched = true;
+                    } else {
+                        try {
+                            MailRuntimeConfig::apply($this->settings);
+                            Mail::to($recipient->email)->send(new ClientEventMail(
+                                eventCode: $eventCode,
+                                locale: $locale,
+                                recipientName: $recipient->name,
+                                categoryLabel: $categoryLabel,
+                                subjectLine: $subjectLine,
+                                headingLine: $title,
+                                bodyText: $body,
+                                ctaLabel: $ctaLabel,
+                                ctaUrl: $ctaUrl,
+                                meta: $meta,
+                                tone: $tone,
+                            ));
+                            $anyDispatched = true;
+
+                            if ($hasLogTable) {
+                                ClientNotificationLog::create([
+                                    'event' => $eventCode,
+                                    'channel' => ClientNotificationLog::CHANNEL_EMAIL,
+                                    'notifiable_id' => $recipient->id,
+                                    'client_project_id' => $project?->id,
+                                    'dedupe_key' => $emailDedupe,
+                                    'status' => ClientNotificationLog::STATUS_SENT,
+                                    'error_class' => null,
+                                    'sent_at' => now('UTC'),
+                                    'created_at' => now('UTC'),
+                                ]);
+                            }
+                        } catch (\Throwable $e) {
+                            if ($hasLogTable) {
+                                ClientNotificationLog::create([
+                                    'event' => $eventCode,
+                                    'channel' => ClientNotificationLog::CHANNEL_EMAIL,
+                                    'notifiable_id' => $recipient->id,
+                                    'client_project_id' => $project?->id,
+                                    'dedupe_key' => $emailDedupe,
+                                    'status' => ClientNotificationLog::STATUS_FAILED,
+                                    'error_class' => mb_substr(class_basename($e), 0, 120),
+                                    'sent_at' => null,
+                                    'created_at' => now('UTC'),
+                                ]);
+                            }
+                            // Never log email addresses, tokens, or SMTP secrets.
+                            Log::channel('operations')->warning('Client notification email failed', [
+                                'event' => $eventCode,
+                                'notifiable_id' => $recipient->id,
+                                'client_project_id' => $project?->id,
+                                'error' => class_basename($e),
+                            ]);
+                        }
                     }
                 }
             }

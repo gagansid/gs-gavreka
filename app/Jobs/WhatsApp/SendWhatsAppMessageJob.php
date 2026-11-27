@@ -1,0 +1,119 @@
+<?php
+
+namespace App\Jobs\WhatsApp;
+
+use App\Jobs\ManagedJob;
+use App\Models\QueueChannel;
+use App\Models\User;
+use App\Services\Queue\QueuePayloadSanitizer;
+use App\Services\SiteSettings;
+use App\Services\WhatsAppChannel;
+use RuntimeException;
+
+/**
+ * Queued outbound WhatsApp message job on the `whatsapp` channel.
+ * Uses the configured WhatsAppChannel provider (Meta Cloud API or Fonnte/Wablas/WAHA HTTP gateway).
+ * Tokens are never stored in payloads; phone numbers are masked in UI summaries.
+ */
+class SendWhatsAppMessageJob extends ManagedJob
+{
+    public function __construct(
+        public string $phone,
+        public string $message,
+        public string $purpose = 'notification',
+        public ?string $locale = null,
+        public ?string $subjectLabel = null,
+    ) {
+        parent::__construct();
+    }
+
+    public function queueChannelCode(): string
+    {
+        return QueueChannel::CODE_WHATSAPP;
+    }
+
+    public function displayTitle(): string
+    {
+        $masked = QueuePayloadSanitizer::maskPhone($this->phone) ?? 'WhatsApp';
+
+        return __('queues.jobs.whatsapp_message', [
+            'purpose' => $this->purpose,
+            'recipient' => $masked,
+        ]);
+    }
+
+    public function safePayloadSummary(): array
+    {
+        return [
+            'purpose' => $this->purpose,
+            'recipient' => QueuePayloadSanitizer::maskPhone($this->phone),
+            'locale' => $this->locale ?? config('app.locale', 'id'),
+            'message_length' => mb_strlen($this->message),
+        ];
+    }
+
+    public function subjectReference(): ?array
+    {
+        return [
+            'type' => 'WhatsApp',
+            'label' => $this->subjectLabel ?: (QueuePayloadSanitizer::maskPhone($this->phone) ?? $this->purpose),
+        ];
+    }
+
+    public function retrySpec(): ?array
+    {
+        return [
+            'phone' => $this->phone,
+            'message' => $this->message,
+            'purpose' => $this->purpose,
+            'locale' => $this->locale,
+            'subject_label' => $this->subjectLabel,
+        ];
+    }
+
+    public static function fromRetrySpec(array $spec): ?static
+    {
+        if (! is_string($spec['phone'] ?? null) || ! is_string($spec['message'] ?? null)) {
+            return null;
+        }
+
+        return new static(
+            phone: $spec['phone'],
+            message: $spec['message'],
+            purpose: (string) ($spec['purpose'] ?? 'notification'),
+            locale: is_string($spec['locale'] ?? null) ? $spec['locale'] : null,
+            subjectLabel: is_string($spec['subject_label'] ?? null) ? $spec['subject_label'] : null,
+        );
+    }
+
+    public function handle(WhatsAppChannel $channel, SiteSettings $settings): void
+    {
+        $this->checkCancellation();
+        $this->reportProgress(15, __('queues.whatsapp_steps.validating'), 0, 1);
+
+        $normalized = User::normalizePhone($this->phone);
+        if ($normalized === null) {
+            throw new RuntimeException('Invalid WhatsApp recipient phone number.');
+        }
+
+        if (! $channel->available()) {
+            throw new RuntimeException('WhatsApp gateway is not configured in Site Settings.');
+        }
+
+        $this->checkCancellation();
+        $provider = (string) $settings->get('whatsapp_provider', 'none');
+        $this->reportProgress(55, __('queues.whatsapp_steps.sending', ['provider' => strtoupper($provider)]), 0, 1);
+
+        $sent = $channel->sendMessage($normalized, $this->message, $this->locale);
+        if (! $sent) {
+            throw new RuntimeException('WhatsApp gateway rejected or failed to deliver the message.');
+        }
+
+        $this->setResultSummary([
+            'delivered' => true,
+            'provider' => $provider,
+            'recipient' => QueuePayloadSanitizer::maskPhone($normalized),
+        ]);
+        $this->reportProgress(100, __('queues.whatsapp_steps.sent'), 1, 1);
+    }
+}

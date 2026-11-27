@@ -17,6 +17,7 @@ class SystemErrorLog extends BusinessModel
         'client',
         'webhook',
         'cli',
+        'queue',
         'mail',
         'payment',
         'system',

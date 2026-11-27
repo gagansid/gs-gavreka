@@ -3,6 +3,7 @@
 namespace App\Services\ErrorTracking;
 
 use App\Filament\Resources\SystemErrorLogResource;
+use App\Jobs\Email\SendQueuedMailJob;
 use App\Mail\SystemErrorAlertMail;
 use App\Models\SystemErrorLog;
 use App\Models\User;
@@ -94,12 +95,29 @@ class ErrorAlertNotifier
             return;
         }
 
+        $useQueue = (bool) $settings->get('queue_async_mail', false);
+
         foreach ($recipients as $user) {
             if (blank($user->email)) {
                 continue;
             }
             try {
-                Mail::to($user->email)->send(new SystemErrorAlertMail($log, $user, $isRegression, $url));
+                if ($useQueue) {
+                    SendQueuedMailJob::dispatch(
+                        kind: SendQueuedMailJob::KIND_ERROR_ALERT,
+                        recipientEmail: (string) $user->email,
+                        subjectLabel: $log->reference_code,
+                        mailData: [
+                            'error_log_id' => $log->id,
+                            'user_id' => $user->id,
+                            'is_regression' => $isRegression,
+                            'detail_url' => $url,
+                            'locale' => $this->userLocale($user),
+                        ],
+                    );
+                } else {
+                    Mail::to($user->email)->send(new SystemErrorAlertMail($log, $user, $isRegression, $url));
+                }
             } catch (\Throwable) {
                 // Swallow email alert errors so we never recurse into mail failure tracking.
             }

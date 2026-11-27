@@ -5,8 +5,11 @@ namespace App\Services;
 use App\Models\PostTranslation;
 use App\Models\ProjectTranslation;
 use App\Models\PublicationStatus;
+use App\Models\QueueJobRun;
+use App\Models\QueueStatus;
 use App\Models\SystemErrorLog;
 use App\Models\User;
+use App\Services\Queue\QueueWorkflowService;
 use App\Support\UploadLimits;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
@@ -95,7 +98,24 @@ class OperationalHealth
                 'audit_candidates' => $retention->auditCandidates(),
                 'error_log_retention_days' => Retention::errorLogRetentionDays(),
                 'error_log_candidates' => $retention->errorLogCandidates(),
+                'queue_retention_days' => Retention::queueRetentionDays(),
+                'queue_candidates' => $retention->queueCandidates(),
             ]);
+            if (Schema::hasTable('queue_job_runs') && Schema::hasTable('queue_statuses')) {
+                $queueWorkflow = app(QueueWorkflowService::class);
+                $failedJobs = QueueJobRun::query()->withoutTrashed()->withStatusCode(QueueStatus::CODE_FAILED)->count();
+                $activeJobs = QueueJobRun::query()->withoutTrashed()->active()->count();
+                $staleJobs = $queueWorkflow->staleCount();
+                $hb = $queueWorkflow->heartbeatStatus();
+                $queueStatus = $staleJobs > 0 ? 'fail' : (($failedJobs > 0 || ($activeJobs > 0 && ! $hb['healthy'])) ? 'warn' : 'ok');
+                $check('queue_worker', $queueStatus, [
+                    'active' => $activeJobs,
+                    'failed' => $failedJobs,
+                    'stale' => $staleJobs,
+                    'heartbeat_age_seconds' => $hb['age_seconds'],
+                    'connection' => $hb['connection'],
+                ]);
+            }
             if (Schema::hasTable('system_error_logs') && Schema::hasTable('error_statuses')) {
                 $unresolvedErrors = SystemErrorLog::query()->withoutTrashed()->unresolved()->count();
                 $highImpactErrors = SystemErrorLog::query()->withoutTrashed()->unresolved()->highImpact()->count();

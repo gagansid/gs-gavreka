@@ -43,6 +43,9 @@ use App\Models\ProjectStatus;
 use App\Models\ProjectTranslation;
 use App\Models\PublicationStatus;
 use App\Models\PublicationStatusTransition;
+use App\Models\QueueChannel;
+use App\Models\QueueJobRun;
+use App\Models\QueueStatus;
 use App\Models\Role;
 use App\Models\SystemErrorLog;
 use App\Models\Tag;
@@ -66,8 +69,8 @@ class Retention
         ClientAttachment::class, ClientPaymentSubmission::class, ClientPaymentTransaction::class, ClientPaymentTerm::class, PaymentGateway::class,
         ClientProjectReview::class, ClientProjectRevision::class, ClientProgressComment::class, ClientProgressUpdate::class, ClientChecklistItem::class, ClientMilestone::class,
         ClientProjectItem::class, ClientProjectAddendum::class, ClientProjectEstimationNote::class, ClientProjectBuyer::class, ClientInvitation::class, ClientProject::class, BuyerProfile::class,
-        Post::class, Project::class, Page::class, NavigationItem::class, ContactReply::class, ContactMessage::class, Media::class, SystemErrorLog::class,
-        Tag::class, Category::class, PublicationStatus::class, ProjectStatus::class, ContactStatus::class, ErrorStatus::class, ErrorSeverity::class,
+        Post::class, Project::class, Page::class, NavigationItem::class, ContactReply::class, ContactMessage::class, Media::class, SystemErrorLog::class, QueueJobRun::class,
+        Tag::class, Category::class, PublicationStatus::class, ProjectStatus::class, ContactStatus::class, ErrorStatus::class, ErrorSeverity::class, QueueStatus::class, QueueChannel::class,
         ClientInvitationStatus::class, ClientProjectStatus::class, ClientMilestoneStatus::class, ClientPaymentStatus::class,
         User::class, Role::class,
     ];
@@ -198,5 +201,55 @@ class Retention
     public function errorLogCandidates(): int
     {
         return $this->pruneErrorLogs(false)['candidates'];
+    }
+
+    public static function queueRetentionDays(): int
+    {
+        $raw = app(SiteSettings::class)->get('queue_retention_days', 30);
+
+        return max(0, min(3650, (int) $raw));
+    }
+
+    /** @return array{days: int, candidates: int, deleted: int, include_failed: bool} */
+    public function pruneQueues(bool $execute, bool $includeFailed = false): array
+    {
+        $days = self::queueRetentionDays();
+        $result = ['days' => $days, 'candidates' => 0, 'deleted' => 0, 'include_failed' => $includeFailed];
+
+        if ($days === 0 || ! Schema::hasTable('queue_job_runs') || ! Schema::hasTable('queue_statuses')) {
+            return $result;
+        }
+
+        $cutoff = now('UTC')->subDays($days);
+        $allowedCodes = $includeFailed
+            ? [QueueStatus::CODE_COMPLETED, QueueStatus::CODE_CANCELLED, QueueStatus::CODE_FAILED]
+            : [QueueStatus::CODE_COMPLETED, QueueStatus::CODE_CANCELLED];
+
+        // Never prune non-terminal active jobs (queued / processing / retrying).
+        $query = QueueJobRun::withTrashed()
+            ->where(function (Builder $q) use ($cutoff): void {
+                $q->where(fn (Builder $f) => $f->whereNotNull('finished_at')->where('finished_at', '<', $cutoff))
+                    ->orWhere(fn (Builder $d) => $d->whereNull('finished_at')->where('queued_at', '<', $cutoff));
+            })
+            ->whereHas('status', fn (Builder $s) => $s->where('is_terminal', true)->whereIn('code', $allowedCodes));
+
+        $result['candidates'] = (clone $query)->count();
+        if (! $execute || $result['candidates'] === 0) {
+            return $result;
+        }
+
+        DB::transaction(function () use ($query, &$result): void {
+            $query->orderBy('queued_at')->each(function (QueueJobRun $run) use (&$result): void {
+                $run->forceDelete();
+                $result['deleted']++;
+            });
+        });
+
+        return $result;
+    }
+
+    public function queueCandidates(): int
+    {
+        return $this->pruneQueues(false)['candidates'];
     }
 }

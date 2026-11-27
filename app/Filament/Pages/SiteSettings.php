@@ -62,7 +62,7 @@ class SiteSettings extends Page implements HasForms
             'upload_max_kb', 'media_types', 'image_max_dimension', 'date_format', 'time_format',
             'seo_description_id', 'seo_description_en', 'share_image', 'search_indexing',
             'maintenance', 'maintenance_message_id', 'maintenance_message_en',
-            'trash_retention_days', 'audit_retention_days', 'analytics_retention_days', 'error_log_retention_days',
+            'trash_retention_days', 'audit_retention_days', 'analytics_retention_days', 'error_log_retention_days', 'queue_retention_days',
             'error_log_capture_404', 'error_log_email_alert',
             'client_project_code_prefix', 'client_invoice_prefix', 'client_receipt_prefix',
             'client_default_currency', 'client_invitation_ttl_days',
@@ -71,7 +71,7 @@ class SiteSettings extends Page implements HasForms
             'client_notify_email_progress', 'client_notify_email_payments', 'client_notify_email_reviews',
         ],
         'security' => ['require_2fa', 'require_email_verification', 'require_phone_verification', 'remember_me_days', 'turnstile_login_enabled', 'turnstile_contact_enabled', 'turnstile_site_key', 'turnstile_secret_key', 'turnstile_hostnames'],
-        'email' => ['mail_from_name', 'mail_from_address', 'smtp_host', 'smtp_port', 'smtp_username', 'smtp_password', 'smtp_scheme', 'whatsapp_provider', 'whatsapp_meta_phone_id', 'whatsapp_meta_version', 'whatsapp_meta_template', 'whatsapp_gateway_preset', 'whatsapp_gateway_url', 'whatsapp_waha_session', 'whatsapp_token', 'notify_in_review', 'notify_needs_revision', 'notify_scheduled', 'notify_published'],
+        'email' => ['mail_from_name', 'mail_from_address', 'smtp_host', 'smtp_port', 'smtp_username', 'smtp_password', 'smtp_scheme', 'queue_async_mail', 'whatsapp_provider', 'whatsapp_meta_phone_id', 'whatsapp_meta_version', 'whatsapp_meta_template', 'whatsapp_gateway_preset', 'whatsapp_gateway_url', 'whatsapp_waha_session', 'whatsapp_token', 'notify_in_review', 'notify_needs_revision', 'notify_scheduled', 'notify_published'],
     ];
 
     public static function canAccess(): bool
@@ -95,6 +95,8 @@ class SiteSettings extends Page implements HasForms
             'media_types' => ['image/jpeg', 'image/png', 'image/webp'],
             'analytics_retention_days' => 90,
             'error_log_retention_days' => 90,
+            'queue_retention_days' => 30,
+            'queue_async_mail' => false,
             'error_log_capture_404' => false,
             'error_log_email_alert' => false,
             'remember_me_days' => AuthSessionConfig::DEFAULT_REMEMBER_DAYS,
@@ -166,6 +168,7 @@ class SiteSettings extends Page implements HasForms
                     TextInput::make('trash_retention_days')->label(__('fields.trash_retention_days'))->numeric()->minValue(0)->maxValue(3650)->helperText(__('fields.trash_retention_help')),
                     TextInput::make('audit_retention_days')->label(__('fields.audit_retention_days'))->numeric()->minValue(0)->maxValue(3650)->helperText(__('fields.audit_retention_help')),
                     TextInput::make('error_log_retention_days')->label(__('fields.error_log_retention_days'))->numeric()->minValue(0)->maxValue(3650)->default(90)->helperText(__('fields.error_log_retention_help')),
+                    TextInput::make('queue_retention_days')->label(__('fields.queue_retention_days'))->numeric()->minValue(0)->maxValue(3650)->default(30)->helperText(__('fields.queue_retention_help')),
                 ]),
                 $section('error_tracking', [
                     Toggle::make('error_log_capture_404')->label(__('fields.error_log_capture_404'))->helperText(__('fields.error_log_capture_404_help'))->default(false),
@@ -240,6 +243,7 @@ class SiteSettings extends Page implements HasForms
                     $input('smtp_username'), $input('smtp_password')->password()->revealable()->autocomplete('new-password')->helperText(__('fields.smtp_password_help'))
                         ->extraInputAttributes(['readonly' => true, 'x-on:focus' => '$el.removeAttribute(\'readonly\')', 'x-on:pointerdown' => '$el.removeAttribute(\'readonly\')', 'data-lpignore' => 'true', 'data-1p-ignore' => 'true']),
                     Select::make('smtp_scheme')->label(__('fields.smtp_scheme'))->options(['smtp' => 'SMTP / STARTTLS', 'smtps' => 'SMTPS'])->default('smtp')->selectablePlaceholder(false)->helperText(__('fields.smtp_scheme_help')),
+                    Toggle::make('queue_async_mail')->label(__('fields.queue_async_mail'))->helperText(__('fields.queue_async_mail_help'))->default(false)->columnSpanFull(),
                 ]),
                 $section('whatsapp', [
                     Select::make('whatsapp_provider')

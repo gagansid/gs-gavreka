@@ -48,6 +48,7 @@ return [
         'client_payment_submissions' => 'bukti pembayaran manual proyek klien',
         'client_project_reviews' => 'review dan penilaian proyek klien',
         'error_log_assignments' => 'penugasan atau penyelesaian log error',
+        'queue_job_runs' => 'riwayat eksekusi antrean yang dipicu pengguna',
         'audit' => 'kolom audit pembuat/pengubah/penghapus data',
     ],
 ];

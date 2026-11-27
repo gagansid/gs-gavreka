@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Jobs\Email\SendQueuedMailJob;
 use App\Mail\ContactReplyMail;
 use App\Models\ContactMessage;
 use App\Models\ContactReply;
@@ -29,6 +30,30 @@ class ContactReplies
         abort_unless(self::available(), 422, __('editor.reply_unavailable'));
 
         $settings = app(SiteSettings::class);
+        if ((bool) $settings->get('queue_async_mail', false)) {
+            $reply = ContactReply::create([
+                'contact_message_id' => $message->id,
+                'subject' => $subject,
+                'body' => $body,
+                'delivered' => false,
+                'sent_at' => null,
+            ]);
+
+            SendQueuedMailJob::dispatch(
+                kind: SendQueuedMailJob::KIND_CONTACT_REPLY,
+                recipientEmail: (string) $message->email,
+                subjectLabel: $subject,
+                mailData: [
+                    'contact_message_id' => $message->id,
+                    'reply_subject' => $subject,
+                    'reply_body' => $body,
+                ],
+                contactReplyId: $reply->id,
+            );
+
+            return $reply->fresh();
+        }
+
         $delivered = true;
         try {
             MailRuntimeConfig::apply($settings);

@@ -30,6 +30,8 @@ use App\Filament\Resources\ProjectStatusResource;
 use App\Filament\Resources\ProjectTranslationResource;
 use App\Filament\Resources\PublicationStatusResource;
 use App\Filament\Resources\PublicationStatusTransitionResource;
+use App\Filament\Resources\QueueChannelResource;
+use App\Filament\Resources\QueueJobRunResource;
 use App\Filament\Resources\RoleResource;
 use App\Filament\Resources\SystemErrorLogResource;
 use App\Filament\Resources\TagResource;
@@ -97,11 +99,13 @@ final class AdminNavigation
         ClientProjectStatusResource::class => [self::MASTER, 50],
         ClientProjectStatusTransitionResource::class => [self::MASTER, 60],
         ClientPaymentStatusResource::class => [self::MASTER, 70],
+        QueueChannelResource::class => [self::MASTER, 80],
 
         // Sistem: konfigurasi lebih dulu, lalu pemantauan dan jejak audit.
         SiteSettings::class => [self::SYSTEM, 10],
         PaymentGatewayResource::class => [self::SYSTEM, 20],
         Operations::class => [self::SYSTEM, 30],
+        QueueJobRunResource::class => [self::SYSTEM, 35],
         SystemErrorLogResource::class => [self::SYSTEM, 40],
         ActivityResource::class => [self::SYSTEM, 50],
     ];

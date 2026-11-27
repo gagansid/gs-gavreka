@@ -75,6 +75,7 @@ return [
         'client' => 'Buyer Portal',
         'webhook' => 'Webhook',
         'cli' => 'CLI / Scheduler',
+        'queue' => 'Queue / Job',
         'mail' => 'Email / SMTP',
         'payment' => 'Payments',
         'system' => 'System',

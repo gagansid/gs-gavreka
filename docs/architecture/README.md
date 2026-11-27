@@ -130,3 +130,13 @@ Detail lengkap tercantum pada [ERROR-TRACKING.md](../ERROR-TRACKING.md).
 
 - `Filament/Shared/AdminNavigation` menyimpan urutan grup sidebar (`GROUPS`, dipakai `AdminPanelProvider::navigationGroups`) serta grup + urutan setiap resource/page. Trait `Filament/Shared/Concerns/HasAdminNavigation` dipakai `RecordResource` dan resource/page non-`RecordResource`; menu baru wajib didaftarkan di peta ini (dijaga `tests/Feature/AdminNavigationTest`).
 - Urutan modul `PermissionCatalog::MODULES` mengikuti urutan grup sidebar.
+
+## Manajemen & Pemantauan Antrean (27 November 2026)
+
+Detail lengkap tercantum pada [QUEUE-MANAGEMENT.md](../QUEUE-MANAGEMENT.md).
+
+- **Struktur Tabel:** Master non-ENUM `queue_channels` & `queue_statuses` (`BusinessModel`, kode inti terkunci), eksekusi terpantau `queue_job_runs` (`BusinessModel`, `retry_spec` terenkripsi, tautan opsional `system_error_log_id` & `batch_id`), serta tabel teknis append-only `queue_job_events` (UUID v7, tanpa soft delete).
+- **Lapisan Domain & Jobs:** `Jobs/{ManagedJob,Concerns/TracksQueueProgress}` + job nyata lintas channel (`Email/SendQueuedMailJob`, `WhatsApp/SendWhatsAppMessageJob`, `Backup/RunLocalBackupJob`, `Payment/ProcessPaymentFollowUpJob`, `System/{RunOperationalHealthJob,ProcessBatchItemJob}`), serta `Services/Queue/{QueueTracker,QueuePayloadSanitizer,QueueAlertNotifier,QueueWorkflowService,JobCancelledException}`. Listener event queue Laravel (`JobQueued`/`JobProcessing`/`JobProcessed`/`JobExceptionOccurred`/`JobFailed`) terdaftar di `AppServiceProvider`; tick ramah shared hosting `gavreka:queue-tick` terdaftar tiap menit di `routes/console.php`.
+- **Admin Filament & RBAC:** `QueueJobRunResource` (`QueueJobRunHandlers/{ListRecords,ViewRecord}`, `/admin/queues`, grup `Sistem`) dengan navigation badge dinamis, 4 kartu KPI, strip filter per channel, tab status persisten, komponen progres bersama `resources/views/components/ui/progress-bar.blade.php`, polling aktif kondisional, dan halaman detail 2 kolom + batch + kronologi langkah; serta `QueueChannelResource` (`/admin/queue-channels`, grup `Master Data`). Delapan permission `queues.*` terdaftar di `PermissionCatalog` & `AccessSeeder` (`QueueJobRunPolicy`, `QueueChannelPolicy`).
+- **Integrasi Ekosistem & Retensi:** `DashboardMetrics::queues()`, `OperationalHealth` (check `queue_worker` + kandidat retensi), `SiteSettings` (`queue_retention_days`, `queue_async_mail`), `Retention::pruneQueues()` + CLI manual `gavreka:prune-queues`, `UserReferences`, `AuditPresentation`, verifikasi dekripsi `retry_spec` di `LocalBackup`, dan integrasi dua arah dengan `SystemErrorLog` (`source = 'queue'`).
+- **Migrasi Aditif (2 berkas):** `2026_11_27_200001_create_queue_management_tables`, `2026_11_27_200002_add_queue_permissions`.

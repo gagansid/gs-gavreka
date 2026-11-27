@@ -14,12 +14,13 @@ final class PermissionCatalog
         'messages', 'analytics',
         'users', 'access',
         'statuses',
-        'settings', 'operations', 'error_logs', 'audit',
+        'settings', 'operations', 'queues', 'error_logs', 'audit',
     ];
 
     public const ACTIONS = [
         'access', 'view', 'view_all', 'create', 'update', 'delete', 'restore', 'force_delete',
         'submit', 'review', 'publish', 'reply', 'resolve',
+        'retry', 'cancel', 'dispatch', 'manage',
         'assign_team', 'collaborate_all', 'transition', 'view_financials',
         'resend', 'revoke',
         'comment', 'internal_note',
@@ -35,6 +36,7 @@ final class PermissionCatalog
     public const COLUMNS = [
         'access' => 1, 'view' => 1, 'view_all' => 2, 'create' => 3, 'update' => 4, 'delete' => 5, 'restore' => 6, 'force_delete' => 7,
         'submit' => 1, 'review' => 2, 'publish' => 3, 'reply' => 1, 'resolve' => 1,
+        'retry' => 1, 'cancel' => 2, 'dispatch' => 3, 'manage' => 4,
         'assign_team' => 1, 'collaborate_all' => 2, 'transition' => 3, 'view_financials' => 4,
         'resend' => 1, 'revoke' => 2,
         'comment' => 1, 'internal_note' => 2,

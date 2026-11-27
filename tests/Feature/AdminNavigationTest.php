@@ -48,8 +48,8 @@ class AdminNavigationTest extends TestCase
             'Proyek Klien' => ['Proyek Klien', 'Buyer / Klien', 'Undangan Buyer', 'Pembayaran & Tagihan', 'Review & Penilaian'],
             'Pesan & Pengunjung' => ['Pesan Masuk', 'Histori Kunjungan'],
             'Pengguna & Akses' => ['Pengguna', 'Role & Permission', 'Matriks Permission'],
-            'Master Data' => ['Status Penerbitan', 'Transisi Penerbitan', 'Status Proyek', 'Status Pesan', 'Status Proyek Klien', 'Transisi Proyek Klien', 'Status Pembayaran'],
-            'Sistem' => ['Pengaturan', 'Payment Gateway', 'Operasional', 'Log Error', 'Log Aktivitas'],
+            'Master Data' => ['Status Penerbitan', 'Transisi Penerbitan', 'Status Proyek', 'Status Pesan', 'Status Proyek Klien', 'Transisi Proyek Klien', 'Status Pembayaran', 'Channel Antrean'],
+            'Sistem' => ['Pengaturan', 'Payment Gateway', 'Operasional', 'Antrean', 'Log Error', 'Log Aktivitas'],
         ], $this->sidebar('id'));
     }
 

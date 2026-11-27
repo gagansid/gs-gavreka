@@ -66,6 +66,20 @@ class WhatsAppChannel
         return $this->deliver($normalized, $message);
     }
 
+    /**
+     * Send an outbound WhatsApp message through the configured provider (Meta Cloud API or HTTP gateway).
+     * Never writes tokens or message secrets to logs.
+     */
+    public function sendMessage(string $phone, string $message, ?string $locale = null): bool
+    {
+        $normalized = User::normalizePhone($phone);
+        if ($normalized === null || trim($message) === '' || ! $this->available()) {
+            return false;
+        }
+
+        return $this->deliver($normalized, $message, null, $locale);
+    }
+
     private function deliver(string $phone, string $message, ?string $otpCode = null, ?string $locale = null): bool
     {
         if (! $this->available()) {

@@ -18,6 +18,8 @@ use App\Models\ErrorStatus;
 use App\Models\PaymentGateway;
 use App\Models\ProjectStatus;
 use App\Models\PublicationStatus;
+use App\Models\QueueChannel;
+use App\Models\QueueStatus;
 use App\Models\User;
 use App\Support\Locales;
 use Illuminate\Support\Carbon;
@@ -34,11 +36,11 @@ class AuditPresentation
     private const USER_FIELDS = [
         'author_id', 'owner_id', 'user_id', 'invited_by', 'revoked_by', 'estimation_approved_by', 'decided_by',
         'assignee_id', 'assigned_to', 'completed_by', 'buyer_checked_by', 'resolved_by', 'requested_by', 'uploaded_by',
-        'verified_by', 'initiated_by', 'submitted_by', 'reviewed_by',
+        'verified_by', 'initiated_by', 'submitted_by', 'reviewed_by', 'triggered_by',
         'created_by', 'updated_by', 'deleted_by',
     ];
 
-    private const STATUS_FIELDS = ['publication_status_id', 'from_status_id', 'to_status_id', 'invitation_status_id', 'client_project_status_id', 'milestone_status_id', 'payment_status_id', 'error_status_id', 'error_severity_id'];
+    private const STATUS_FIELDS = ['publication_status_id', 'from_status_id', 'to_status_id', 'invitation_status_id', 'client_project_status_id', 'milestone_status_id', 'payment_status_id', 'error_status_id', 'error_severity_id', 'queue_channel_id', 'queue_status_id'];
 
     public static function images(string $key, mixed $value, array $snapshot): array
     {
@@ -177,6 +179,8 @@ class AuditPresentation
             $names += ClientPaymentStatus::withTrashed()->whereIn('id', $statuses)->get()->mapWithKeys(fn ($s) => [$s->id => $s->label])->all();
             $names += ErrorStatus::withTrashed()->whereIn('id', $statuses)->get()->mapWithKeys(fn ($s) => [$s->id => $s->label])->all();
             $names += ErrorSeverity::withTrashed()->whereIn('id', $statuses)->get()->mapWithKeys(fn ($s) => [$s->id => $s->label])->all();
+            $names += QueueChannel::withTrashed()->whereIn('id', $statuses)->get()->mapWithKeys(fn ($c) => [$c->id => $c->label])->all();
+            $names += QueueStatus::withTrashed()->whereIn('id', $statuses)->get()->mapWithKeys(fn ($s) => [$s->id => $s->label])->all();
         }
         if ($projectStatuses = $ids(['project_status_id'])) {
             $names += ProjectStatus::withTrashed()->whereIn('id', $projectStatuses)->get()->mapWithKeys(fn ($s) => [$s->id => $s->label])->all();

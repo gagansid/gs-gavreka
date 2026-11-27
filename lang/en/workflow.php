@@ -48,6 +48,7 @@ return [
         'client_payment_submissions' => 'client manual payment proof submission',
         'client_project_reviews' => 'client project buyer review',
         'error_log_assignments' => 'error log assignment or resolution',
+        'queue_job_runs' => 'queued jobs triggered by user',
         'audit' => 'record audit columns (created/updated/deleted by)',
     ],
 ];

@@ -4445,3 +4445,42 @@ polyline.gv-series-2 {
 @media (max-width:64rem){
     .gv-err-grid{grid-template-columns:1fr}
 }
+
+/* ===== Queue & Jobs Monitor (Progress Bar, Channel Pills & Detail Layout) =================== */
+.gv-progress{display:grid;gap:4px;min-width:132px;width:100%}
+.gv-progress-top{display:flex;align-items:center;gap:8px}
+.gv-progress-track{position:relative;flex:1 1 auto;height:7px;border-radius:999px;background:var(--border-color-light);overflow:hidden}
+.gv-progress-sm .gv-progress-track{height:6px}
+.gv-progress-lg .gv-progress-track{height:10px}
+.gv-progress-fill{height:100%;border-radius:999px;transition:width .3s ease}
+.gv-progress-tone-primary{background:var(--primary)}
+.gv-progress-tone-success{background:#16a34a}
+.gv-progress-tone-danger{background:#dc2626}
+.gv-progress-tone-warning{background:#d97706}
+.gv-progress-tone-info{background:#0284c7}
+.gv-progress-tone-gray{background:var(--text-muted)}
+.gv-progress-animated{background-image:linear-gradient(45deg,rgb(255 255 255 / .22) 25%,transparent 25%,transparent 50%,rgb(255 255 255 / .22) 50%,rgb(255 255 255 / .22) 75%,transparent 75%,transparent);background-size:16px 16px;animation:gv-progress-stripes 1s linear infinite}
+@keyframes gv-progress-stripes{from{background-position:16px 0}to{background-position:0 0}}
+@media (prefers-reduced-motion:reduce){.gv-progress-animated{animation:none}}
+.gv-progress-pct{flex:none;font-size:12px;font-weight:600;color:var(--text);font-variant-numeric:tabular-nums;min-width:34px;text-align:right}
+.gv-progress-lg .gv-progress-pct{font-size:14px;min-width:42px}
+.gv-progress-meta{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:11.5px;line-height:1.35;color:var(--text-muted)}
+.gv-progress-step{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.gv-progress-lg .gv-progress-step{white-space:normal;overflow-wrap:anywhere;font-size:12.5px;color:var(--text-secondary)}
+.gv-progress-items{flex:none;font-variant-numeric:tabular-nums;font-weight:500;color:var(--text-secondary)}
+.gv-queue-progress-cell{min-width:168px;max-width:240px;padding-block:2px}
+.gv-queue-kpi-progress{margin-top:4px}
+.gv-queue-hero-progress{padding-top:12px;border-top:1px solid var(--border-color-light)}
+.gv-queue-trace-head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;font-size:12.5px;color:var(--text-secondary)}
+
+.gv-queue-channels{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.gv-queue-pill{display:inline-flex;align-items:center;gap:7px;min-height:36px;padding:0 12px;border:1px solid var(--border-color);border-radius:var(--control-radius);background:var(--bg-surface);color:var(--text-secondary);font-size:12.5px;font-weight:500;cursor:pointer;transition:border-color .15s,background-color .15s,color .15s}
+.gv-queue-pill:hover{border-color:var(--primary);color:var(--text)}
+.gv-queue-pill-active{border-color:var(--primary);background:var(--primary-lt);color:var(--primary);font-weight:600}
+.gv-queue-pill-icon{width:16px;height:16px;flex:none}
+.gv-queue-pill-count{padding:1px 6px;border-radius:999px;background:var(--bg-surface-secondary);color:var(--text-muted);font-size:11.5px;font-weight:600;font-variant-numeric:tabular-nums}
+.gv-queue-pill-active .gv-queue-pill-count{background:color-mix(in srgb,var(--primary) 16%,transparent);color:var(--primary)}
+.gv-queue-pill-failed{padding:1px 6px;border-radius:999px;background:color-mix(in srgb,#dc2626 14%,transparent);color:#dc2626;font-size:11.5px;font-weight:600;font-variant-numeric:tabular-nums}
+.dark .gv-queue-pill-failed{color:#f87171}
+.gv-queue-pill-dot{width:7px;height:7px;border-radius:999px;flex:none}
+.gv-queue-dot-active{background:var(--primary)}

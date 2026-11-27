@@ -11,6 +11,7 @@ use App\Filament\Resources\PostResource;
 use App\Filament\Resources\PostTranslationResource;
 use App\Filament\Resources\ProjectResource;
 use App\Filament\Resources\ProjectTranslationResource;
+use App\Filament\Resources\QueueJobRunResource;
 use App\Filament\Resources\SystemErrorLogResource;
 use App\Models\Activity;
 use App\Models\ClientChecklistItem;
@@ -19,6 +20,8 @@ use App\Models\ClientProjectAddendum;
 use App\Models\ClientProjectRevision;
 use App\Models\ContactMessage;
 use App\Models\PublicationStatus;
+use App\Models\QueueJobRun;
+use App\Models\QueueStatus;
 use App\Models\SystemErrorLog;
 use App\Models\User;
 use App\Support\Money;
@@ -237,6 +240,23 @@ class DashboardMetrics
             'high_impact' => (clone $base)->unresolved()->highImpact()->count(),
             'last_24h' => (clone $base)->where('last_occurred_at', '>=', now('UTC')->subDay())->count(),
             'url' => SystemErrorLogResource::getUrl('index'),
+        ];
+    }
+
+    public function queues(): ?array
+    {
+        if (! QueueJobRunResource::canViewAny() || ! Schema::hasTable('queue_job_runs') || ! Schema::hasTable('queue_statuses')) {
+            return null;
+        }
+
+        $base = QueueJobRun::query()->withoutTrashed();
+
+        return [
+            'active' => (clone $base)->active()->count(),
+            'processing' => (clone $base)->withStatusCode(QueueStatus::CODE_PROCESSING)->count(),
+            'failed' => (clone $base)->withStatusCode(QueueStatus::CODE_FAILED)->count(),
+            'completed_24h' => (clone $base)->withStatusCode(QueueStatus::CODE_COMPLETED)->where('finished_at', '>=', now('UTC')->subDay())->count(),
+            'url' => QueueJobRunResource::getUrl('index'),
         ];
     }
 

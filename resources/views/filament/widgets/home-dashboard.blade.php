@@ -45,7 +45,7 @@
         </div>
     </div>
 
-    @if ($d['content'] === [] && ! $workflow['available'] && $d['messages'] === null && $d['errorLogs'] === null && $d['clientProjects'] === null)
+    @if ($d['content'] === [] && ! $workflow['available'] && $d['messages'] === null && $d['errorLogs'] === null && $d['queues'] === null && $d['clientProjects'] === null)
         <div class="gv-card"><div class="gv-card-body gv-empty">{{ __('workspace.no_access') }}</div></div>
     @endif
 
@@ -180,6 +180,19 @@
                 <span class="gv-kpi-meta">
                     {{ __('workspace.received_in_period', ['count' => $d['messages']['received']['current']]) }}
                     <span class="gv-delta gv-delta-{{ $change['tone'] }}">{{ $change['text'] }}</span>
+                </span>
+            </a>
+        @endif
+
+        @if ($d['queues'] !== null)
+            <a class="gv-kpi" {{ \Filament\Support\generate_href_html($d['queues']['url']) }}>
+                <span class="gv-kpi-label">{{ __('workspace.active_queues') }}</span>
+                <strong class="gv-kpi-value {{ $d['queues']['failed'] > 0 ? 'gv-err-kpi-danger' : '' }}">{{ number_format($d['queues']['active']) }}</strong>
+                <span class="gv-kpi-meta">
+                    {{ __('workspace.queues_meta', [
+                        'failed' => $d['queues']['failed'],
+                        'completed' => $d['queues']['completed_24h'],
+                    ]) }}
                 </span>
             </a>
         @endif
