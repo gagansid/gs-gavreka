@@ -349,13 +349,16 @@ class AdminDesignTest extends TestCase
 
         auth()->logout();
 
-        // 2) Both /admin/login and /client/login show the configured duration in Remember Me label.
+        // 2) Both /admin/login and /client/login show the plain Remember Me label without exposing the day count.
+        $rememberLabel = __('filament-panels::auth/pages/login.form.remember.label');
         $this->get('/admin/login')
             ->assertOk()
-            ->assertSee(__('ui.remember_me_days', ['days' => 14]));
+            ->assertSee($rememberLabel)
+            ->assertDontSee('(14 ');
         $this->get('/client/login')
             ->assertOk()
-            ->assertSee(__('ui.remember_me_days', ['days' => 14]));
+            ->assertSee($rememberLabel)
+            ->assertDontSee('(14 ');
 
         // 3) Admin login with Remember Me queues a 14-day persistent cookie & restores session after browser restart.
         $cookieName = auth()->guard()->getRecallerName();

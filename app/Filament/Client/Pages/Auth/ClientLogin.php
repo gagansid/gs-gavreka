@@ -120,10 +120,4 @@ class ClientLogin extends Login
             ->placeholder(__('ui.password'))
             ->revealable();
     }
-
-    protected function getRememberFormComponent(): Component
-    {
-        return parent::getRememberFormComponent()
-            ->label(__('ui.remember_me_days', ['days' => AuthSessionConfig::rememberDays()]));
-    }
 }

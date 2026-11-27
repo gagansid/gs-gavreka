@@ -89,10 +89,4 @@ class Login extends \Filament\Auth\Pages\Login
     {
         return parent::getPasswordFormComponent()->hint(null)->prefixIcon(Heroicon::OutlinedLockClosed)->placeholder(__('ui.password'))->revealable();
     }
-
-    protected function getRememberFormComponent(): Component
-    {
-        return parent::getRememberFormComponent()
-            ->label(__('ui.remember_me_days', ['days' => AuthSessionConfig::rememberDays()]));
-    }
 }

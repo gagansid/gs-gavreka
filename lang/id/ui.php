@@ -16,7 +16,6 @@ return [
     'login_projects' => 'Proyek, karya & kolaborator',
     'login_security' => 'Hak akses & verifikasi dua langkah',
     'password' => 'Kata sandi',
-    'remember_me_days' => 'Ingat saya (:days hari)',
     'workspace' => 'Ruang kerja',
     'open_site' => 'Buka situs',
     'toggle_theme' => 'Ubah mode tampilan',
