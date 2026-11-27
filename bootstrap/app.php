@@ -4,6 +4,7 @@ use App\Http\Middleware\EnforceDomainSurface;
 use App\Http\Middleware\RecordWebsiteVisit;
 use App\Http\Middleware\WebsiteContext;
 use App\Http\Responses\PublicError;
+use App\Services\ErrorTracking\ErrorRecorder;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
@@ -19,6 +20,9 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->validateCsrfTokens(except: ['webhooks/payments/*']);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
+        $exceptions->reportable(function (Throwable $e): void {
+            app(ErrorRecorder::class)->captureThrowable($e);
+        });
         $exceptions->respond(fn ($response, $exception, $request) => app(PublicError::class)($response, $request));
         $exceptions->dontFlash([
             'form_token',

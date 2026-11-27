@@ -19,7 +19,7 @@ class RecordPolicy
     {
         return match (class_basename($class)) {
             'Post','PostTranslation' => 'posts', 'Project','ProjectTranslation' => 'projects',
-            'Category','Tag' => 'taxonomy','PublicationStatus','ProjectStatus','ContactStatus','PublicationStatusTransition','ClientInvitationStatus','ClientProjectStatus','ClientProjectStatusTransition','ClientMilestoneStatus','ClientPaymentStatus' => 'statuses',
+            'Category','Tag' => 'taxonomy','PublicationStatus','ProjectStatus','ContactStatus','ErrorSeverity','ErrorStatus','PublicationStatusTransition','ClientInvitationStatus','ClientProjectStatus','ClientProjectStatusTransition','ClientMilestoneStatus','ClientPaymentStatus' => 'statuses',
             'Page','PageTranslation','NavigationItem' => 'pages','ContactMessage','ContactReply' => 'messages','Activity' => 'audit',
             'BuyerProfile' => 'buyers','ClientInvitation' => 'client_invitations',
             'ClientProject','ClientProjectItem','ClientProjectAddendum' => 'client_projects',

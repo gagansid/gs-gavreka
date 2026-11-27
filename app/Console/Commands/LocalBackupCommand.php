@@ -2,6 +2,7 @@
 
 namespace App\Console\Commands;
 
+use App\Services\ErrorTracking\ErrorRecorder;
 use App\Services\LocalBackup;
 use Illuminate\Console\Command;
 
@@ -21,7 +22,8 @@ class LocalBackupCommand extends Command
             }
 
             return self::SUCCESS;
-        } catch (\Throwable) {
+        } catch (\Throwable $e) {
+            app(ErrorRecorder::class)->captureThrowable($e, ['command' => 'gavreka:backup', 'verify' => (bool) $this->option('verify')], 'cli', true);
             $this->error(__('operations.backup_failed'));
 
             return self::FAILURE;

@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Mail\ContactReplyMail;
 use App\Models\ContactMessage;
 use App\Models\ContactReply;
+use App\Services\ErrorTracking\ErrorRecorder;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
@@ -34,7 +35,8 @@ class ContactReplies
             Mail::to($message->email)->send(new ContactReplyMail($message, $subject, $body, $settings->get('contact_email') ?: null));
         } catch (\Throwable $e) {
             $delivered = false;
-            Log::channel('operations')->warning('Contact reply delivery failed', ['contact_message_id' => $message->id, 'error' => class_basename($e)]);
+            app(ErrorRecorder::class)->captureThrowable($e, ['contact_message_id' => $message->id], 'mail', true);
+            Log::channel('operations')->warning('Contact reply delivery failed', ['_error_tracker_internal' => true, 'contact_message_id' => $message->id, 'error' => class_basename($e)]);
         }
 
         return ContactReply::create(['contact_message_id' => $message->id, 'subject' => $subject, 'body' => $body, 'delivered' => $delivered, 'sent_at' => $delivered ? now() : null]);
