@@ -115,3 +115,13 @@ Seluruh arsitektur rinci dan keputusan desain terdokumentasi di [CLIENT-PROJECTS
 - **Integritas & Beranda:** `DashboardMetrics` + `HomeDashboard` menampilkan metrik Proyek Klien ber-scope dengan pemisahan ketat omzet Production/Manual vs Sandbox. `UserReferences` dan `Retention::TRASH_MODELS` mencakup seluruh tabel proyek klien (sambil melindungi catatan transaksi/pembayaran lunas dari pembersihan).
 - **RBAC:** 43 permission baru terdaftar terpusat di `Filament/Shared/PermissionCatalog` beserta 4 role preset (`Account / Lead PIC`, `Project Developer`, `Finance / Billing`, `Buyer`).
 - **Migrasi Aditif (7 berkas):** `2026_11_25_100001_create_client_project_status_masters`, `100002_add_client_project_permissions_and_roles`, `200001_create_buyers_and_invitations_tables`, `300001_create_client_projects_and_estimation_tables`, `400001_create_client_progress_and_attachments_tables`, `500001_create_payment_gateways_and_billing_tables`, `600001_create_client_reviews_and_notification_logs`.
+
+## Pelacakan Log Error Sistem (27 November 2026)
+
+Detail lengkap tercantum pada [ERROR-TRACKING.md](../ERROR-TRACKING.md).
+
+- **Struktur Tabel:** Master non-ENUM `error_severities` & `error_statuses` (`BusinessModel`, kode inti terkunci), rekap ter-deduplikasi `system_error_logs` (`BusinessModel`, IP terenkripsi + `ip_hash`), serta tabel teknis append-only `system_error_occurrences` (UUID v7, tanpa soft delete).
+- **Lapisan Domain:** `Services/ErrorTracking/{ErrorSanitizer,ErrorFingerprint,ErrorClassifier,ErrorAdvisor,ErrorSuggestion,ErrorAlertNotifier,ErrorRecorder,ErrorWorkflowService}` + `Mail/SystemErrorAlertMail`. Hook penangkapan terdaftar pada `bootstrap/app.php` (`reportable`) dan `AppServiceProvider` (`MessageLogged`), plus capture eksplisit pada kegagalan SMTP `ContactReplies` dan `LocalBackupCommand`.
+- **Admin Filament & RBAC:** `SystemErrorLogResource` (`SystemErrorLogHandlers/{ListRecords,ViewRecord}`, `/admin/error-logs`, grup `Sistem`) dengan navigation badge dinamis, KPI, tab cepat, aksi workflow berizin (`SystemErrorLogPolicy`), dan tampilan detail responsif (`resources/views/filament/admin/{error-logs-stats,error-log-detail}.blade.php`). Enam permission `error_logs.*` terdaftar di `PermissionCatalog` & `AccessSeeder`.
+- **Integrasi Operasional & Retensi:** `DashboardMetrics::errorLogs()`, `OperationalHealth` (check `error_logs` + kandidat retensi), `Retention::pruneErrorLogs()` + CLI manual `gavreka:prune-error-logs`, `UserReferences`, `AuditPresentation`, dan verifikasi dekripsi di `LocalBackup`.
+- **Migrasi Aditif (2 berkas):** `2026_11_27_100001_create_system_error_logs_tables`, `2026_11_27_100002_add_error_log_permissions`.
