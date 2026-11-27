@@ -479,25 +479,37 @@ class SystemErrorLogTest extends TestCase
 
         Livewire::test(ErrorLogList::class)
             ->assertCanSeeTableRecords([$warnLog, $criticalLog])
+            ->mountAction(TestAction::make('resolveError')->table($warnLog))
+            ->assertSeeHtml('fi-color-primary')
+            ->assertDontSeeHtml('type="submit" class="fi-color fi-color-success')
+            ->unmountAction()
             ->searchTable($criticalLog->reference_code)
             ->assertCanSeeTableRecords([$criticalLog])
             ->assertCanNotSeeTableRecords([$warnLog]);
 
-        // Detail page renders suggested fix, message, and occurrences, and resolves cleanly.
+        // Detail page renders suggested fix, message, and occurrences, with compact header actions and workflow modals.
         $viewHtml = $this->get(SystemErrorLogResource::getUrl('view', ['record' => $criticalLog]))
             ->assertOk()
             ->assertSee($criticalLog->reference_code)
             ->assertSee(__('error_logs.suggestion_heading'))
             ->assertSee('db.locked')
+            ->assertSee(__('error_logs.actions.more'))
+            ->assertDontSee(__('error_logs.actions.back_to_list'))
             ->getContent();
         $this->assertStringContainsString('gv-err-advisor', $viewHtml);
+        $this->assertStringContainsString('gv-err-header-actions', $viewHtml);
 
         Livewire::test(ErrorLogView::class, ['record' => $criticalLog->getRouteKey()])
+            ->callAction(TestAction::make('assignPic'), ['assigned_to' => $owner->id])
+            ->assertHasNoActionErrors()
+            ->callAction(TestAction::make('investigateError'), ['assigned_to' => $owner->id, 'resolution_notes' => 'Checking SQLite lock'])
+            ->assertHasNoActionErrors()
             ->callAction(TestAction::make('resolveError'), ['resolution_notes' => 'Resolved via WAL busy_timeout'])
             ->assertHasNoActionErrors();
 
         $criticalLog->refresh();
         $this->assertSame(ErrorStatus::CODE_RESOLVED, $criticalLog->status->code);
+        $this->assertSame($owner->id, $criticalLog->assigned_to);
         $this->assertSame($owner->id, $criticalLog->resolved_by);
         $this->assertSame('Resolved via WAL busy_timeout', $criticalLog->resolution_notes);
         $this->assertSame('1', SystemErrorLogResource::getNavigationBadge());

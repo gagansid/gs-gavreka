@@ -125,3 +125,8 @@ Detail lengkap tercantum pada [ERROR-TRACKING.md](../ERROR-TRACKING.md).
 - **Admin Filament & RBAC:** `SystemErrorLogResource` (`SystemErrorLogHandlers/{ListRecords,ViewRecord}`, `/admin/error-logs`, grup `Sistem`) dengan navigation badge dinamis, KPI, tab cepat, aksi workflow berizin (`SystemErrorLogPolicy`), dan tampilan detail responsif (`resources/views/filament/admin/{error-logs-stats,error-log-detail}.blade.php`). Enam permission `error_logs.*` terdaftar di `PermissionCatalog` & `AccessSeeder`.
 - **Integrasi Operasional & Retensi:** `DashboardMetrics::errorLogs()`, `OperationalHealth` (check `error_logs` + kandidat retensi), `Retention::pruneErrorLogs()` + CLI manual `gavreka:prune-error-logs`, `UserReferences`, `AuditPresentation`, dan verifikasi dekripsi di `LocalBackup`.
 - **Migrasi Aditif (2 berkas):** `2026_11_27_100001_create_system_error_logs_tables`, `2026_11_27_100002_add_error_log_permissions`.
+
+## Navigasi admin terpusat (27 November 2026)
+
+- `Filament/Shared/AdminNavigation` menyimpan urutan grup sidebar (`GROUPS`, dipakai `AdminPanelProvider::navigationGroups`) serta grup + urutan setiap resource/page. Trait `Filament/Shared/Concerns/HasAdminNavigation` dipakai `RecordResource` dan resource/page non-`RecordResource`; menu baru wajib didaftarkan di peta ini (dijaga `tests/Feature/AdminNavigationTest`).
+- Urutan modul `PermissionCatalog::MODULES` mengikuti urutan grup sidebar.

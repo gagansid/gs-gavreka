@@ -23,7 +23,7 @@ Penulis tanpa izin publish tidak boleh mengubah versi terbit/terjadwal. Editor d
 
 ## Master data
 
-Kategori memakai jenis Blog atau Proyek, sedangkan tag bersama. Buat label Indonesia/Inggris. Status tambahan dibuat melalui Master Data dan dihubungkan melalui Transisi Status beserta permission. Status khusus yang baru tidak otomatis menjadi publik.
+Kategori memakai jenis Blog atau Proyek, sedangkan tag bersama. Buat label Indonesia/Inggris. Status tambahan dibuat melalui Master Data dan dihubungkan melalui Transisi Penerbitan beserta permission. Status khusus yang baru tidak otomatis menjadi publik.
 
 ## Sampah
 

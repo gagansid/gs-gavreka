@@ -2,6 +2,7 @@
 
 namespace App\Filament\Pages;
 
+use App\Filament\Shared\Concerns\HasAdminNavigation;
 use App\Filament\Shared\Concerns\HasIconBreadcrumbs;
 use App\Filament\Shared\ResourceFields;
 use App\Mail\TestEmailMail;
@@ -41,12 +42,11 @@ use Illuminate\Validation\ValidationException;
 
 class SiteSettings extends Page implements HasForms
 {
+    use HasAdminNavigation;
     use HasIconBreadcrumbs;
     use InteractsWithForms;
 
     protected static string|\BackedEnum|null $navigationIcon = 'heroicon-o-cog-6-tooth';
-
-    protected static ?int $navigationSort = 90;
 
     protected string $view = 'filament.pages.site-settings';
 
@@ -87,11 +87,6 @@ class SiteSettings extends Page implements HasForms
     public function getTitle(): string
     {
         return __('admin.settings');
-    }
-
-    public static function getNavigationGroup(): string|\UnitEnum|null
-    {
-        return __('ui.system');
     }
 
     public function mount(): void

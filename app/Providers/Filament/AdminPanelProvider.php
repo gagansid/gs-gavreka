@@ -6,6 +6,7 @@ use App\Filament\Pages\Auth\AccountSecurity;
 use App\Filament\Pages\Auth\Login;
 use App\Filament\Pages\Auth\RecoverAccount;
 use App\Filament\Pages\Dashboard;
+use App\Filament\Shared\AdminNavigation;
 use App\Filament\Shared\Theme;
 use App\Http\Middleware\EnforceDomainSurface;
 use App\Http\Middleware\RequireConfiguredMfa;
@@ -60,7 +61,7 @@ class AdminPanelProvider extends PanelProvider
             ->discoverResources(in: app_path('Filament/Resources'), for: 'App\\Filament\\Resources')
             ->discoverPages(in: app_path('Filament/Pages'), for: 'App\\Filament\\Pages')
             ->pages([Dashboard::class])
-            ->navigationGroups(array_map(fn ($key) => NavigationGroup::make()->label(fn () => __($key)), ['admin.content', 'admin.client_projects', 'ui.taxonomy', 'ui.publishing', 'admin.management', 'ui.system']))
+            ->navigationGroups(array_map(fn ($key) => NavigationGroup::make()->label(fn () => __($key)), AdminNavigation::GROUPS))
             ->userMenuItems(['profile' => Action::make('profile')->label(__('ui.profile_security'))->icon('heroicon-o-user-circle')->url(fn () => filament()->getProfileUrl())])
             ->routes(fn () => Route::get('/account-recovery', RecoverAccount::class)->middleware('guest')->name('auth.account-recovery'))
             ->authenticatedRoutes(fn () => Route::redirect('/my-profile', $adminDomain !== null ? '/profile' : '/admin/profile'))

@@ -48,16 +48,6 @@ class PaymentGatewayResource extends RecordResource
 
     protected static ?string $slug = 'payment-gateways';
 
-    public static function getNavigationGroup(): string|\UnitEnum|null
-    {
-        return __('ui.system');
-    }
-
-    public static function getNavigationSort(): ?int
-    {
-        return 85;
-    }
-
     public static function canViewAny(): bool
     {
         return auth()->user()?->can('viewAny', PaymentGateway::class) ?? false;

@@ -106,6 +106,7 @@ return [
         'assign' => 'Tugaskan PIC',
         'ignore' => 'Abaikan',
         'reopen' => 'Buka Kembali',
+        'more' => 'Lainnya',
         'copy_summary' => 'Salin Ringkasan',
         'copy_trace' => 'Salin Stack Trace',
         'load_more_occurrences' => 'Muat lebih banyak riwayat',

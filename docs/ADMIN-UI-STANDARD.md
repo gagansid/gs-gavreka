@@ -57,7 +57,7 @@ Aturan CSS: `components.css` adalah primitif bersama; `gavreka.css` hanya menamb
 
 - `Select` selalu non-native. Pencarian hanya muncul bila `->searchable()`. Tinggi daftar maksimal `min(16rem, 50vh)` dengan scroll internal.
 - `DatePicker`/`DateTimePicker` memakai kalender Filament, ikon kalender, dan bahasa aktif. Zona waktu tampilan diambil dari Pengaturan; penyimpanan tetap UTC.
-- Posisi dropdown dan kalender memakai Floating UI bawaan Filament (flip ke atas bila ruang bawah kurang, shift di dalam viewport). Card dan form tidak memotong overflow. Di modal, dropdown tetap berada dalam konteks modal (`fi-absolute-positioning-context`) dan membuka ke atas bila perlu.
+- Posisi dropdown dan kalender memakai Floating UI bawaan Filament (flip ke atas bila ruang bawah kurang, shift di dalam viewport). Card, form, dan wadah tabel tidak memotong overflow. Di dalam modal maupun wadah scroll lainnya, `resources/js/dropdown-escape.js` mengalihkan konteks Select ke fixed positioning bawaan Filament dan menempatkan panel kalender dalam koordinat viewport sehingga dropdown tidak pernah terpotong oleh tepi modal atau footer.
 
 ## Upload
 

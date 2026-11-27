@@ -3,6 +3,7 @@
 namespace App\Filament\Resources;
 
 use App\Filament\Shared\BadgeColumn;
+use App\Filament\Shared\Concerns\HasAdminNavigation;
 use App\Filament\Shared\ResourceTable;
 use App\Models\ErrorSeverity;
 use App\Models\ErrorStatus;
@@ -40,13 +41,13 @@ use Illuminate\Support\Str;
 
 class SystemErrorLogResource extends Resource
 {
+    use HasAdminNavigation;
+
     protected static ?string $model = SystemErrorLog::class;
 
     protected static ?string $slug = 'error-logs';
 
     protected static string|\BackedEnum|null $navigationIcon = Heroicon::OutlinedBugAnt;
-
-    protected static ?int $navigationSort = 82;
 
     public static function getModelLabel(): string
     {
@@ -61,11 +62,6 @@ class SystemErrorLogResource extends Resource
     public static function getNavigationLabel(): string
     {
         return __('error_logs.nav_label');
-    }
-
-    public static function getNavigationGroup(): string|\UnitEnum|null
-    {
-        return __('ui.system');
     }
 
     public static function canViewAny(): bool
@@ -359,6 +355,7 @@ class SystemErrorLogResource extends Resource
                     ->modalIcon(Heroicon::OutlinedCheckCircle)
                     ->modalIconColor('success')
                     ->modalHeading(fn (SystemErrorLog $record): string => __('error_logs.modals.resolve_heading', ['code' => $record->reference_code]))
+                    ->modalSubmitAction(fn (Action $action) => $action->color('primary'))
                     ->modalSubmitActionLabel(__('error_logs.actions.resolve'))
                     ->fillForm(fn (SystemErrorLog $record): array => ['resolution_notes' => $record->resolution_notes ?? ''])
                     ->schema([
@@ -379,10 +376,11 @@ class SystemErrorLogResource extends Resource
                     Action::make('investigateError')
                         ->label(__('error_logs.actions.investigate'))
                         ->icon(Heroicon::OutlinedMagnifyingGlass)
-                        ->color('warning')
+                        ->color('gray')
                         ->visible(fn (SystemErrorLog $record): bool => ! $record->trashed() && ! $record->isInvestigating() && Gate::allows('update', $record))
                         ->modalWidth(Width::Large)
                         ->modalHeading(fn (SystemErrorLog $record): string => __('error_logs.modals.investigate_heading', ['code' => $record->reference_code]))
+                        ->modalSubmitAction(fn (Action $action) => $action->color('primary'))
                         ->fillForm(fn (SystemErrorLog $record): array => [
                             'assigned_to' => $record->assigned_to ?? auth()->id(),
                             'resolution_notes' => $record->resolution_notes ?? '',
@@ -451,10 +449,11 @@ class SystemErrorLogResource extends Resource
                     Action::make('reopenError')
                         ->label(__('error_logs.actions.reopen'))
                         ->icon(Heroicon::OutlinedArrowPath)
-                        ->color('warning')
+                        ->color('gray')
                         ->visible(fn (SystemErrorLog $record): bool => ! $record->trashed() && $record->isClosed() && Gate::allows('resolve', $record))
                         ->modalWidth(Width::Medium)
                         ->modalHeading(fn (SystemErrorLog $record): string => __('error_logs.modals.reopen_heading', ['code' => $record->reference_code]))
+                        ->modalSubmitAction(fn (Action $action) => $action->color('primary'))
                         ->schema([
                             Textarea::make('resolution_notes')
                                 ->label(__('error_logs.fields.resolution_notes'))
@@ -483,8 +482,9 @@ class SystemErrorLogResource extends Resource
                     BulkAction::make('bulkResolve')
                         ->label(__('error_logs.actions.bulk_resolve'))
                         ->icon(Heroicon::OutlinedCheckCircle)
-                        ->color('success')
+                        ->color('primary')
                         ->visible(fn (): bool => auth()->user()?->can('error_logs.resolve') ?? false)
+                        ->modalSubmitAction(fn (Action $action) => $action->color('primary'))
                         ->deselectRecordsAfterCompletion()
                         ->schema([
                             Textarea::make('resolution_notes')

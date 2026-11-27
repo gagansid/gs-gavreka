@@ -30,16 +30,6 @@ class ClientProjectReviewResource extends RecordResource
 
     protected static ?string $slug = 'client-reviews';
 
-    public static function getNavigationGroup(): string|\UnitEnum|null
-    {
-        return __('admin.client_projects');
-    }
-
-    public static function getNavigationSort(): ?int
-    {
-        return 9;
-    }
-
     public static function canViewAny(): bool
     {
         return auth()->user()?->can('viewAny', ClientProjectReview::class) ?? false;

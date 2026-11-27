@@ -484,9 +484,15 @@
    color: var(--text-muted)
 }
 
-.gv-card-header>div {
+/* Only the first <div> holds the title/description; trailing action or badge groups stay compact at the right edge. */
+.gv-card-header>div:first-of-type {
    flex: 1;
    min-width: 0
+}
+
+.gv-card-header>div:not(:first-of-type) {
+   flex: none;
+   margin-inline-start: auto
 }
 
 .gv-card-icon {
@@ -710,7 +716,7 @@ select.fi-select-input {
 .fi-select-input .fi-dropdown-panel {
    max-height: min(16rem, 50vh);
    overflow-y: auto;
-   z-index: 30
+   z-index: 35
 }
 
 .fi-select-input-search-ctn {
@@ -754,7 +760,7 @@ select.fi-select-input {
 }
 
 .fi-fo-date-time-picker-panel {
-   z-index: 30;
+   z-index: 35;
    border: 1px solid var(--border-color);
    border-radius: var(--radius-lg);
    box-shadow: 0 12px 32px rgb(15 23 42 / .14)
@@ -1068,9 +1074,11 @@ select.fi-select-input {
 }
 
 /* ===== 7. Tables =========================================================================== */
-/* Header ~40px, single-line rows ~40–44px; long text wraps and grows the row naturally. */
+/* Header ~40px, single-line rows ~40–44px; long text wraps and grows the row naturally.
+   Keep container overflow visible so header dropdowns (column manager, filters) never clip on short tables;
+   horizontal table scrolling stays inside .fi-ta-content. */
 .fi-ta-ctn {
-   overflow: hidden
+   overflow: visible
 }
 
 .fi-ta-content {
@@ -2296,6 +2304,11 @@ polyline.gv-series-2 {
 
    .fi-modal-window {
       max-height: calc(100dvh - 16px)
+   }
+
+   .gv-card-header {
+      flex-wrap: wrap;
+      row-gap: 8px
    }
 
    .gv-card-header,
@@ -4399,7 +4412,7 @@ polyline.gv-series-2 {
 .gv-err-copy-btn svg{width:15px;height:15px;flex:none}
 
 .gv-err-advisor{border-color:color-mix(in srgb,var(--primary) 30%,var(--border-color))}
-.gv-err-advisor-meta{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-inline-start:auto}
+.gv-err-advisor-meta,.gv-err-header-actions{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:6px;flex:none;margin-inline-start:auto}
 .gv-err-rule-pill{font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace;font-size:11.5px;padding:2px 8px;border-radius:999px;background:var(--bg-surface-secondary);border:1px solid var(--border-color);color:var(--text-muted)}
 .gv-err-advisor-cause h3,.gv-err-advisor-steps h3,.gv-err-notes-box h3{margin:0 0 6px;font-size:12.5px;font-weight:600;color:var(--text-muted);text-transform:uppercase;letter-spacing:.03em}
 .gv-err-advisor-cause p{margin:0;font-size:13.5px;line-height:1.6;color:var(--text)}

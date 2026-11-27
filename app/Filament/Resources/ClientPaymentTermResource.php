@@ -53,16 +53,6 @@ class ClientPaymentTermResource extends RecordResource
 
     protected static ?string $slug = 'client-payments';
 
-    public static function getNavigationGroup(): string|\UnitEnum|null
-    {
-        return __('admin.client_projects');
-    }
-
-    public static function getNavigationSort(): ?int
-    {
-        return 8;
-    }
-
     public static function canViewAny(): bool
     {
         return auth()->user()?->can('viewAny', ClientPaymentTerm::class) ?? false;

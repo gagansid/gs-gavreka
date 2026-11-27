@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources;
 
+use App\Filament\Shared\Concerns\HasAdminNavigation;
 use App\Filament\Shared\ResourceTable;
 use App\Models\WebsiteVisit;
 use App\Services\Analytics\VisitRecorder;
@@ -15,11 +16,11 @@ use Illuminate\Database\Eloquent\Builder;
 
 class WebsiteVisitResource extends Resource
 {
+    use HasAdminNavigation;
+
     protected static ?string $model = WebsiteVisit::class;
 
     protected static string|\BackedEnum|null $navigationIcon = 'heroicon-o-chart-bar';
-
-    protected static ?int $navigationSort = 80;
 
     public static function getModelLabel(): string
     {
@@ -29,11 +30,6 @@ class WebsiteVisitResource extends Resource
     public static function getPluralModelLabel(): string
     {
         return __('analytics.history');
-    }
-
-    public static function getNavigationGroup(): string|\UnitEnum|null
-    {
-        return __('ui.system');
     }
 
     public static function canCreate(): bool

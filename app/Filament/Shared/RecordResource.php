@@ -2,6 +2,7 @@
 
 namespace App\Filament\Shared;
 
+use App\Filament\Shared\Concerns\HasAdminNavigation;
 use App\Policies\RecordPolicy;
 use Filament\Resources\Pages\ListRecords;
 use Filament\Resources\Resource;
@@ -15,6 +16,8 @@ use Illuminate\Database\Eloquent\SoftDeletingScope;
 
 class RecordResource extends Resource
 {
+    use HasAdminNavigation;
+
     public static function getNavigationIcon(): string|\BackedEnum|null
     {
         return match (class_basename(static::getModel())) {
@@ -103,22 +106,6 @@ class RecordResource extends Resource
     public static function canForceDelete(Model $record): bool
     {
         return auth()->user()?->can('forceDelete', $record) ?? false;
-    }
-
-    public static function getNavigationGroup(): string|\UnitEnum|null
-    {
-        return __(match (static::prefix()) {
-            'posts','projects','pages','media' => 'admin.content',
-            'buyers','client_invitations','client_projects','client_payments','client_reviews' => 'admin.client_projects',
-            'taxonomy' => 'ui.taxonomy',
-            'statuses' => 'ui.publishing',
-            default => 'admin.management',
-        });
-    }
-
-    public static function getNavigationSort(): ?int
-    {
-        return array_search(class_basename(static::getModel()), ['Post', 'Project', 'Page', 'NavigationItem', 'Media', 'ClientProject', 'BuyerProfile', 'ClientInvitation', 'ClientPaymentTerm', 'ClientProjectReview', 'Category', 'Tag', 'PublicationStatus', 'PublicationStatusTransition', 'ProjectStatus', 'ContactStatus', 'ClientProjectStatus', 'ClientProjectStatusTransition', 'ClientPaymentStatus', 'ContactMessage', 'User', 'Role', 'PaymentGateway'], true) ?: 0;
     }
 
     public static function getModelLabel(): string

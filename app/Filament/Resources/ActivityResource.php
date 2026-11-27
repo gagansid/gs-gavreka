@@ -3,6 +3,7 @@
 namespace App\Filament\Resources;
 
 use App\Filament\Shared\BadgeColumn;
+use App\Filament\Shared\Concerns\HasAdminNavigation;
 use App\Filament\Shared\ResourceTable;
 use App\Models\Activity;
 use App\Models\User;
@@ -19,6 +20,8 @@ use Illuminate\Support\Str;
 
 class ActivityResource extends Resource
 {
+    use HasAdminNavigation;
+
     protected static ?string $model = Activity::class;
 
     protected static string|\BackedEnum|null $navigationIcon = 'heroicon-o-clock';
@@ -47,11 +50,6 @@ class ActivityResource extends Resource
     public static function getPluralModelLabel(): string
     {
         return __('admin.audit');
-    }
-
-    public static function getNavigationGroup(): string|\UnitEnum|null
-    {
-        return __('ui.system');
     }
 
     public static function canViewAny(): bool

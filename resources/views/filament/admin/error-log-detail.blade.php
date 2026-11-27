@@ -143,7 +143,7 @@
                                 <h2>{{ __('error_logs.stack_trace_heading') }}</h2>
                                 <p>{{ __('error_logs.stack_trace_desc', ['count' => count($frames)]) }}</p>
                             </div>
-                            <div x-data="{ copied: false, trace: @js($tracePlain) }">
+                            <div class="gv-err-header-actions" x-data="{ copied: false, trace: @js($tracePlain) }">
                                 <button
                                     type="button"
                                     class="gv-err-copy-btn"

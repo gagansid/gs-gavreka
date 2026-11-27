@@ -9,6 +9,7 @@ use App\Models\SystemErrorLog;
 use App\Models\User;
 use App\Services\ErrorTracking\ErrorWorkflowService;
 use Filament\Actions\Action;
+use Filament\Actions\ActionGroup;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\ForceDeleteAction;
 use Filament\Actions\RestoreAction;
@@ -16,6 +17,7 @@ use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
 use Filament\Notifications\Notification;
 use Filament\Resources\Pages\ViewRecord as BaseViewRecord;
+use Filament\Support\Enums\Size;
 use Filament\Support\Enums\Width;
 use Filament\Support\Icons\Heroicon;
 use Illuminate\Contracts\Support\Htmlable;
@@ -71,16 +73,10 @@ class ViewRecord extends BaseViewRecord
         $record = $this->getRecord();
 
         return [
-            Action::make('back')
-                ->label(__('error_logs.actions.back_to_list'))
-                ->icon(Heroicon::OutlinedArrowLeft)
-                ->color('gray')
-                ->url(SystemErrorLogResource::getUrl('index')),
-
             Action::make('resolveError')
                 ->label(__('error_logs.actions.resolve'))
                 ->icon(Heroicon::OutlinedCheckCircle)
-                ->color('success')
+                ->color('primary')
                 ->visible(fn (): bool => ! $record->trashed() && ! $record->isResolved() && Gate::allows('resolve', $record))
                 ->modalWidth(Width::Large)
                 ->modalIcon(Heroicon::OutlinedCheckCircle)
@@ -104,23 +100,14 @@ class ViewRecord extends BaseViewRecord
                     Notification::make()->success()->title(__('error_logs.notices.resolved'))->send();
                 }),
 
-            Action::make('investigateError')
-                ->label(__('error_logs.actions.investigate'))
-                ->icon(Heroicon::OutlinedMagnifyingGlass)
-                ->color('warning')
-                ->visible(fn (): bool => ! $record->trashed() && ! $record->isInvestigating() && Gate::allows('update', $record))
-                ->modalWidth(Width::Large)
-                ->modalHeading(__('error_logs.modals.investigate_heading', ['code' => $record->reference_code]))
-                ->fillForm(fn (): array => [
-                    'assigned_to' => $this->getRecord()->assigned_to ?? auth()->id(),
-                    'resolution_notes' => $this->getRecord()->resolution_notes ?? '',
-                ])
+            Action::make('reopenError')
+                ->label(__('error_logs.actions.reopen'))
+                ->icon(Heroicon::OutlinedArrowPath)
+                ->color(fn (): string => $record->isResolved() ? 'primary' : 'gray')
+                ->visible(fn (): bool => ! $record->trashed() && $record->isClosed() && Gate::allows('resolve', $record))
+                ->modalWidth(Width::Medium)
+                ->modalHeading(__('error_logs.modals.reopen_heading', ['code' => $record->reference_code]))
                 ->schema([
-                    Select::make('assigned_to')
-                        ->label(__('error_logs.fields.assigned_to'))
-                        ->options(fn (): array => SystemErrorLogResource::assigneeOptions())
-                        ->searchable()
-                        ->placeholder(__('error_logs.unassigned')),
                     Textarea::make('resolution_notes')
                         ->label(__('error_logs.fields.resolution_notes'))
                         ->rows(3)
@@ -131,8 +118,8 @@ class ViewRecord extends BaseViewRecord
                     $current = $this->getRecord();
                     /** @var User $actor */
                     $actor = auth()->user();
-                    $this->record = app(ErrorWorkflowService::class)->investigate($current, $actor, $data['assigned_to'] ?? null, $data['resolution_notes'] ?? null);
-                    Notification::make()->success()->title(__('error_logs.notices.investigating'))->send();
+                    $this->record = app(ErrorWorkflowService::class)->reopen($current, $actor, $data['resolution_notes'] ?? null);
+                    Notification::make()->success()->title(__('error_logs.notices.reopened'))->send();
                 }),
 
             Action::make('assignPic')
@@ -159,59 +146,83 @@ class ViewRecord extends BaseViewRecord
                     Notification::make()->success()->title(__('error_logs.notices.assigned'))->send();
                 }),
 
-            Action::make('ignoreError')
-                ->label(__('error_logs.actions.ignore'))
-                ->icon(Heroicon::OutlinedEyeSlash)
-                ->color('gray')
-                ->visible(fn (): bool => ! $record->trashed() && ! $record->isIgnored() && Gate::allows('update', $record))
-                ->modalWidth(Width::Medium)
-                ->modalHeading(__('error_logs.modals.ignore_heading', ['code' => $record->reference_code]))
-                ->fillForm(fn (): array => ['resolution_notes' => $this->getRecord()->resolution_notes ?? ''])
-                ->schema([
-                    Textarea::make('resolution_notes')
-                        ->label(__('error_logs.fields.resolution_notes'))
-                        ->rows(3)
-                        ->maxLength(4000),
-                ])
-                ->action(function (array $data): void {
-                    /** @var SystemErrorLog $current */
-                    $current = $this->getRecord();
-                    /** @var User $actor */
-                    $actor = auth()->user();
-                    $this->record = app(ErrorWorkflowService::class)->ignore($current, $actor, $data['resolution_notes'] ?? null);
-                    Notification::make()->success()->title(__('error_logs.notices.ignored'))->send();
-                }),
-
-            Action::make('reopenError')
-                ->label(__('error_logs.actions.reopen'))
-                ->icon(Heroicon::OutlinedArrowPath)
-                ->color('warning')
-                ->visible(fn (): bool => ! $record->trashed() && $record->isClosed() && Gate::allows('resolve', $record))
-                ->modalWidth(Width::Medium)
-                ->modalHeading(__('error_logs.modals.reopen_heading', ['code' => $record->reference_code]))
-                ->schema([
-                    Textarea::make('resolution_notes')
-                        ->label(__('error_logs.fields.resolution_notes'))
-                        ->rows(3)
-                        ->maxLength(4000),
-                ])
-                ->action(function (array $data): void {
-                    /** @var SystemErrorLog $current */
-                    $current = $this->getRecord();
-                    /** @var User $actor */
-                    $actor = auth()->user();
-                    $this->record = app(ErrorWorkflowService::class)->reopen($current, $actor, $data['resolution_notes'] ?? null);
-                    Notification::make()->success()->title(__('error_logs.notices.reopened'))->send();
-                }),
-
-            DeleteAction::make()
-                ->visible(fn (): bool => ! $record->trashed() && Gate::allows('delete', $record)),
-
             RestoreAction::make()
+                ->color('primary')
                 ->visible(fn (): bool => $record->trashed() && Gate::allows('restore', $record)),
 
             ForceDeleteAction::make()
+                ->color('danger')
+                ->outlined()
                 ->visible(fn (): bool => $record->trashed() && Gate::allows('forceDelete', $record)),
+
+            ActionGroup::make([
+                ActionGroup::make([
+                    Action::make('investigateError')
+                        ->label(__('error_logs.actions.investigate'))
+                        ->icon(Heroicon::OutlinedMagnifyingGlass)
+                        ->color('gray')
+                        ->visible(fn (): bool => ! $record->trashed() && ! $record->isInvestigating() && Gate::allows('update', $record))
+                        ->modalWidth(Width::Large)
+                        ->modalHeading(__('error_logs.modals.investigate_heading', ['code' => $record->reference_code]))
+                        ->fillForm(fn (): array => [
+                            'assigned_to' => $this->getRecord()->assigned_to ?? auth()->id(),
+                            'resolution_notes' => $this->getRecord()->resolution_notes ?? '',
+                        ])
+                        ->schema([
+                            Select::make('assigned_to')
+                                ->label(__('error_logs.fields.assigned_to'))
+                                ->options(fn (): array => SystemErrorLogResource::assigneeOptions())
+                                ->searchable()
+                                ->placeholder(__('error_logs.unassigned')),
+                            Textarea::make('resolution_notes')
+                                ->label(__('error_logs.fields.resolution_notes'))
+                                ->rows(3)
+                                ->maxLength(4000),
+                        ])
+                        ->action(function (array $data): void {
+                            /** @var SystemErrorLog $current */
+                            $current = $this->getRecord();
+                            /** @var User $actor */
+                            $actor = auth()->user();
+                            $this->record = app(ErrorWorkflowService::class)->investigate($current, $actor, $data['assigned_to'] ?? null, $data['resolution_notes'] ?? null);
+                            Notification::make()->success()->title(__('error_logs.notices.investigating'))->send();
+                        }),
+
+                    Action::make('ignoreError')
+                        ->label(__('error_logs.actions.ignore'))
+                        ->icon(Heroicon::OutlinedEyeSlash)
+                        ->color('gray')
+                        ->visible(fn (): bool => ! $record->trashed() && ! $record->isIgnored() && Gate::allows('update', $record))
+                        ->modalWidth(Width::Medium)
+                        ->modalHeading(__('error_logs.modals.ignore_heading', ['code' => $record->reference_code]))
+                        ->fillForm(fn (): array => ['resolution_notes' => $this->getRecord()->resolution_notes ?? ''])
+                        ->schema([
+                            Textarea::make('resolution_notes')
+                                ->label(__('error_logs.fields.resolution_notes'))
+                                ->rows(3)
+                                ->maxLength(4000),
+                        ])
+                        ->action(function (array $data): void {
+                            /** @var SystemErrorLog $current */
+                            $current = $this->getRecord();
+                            /** @var User $actor */
+                            $actor = auth()->user();
+                            $this->record = app(ErrorWorkflowService::class)->ignore($current, $actor, $data['resolution_notes'] ?? null);
+                            Notification::make()->success()->title(__('error_logs.notices.ignored'))->send();
+                        }),
+                ])->dropdown(false),
+
+                ActionGroup::make([
+                    DeleteAction::make()
+                        ->visible(fn (): bool => ! $record->trashed() && Gate::allows('delete', $record)),
+                ])->dropdown(false),
+            ])
+                ->button()
+                ->color('gray')
+                ->size(Size::Small)
+                ->icon(Heroicon::OutlinedEllipsisHorizontal)
+                ->label(__('error_logs.actions.more'))
+                ->dropdownPlacement('bottom-end'),
         ];
     }
 

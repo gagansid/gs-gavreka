@@ -2,6 +2,7 @@
 
 namespace App\Filament\Pages;
 
+use App\Filament\Shared\Concerns\HasAdminNavigation;
 use App\Filament\Shared\Concerns\HasIconBreadcrumbs;
 use App\Services\OperationalHealth;
 use Filament\Pages\Page;
@@ -12,22 +13,16 @@ use Filament\Pages\Page;
  */
 class Operations extends Page
 {
+    use HasAdminNavigation;
     use HasIconBreadcrumbs;
 
     protected static string|\BackedEnum|null $navigationIcon = 'heroicon-o-heart';
-
-    protected static ?int $navigationSort = 92;
 
     protected string $view = 'filament.pages.operations';
 
     public static function canAccess(): bool
     {
         return (bool) (auth()->user()?->is_active && auth()->user()->can('dashboard.access') && auth()->user()->can('operations.view'));
-    }
-
-    public static function getNavigationGroup(): string|\UnitEnum|null
-    {
-        return __('ui.system');
     }
 
     public static function getNavigationLabel(): string

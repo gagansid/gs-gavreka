@@ -2,6 +2,7 @@
 
 namespace App\Filament\Pages;
 
+use App\Filament\Shared\Concerns\HasAdminNavigation;
 use App\Filament\Shared\Concerns\HasIconBreadcrumbs;
 use App\Filament\Shared\PermissionCatalog;
 use App\Models\Permission;
@@ -11,6 +12,7 @@ use Filament\Pages\Page;
 /** Read-only role × permission overview. Changes stay in the Role form (PermissionGrants). */
 class PermissionMatrix extends Page
 {
+    use HasAdminNavigation;
     use HasIconBreadcrumbs;
 
     protected static string|\BackedEnum|null $navigationIcon = 'heroicon-o-table-cells';
@@ -20,16 +22,6 @@ class PermissionMatrix extends Page
     public static function canAccess(): bool
     {
         return (bool) (auth()->user()?->is_active && auth()->user()->can('dashboard.access') && auth()->user()->can('access.view'));
-    }
-
-    public static function getNavigationGroup(): string|\UnitEnum|null
-    {
-        return __('admin.management');
-    }
-
-    public static function getNavigationSort(): ?int
-    {
-        return 13;
     }
 
     public static function getNavigationLabel(): string

@@ -6,10 +6,15 @@ namespace App\Filament\Shared;
 final class PermissionCatalog
 {
     public const MODULES = [
+        // Mengikuti urutan grup sidebar (AdminNavigation::GROUPS).
         'dashboard', 'client_portal',
-        'posts', 'projects', 'pages', 'media',
-        'buyers', 'client_invitations', 'client_projects', 'client_progress', 'client_payments', 'client_reviews',
-        'taxonomy', 'statuses', 'publication', 'messages', 'users', 'access', 'audit', 'error_logs', 'analytics', 'operations', 'settings',
+        'posts', 'projects', 'pages', 'publication', 'media',
+        'taxonomy',
+        'client_projects', 'client_progress', 'buyers', 'client_invitations', 'client_payments', 'client_reviews',
+        'messages', 'analytics',
+        'users', 'access',
+        'statuses',
+        'settings', 'operations', 'error_logs', 'audit',
     ];
 
     public const ACTIONS = [

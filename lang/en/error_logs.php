@@ -106,6 +106,7 @@ return [
         'assign' => 'Assign PIC',
         'ignore' => 'Ignore',
         'reopen' => 'Reopen',
+        'more' => 'More',
         'copy_summary' => 'Copy Summary',
         'copy_trace' => 'Copy Stack Trace',
         'load_more_occurrences' => 'Load more history',

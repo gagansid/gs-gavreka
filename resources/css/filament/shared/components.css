@@ -66,7 +66,16 @@
 
 .fi-sidebar-nav {
     gap: 0;
-    padding: 8px 0;
+    padding: 8px 0 32px;
+    scrollbar-gutter: auto;
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+}
+
+.fi-sidebar-nav::-webkit-scrollbar {
+    display: none;
+    width: 0;
+    height: 0;
 }
 
 .fi-sidebar-nav-groups {
@@ -187,7 +196,7 @@
 /* Sidebar ciut (64px, "rail" gs-task-tracker): item 48 × 36px penuh, ikon tepat di tengah */
 @media (min-width: 64rem) {
     .fi-body-has-sidebar-collapsible-on-desktop .fi-sidebar:not(.fi-sidebar-open) .fi-sidebar-nav {
-        padding: 8px 0;
+        padding: 8px 0 24px;
         scrollbar-gutter: auto;
     }
 

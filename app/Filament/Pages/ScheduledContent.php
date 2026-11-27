@@ -6,6 +6,7 @@ use App\Filament\Resources\PostResource;
 use App\Filament\Resources\PostTranslationResource;
 use App\Filament\Resources\ProjectResource;
 use App\Filament\Resources\ProjectTranslationResource;
+use App\Filament\Shared\Concerns\HasAdminNavigation;
 use App\Filament\Shared\Concerns\HasIconBreadcrumbs;
 use App\Services\OperationalHealth;
 use Filament\Pages\Page;
@@ -13,11 +14,10 @@ use Filament\Pages\Page;
 /** Upcoming scheduled article/project translations, scoped by the same ownership rules as the resources. */
 class ScheduledContent extends Page
 {
+    use HasAdminNavigation;
     use HasIconBreadcrumbs;
 
     protected static string|\BackedEnum|null $navigationIcon = 'heroicon-o-calendar-days';
-
-    protected static ?int $navigationSort = 6;
 
     protected string $view = 'filament.pages.scheduled-content';
 
@@ -26,11 +26,6 @@ class ScheduledContent extends Page
         $user = auth()->user();
 
         return (bool) ($user?->is_active && $user->can('dashboard.access') && ($user->can('posts.view') || $user->can('projects.view')));
-    }
-
-    public static function getNavigationGroup(): string|\UnitEnum|null
-    {
-        return __('admin.content');
     }
 
     public static function getNavigationLabel(): string

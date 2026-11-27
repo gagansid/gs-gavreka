@@ -135,10 +135,12 @@ final class AdminDefaults
             ->native(false));
 
         // Every admin button is small with an icon on the start edge; an explicit icon set later still wins.
+        // Non-destructive modal confirm buttons default to calm brand primary instead of inheriting loud success/warning colors.
         Action::configureUsing(function (Action $action) {
             $action->size(Size::Small)->iconPosition(IconPosition::Before)
                 ->modalAlignment(Alignment::Start)
-                ->modalFooterActionsAlignment(Alignment::End);
+                ->modalFooterActionsAlignment(Alignment::End)
+                ->modalSubmitAction(fn (Action $action) => in_array($action->getColor(), ['success', 'warning', 'info', 'gray'], true) ? $action->color('primary') : $action);
             if (blank($action->getIcon()) && ($icon = self::ACTION_ICONS[$action->getName()] ?? null)) {
                 $action->icon($icon);
             }
