@@ -1012,4 +1012,154 @@ class ClientProjectWorkflowAndIsolationTest extends TestCase
             config(['queue.default' => $previousQueue]);
         }
     }
+
+    public function test_tax_include_and_exclude_modes_billing_defaults_and_locked_unsaved_modal_render(): void
+    {
+        // 1) Pure Money breakdown math for Exclude vs Include (exact integer rounding, zero drift).
+        $exclude = Money::estimateBreakdown(
+            [
+                ['quantity' => 1, 'unit_price' => 5000000],
+                ['quantity' => 1, 'unit_price' => 4000000],
+            ],
+            0,
+            0,
+            11,
+            Money::TAX_MODE_EXCLUDE,
+        );
+        $this->assertSame(Money::TAX_MODE_EXCLUDE, $exclude['tax_mode']);
+        $this->assertSame(9000000, $exclude['taxable_base']);
+        $this->assertSame(990000, $exclude['tax_amount']);
+        $this->assertSame(9990000, $exclude['initial_amount']);
+
+        $include = Money::estimateBreakdown(
+            [
+                ['quantity' => 1, 'unit_price' => 5000000],
+                ['quantity' => 1, 'unit_price' => 4000000],
+            ],
+            0,
+            0,
+            11,
+            Money::TAX_MODE_INCLUDE,
+        );
+        $this->assertSame(Money::TAX_MODE_INCLUDE, $include['tax_mode']);
+        $this->assertSame(8108108, $include['taxable_base']);
+        $this->assertSame(891892, $include['tax_amount']);
+        $this->assertSame(9000000, $include['initial_amount']);
+        $this->assertSame($include['initial_amount'], $include['taxable_base'] + $include['tax_amount']);
+
+        $admin = $this->makeUser('Admin', ['name' => 'Admin Tax']);
+        $buyer = $this->makeBuyer('Buyer Tax', 'tax.buyer@example.com', 'PT Pajak Rapi', [$admin]);
+        $this->actingAs($admin);
+
+        // 2) Existing Exclude project created while global default is still exclude.
+        $excludeProject = ClientProject::create([
+            'buyer_profile_id' => $buyer['profile']->id,
+            'title' => 'Proyek Pajak Exclude',
+            'currency' => 'IDR',
+            'discount_amount' => 0,
+            'tax_percent' => 11,
+            'tax_mode' => Money::TAX_MODE_EXCLUDE,
+        ]);
+        ClientProjectItem::create([
+            'client_project_id' => $excludeProject->id,
+            'title' => 'Paket Utama',
+            'quantity' => 1,
+            'unit' => 'paket',
+            'unit_price' => 9000000,
+        ]);
+        $excludeProject->refresh();
+        $this->assertSame(9990000, $excludeProject->initial_amount);
+
+        // 3) Change global default in SiteSettings to Include 11%; new project inherits it while old Exclude stays 9,990,000.
+        app(SiteSettings::class)->put('client_default_tax_mode', Money::TAX_MODE_INCLUDE, 'general');
+        app(SiteSettings::class)->put('client_default_tax_percent', 11, 'general');
+
+        Livewire::test(CreateClientProject::class)
+            ->assertSet('data.tax_mode', Money::TAX_MODE_INCLUDE)
+            ->assertSet('data.tax_percent', 11)
+            ->fillForm([
+                'buyer_profile_id' => $buyer['profile']->id,
+                'title' => 'Proyek Pajak Include',
+                'currency' => 'IDR',
+                'discount_amount' => 0,
+                'items' => [
+                    [
+                        'title' => 'gs.POS Platform',
+                        'quantity' => 1,
+                        'unit' => 'paket',
+                        'unit_price' => '5.000.000',
+                    ],
+                    [
+                        'title' => 'gs.POS App',
+                        'quantity' => 1,
+                        'unit' => 'paket',
+                        'unit_price' => '4.000.000',
+                    ],
+                ],
+            ])
+            ->call('create')
+            ->assertHasNoFormErrors();
+
+        $includeProject = ClientProject::query()->where('title', 'Proyek Pajak Include')->firstOrFail();
+        $this->assertSame(Money::TAX_MODE_INCLUDE, $includeProject->tax_mode);
+        $this->assertSame(11.0, (float) $includeProject->tax_percent);
+        $this->assertSame(9000000, $includeProject->initial_amount);
+        $this->assertSame(9000000, $includeProject->active_total_amount);
+
+        // Existing Exclude project remains unaffected by global setting change.
+        $this->assertSame(Money::TAX_MODE_EXCLUDE, $excludeProject->fresh()->tax_mode);
+        $this->assertSame(9990000, $excludeProject->fresh()->initial_amount);
+
+        // 4) Persistence rejects invalid tax_mode values.
+        try {
+            $includeProject->update(['tax_mode' => 'invalid_mode']);
+            $this->fail('Invalid tax_mode must fail persistence validation.');
+        } catch (ValidationException $e) {
+            $this->assertArrayHasKey('tax_mode', $e->errors());
+        }
+
+        // 5) Admin Workspace, Admin Edit page (with locked unsaved modal), and Buyer Portal render DPP & Include breakdown.
+        app(ClientProjectWorkflow::class)->transition($includeProject, 'estimation', $admin);
+        ClientProjectBuyer::create([
+            'client_project_id' => $includeProject->id,
+            'user_id' => $buyer['user']->id,
+            'is_primary_buyer' => true,
+            'invited_by' => $admin->id,
+            'accepted_at' => now('UTC'),
+        ]);
+
+        $this->get(ClientProjectResource::getUrl('view', ['record' => $includeProject]))
+            ->assertOk()
+            ->assertSee('Rp 8.108.108')
+            ->assertSee('Rp 891.892')
+            ->assertSee('Rp 9.000.000');
+
+        $this->get(ClientProjectResource::getUrl('edit', ['record' => $includeProject]))
+            ->assertOk()
+            ->assertSee('id="gv-unsaved-modal"', false)
+            ->assertSee('data-gv-confirm-cancel', false)
+            ->assertSee('data-gv-confirm-ok', false);
+
+        Filament::setCurrentPanel(Filament::getPanel('client'));
+        $this->actingAs($buyer['user']);
+        $this->get(BuyerClientProjectResource::getUrl('view', ['record' => $includeProject], panel: 'client'))
+            ->assertOk()
+            ->assertSee('Rp 8.108.108')
+            ->assertSee('Rp 891.892')
+            ->assertSee('Rp 9.000.000')
+            ->assertSee('id="gv-unsaved-modal"', false);
+
+        // 6) Per-project override back to Exclude recalculates cleanly to 9,990,000.
+        Filament::setCurrentPanel(Filament::getPanel('admin'));
+        $this->actingAs($admin);
+        Livewire::test(EditClientProject::class, ['record' => $includeProject->getRouteKey()])
+            ->fillForm(['tax_mode' => Money::TAX_MODE_EXCLUDE])
+            ->call('save')
+            ->assertHasNoFormErrors();
+
+        $includeProject->refresh();
+        $this->assertSame(Money::TAX_MODE_EXCLUDE, $includeProject->tax_mode);
+        $this->assertSame(9990000, $includeProject->initial_amount);
+        $this->assertSame(9990000, $includeProject->active_total_amount);
+    }
 }

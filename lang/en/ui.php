@@ -50,4 +50,9 @@ return [
     'security_policy_optional' => 'Optional',
     'security_recovery_codes' => 'Recovery codes',
     'security_recovery_remaining' => ':count codes remaining',
-    'security_recovery_none' => 'Not generated'];
+    'security_recovery_none' => 'Not generated',
+    'unsaved_changes_title' => 'Unsaved changes',
+    'unsaved_changes_body' => 'You have unsaved changes. Are you sure you want to leave this page?',
+    'unsaved_changes_cancel' => 'Cancel',
+    'unsaved_changes_ok' => 'OK',
+];

@@ -91,6 +91,7 @@ class ClientPanelProvider extends PanelProvider
             ->renderHook(PanelsRenderHook::SIDEBAR_NAV_START, fn () => view('filament.client-workspace'))
             ->renderHook(PanelsRenderHook::USER_MENU_BEFORE, fn () => view('filament.topbar-tools'))
             ->renderHook(PanelsRenderHook::FOOTER, fn () => view('filament.footer'))
+            ->renderHook(PanelsRenderHook::BODY_END, fn () => view('filament.unsaved-changes-modal'))
             ->middleware([
                 EncryptCookies::class,
                 AddQueuedCookiesToResponse::class,

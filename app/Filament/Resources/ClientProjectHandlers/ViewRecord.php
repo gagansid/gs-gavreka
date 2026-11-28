@@ -261,9 +261,12 @@ class ViewRecord extends BaseViewRecord
         $subtotalItems = $isOverview && $canViewFinancials ? (int) $items->sum('subtotal') : 0;
         $discount = $isOverview && $canViewFinancials ? max(0, (int) $record->discount_amount) : 0;
         $afterDiscount = $isOverview && $canViewFinancials && $items->isNotEmpty() ? max(0, $subtotalItems - $discount) : 0;
-        $taxAmount = $isOverview && $canViewFinancials && $items->isNotEmpty()
-            ? (int) round($afterDiscount * max(0.0, (float) $record->tax_percent) / 100)
-            : 0;
+        $taxCalc = $isOverview && $canViewFinancials && $items->isNotEmpty()
+            ? Money::calculateTax($afterDiscount, $record->tax_percent, $record->tax_mode)
+            : ['tax_mode' => Money::normalizeTaxMode($record->tax_mode), 'taxable_base' => $afterDiscount, 'tax_percent' => 0.0, 'tax_amount' => 0, 'total' => $afterDiscount];
+        $taxAmount = $taxCalc['tax_amount'];
+        $taxableBase = $taxCalc['taxable_base'];
+        $taxMode = $taxCalc['tax_mode'];
         $approvedAddendums = $isOverview && $canViewFinancials
             ? (int) $addendums->where('status', ClientProjectAddendum::STATUS_APPROVED)->sum('amount_delta')
             : 0;
@@ -421,6 +424,8 @@ class ViewRecord extends BaseViewRecord
             'estimationNotes' => $estimationNotes,
             'subtotalItems' => $subtotalItems,
             'discountAmount' => $discount,
+            'taxMode' => $taxMode,
+            'taxableBase' => $taxableBase,
             'taxAmount' => $taxAmount,
             'approvedAddendums' => $approvedAddendums,
             'zone' => $zone,
@@ -811,7 +816,7 @@ class ViewRecord extends BaseViewRecord
 
                 return ! $record->trashed() && Gate::allows('assignTeam', $record);
             })
-            ->modalWidth(Width::TwoExtraLarge)
+            ->modalWidth(Width::ThreeExtraLarge)
             ->modalIcon(Heroicon::OutlinedUsers)
             ->modalHeading(__('client.manage_team_heading'))
             ->modalDescription(__('client.project_team_section_desc'))
@@ -840,8 +845,8 @@ class ViewRecord extends BaseViewRecord
                     ->compact()
                     ->table([
                         TableColumn::make(__('client.team_member'))->markAsRequired(),
-                        TableColumn::make(__('client.project_role_label'))->width('220px'),
-                        TableColumn::make(__('client.lead_pic'))->width('104px')->alignment(Alignment::Center),
+                        TableColumn::make(__('client.project_role_label'))->width('240px'),
+                        TableColumn::make(__('client.lead_pic'))->width('96px')->alignment(Alignment::Center),
                     ])
                     ->schema([
                         Select::make('user_id')

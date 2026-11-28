@@ -691,6 +691,8 @@ class ClientProjectFoundationTest extends TestCase
             ->assertSet('data.client_invoice_prefix', 'INV/GVR')
             ->assertSet('data.client_receipt_prefix', 'KW/GVR')
             ->assertSet('data.client_default_currency', 'IDR')
+            ->assertSet('data.client_default_tax_mode', 'exclude')
+            ->assertSet('data.client_default_tax_percent', 0)
             ->assertSet('data.client_invitation_ttl_days', 7)
             ->assertSet('data.client_payment_reminder_enabled', true)
             ->assertSet('data.client_payment_reminder_days_before', 3)
@@ -704,6 +706,8 @@ class ClientProjectFoundationTest extends TestCase
                 'client_invoice_prefix' => 'INV/PRJ',
                 'client_receipt_prefix' => 'RCP/PRJ',
                 'client_default_currency' => 'USD',
+                'client_default_tax_mode' => 'include',
+                'client_default_tax_percent' => 11,
                 'client_invitation_ttl_days' => 14,
                 'client_payment_reminder_enabled' => false,
                 'client_payment_reminder_days_before' => 5,
@@ -721,6 +725,8 @@ class ClientProjectFoundationTest extends TestCase
         $this->assertSame('INV/PRJ', $settings->get('client_invoice_prefix'));
         $this->assertSame('RCP/PRJ', $settings->get('client_receipt_prefix'));
         $this->assertSame('USD', $settings->get('client_default_currency'));
+        $this->assertSame('include', $settings->get('client_default_tax_mode'));
+        $this->assertSame(11.0, (float) $settings->get('client_default_tax_percent'));
         $this->assertSame(14, (int) $settings->get('client_invitation_ttl_days'));
         $this->assertFalse((bool) $settings->get('client_payment_reminder_enabled'));
         $this->assertSame(5, (int) $settings->get('client_payment_reminder_days_before'));

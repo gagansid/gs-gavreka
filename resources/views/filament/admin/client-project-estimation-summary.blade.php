@@ -1,5 +1,8 @@
 @php
     use App\Support\Money;
+
+    $taxPercentFormatted = rtrim(rtrim(number_format((float) $breakdown['tax_percent'], 2, '.', ''), '0'), '.');
+    $isTaxInclusive = ($breakdown['tax_mode'] ?? Money::TAX_MODE_EXCLUDE) === Money::TAX_MODE_INCLUDE;
 @endphp
 
 <div class="gv-estimation-summary">
@@ -13,8 +16,20 @@
                 <dt>{{ __('client.discount_amount') }}</dt>
                 <dd>{{ $breakdown['discount_amount'] > 0 ? Money::format(-$breakdown['discount_amount'], $currency) : Money::format(0, $currency) }}</dd>
             </div>
+            @if ($isTaxInclusive && (float) $breakdown['tax_percent'] > 0)
+                <div>
+                    <dt>{{ __('client.taxable_base') }}</dt>
+                    <dd>{{ Money::format($breakdown['taxable_base'], $currency) }}</dd>
+                </div>
+            @endif
             <div>
-                <dt>{{ __('client.tax_label', ['percent' => rtrim(rtrim(number_format($breakdown['tax_percent'], 2, '.', ''), '0'), '.')]) }}</dt>
+                <dt>
+                    @if ((float) $breakdown['tax_percent'] > 0)
+                        {{ $isTaxInclusive ? __('client.tax_label_include', ['percent' => $taxPercentFormatted]) : __('client.tax_label_exclude', ['percent' => $taxPercentFormatted]) }}
+                    @else
+                        {{ __('client.tax_label', ['percent' => $taxPercentFormatted]) }}
+                    @endif
+                </dt>
                 <dd>{{ Money::format($breakdown['tax_amount'], $currency) }}</dd>
             </div>
         @endif

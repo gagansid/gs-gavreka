@@ -349,6 +349,7 @@ return [
         'initial_amount' => 'Nilai estimasi awal',
         'discount_amount' => 'Diskon',
         'tax_percent' => 'Persentase pajak',
+        'tax_mode' => 'Mode pajak',
         'active_total_amount' => 'Total nilai aktif',
         'client_project_status_id' => 'Status proyek klien',
         'estimated_start_date' => 'Target mulai',

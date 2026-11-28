@@ -10,11 +10,24 @@ final class Money
 {
     public const CURRENCIES = ['IDR', 'USD'];
 
+    public const TAX_MODE_EXCLUDE = 'exclude';
+
+    public const TAX_MODE_INCLUDE = 'include';
+
+    public const TAX_MODES = [self::TAX_MODE_EXCLUDE, self::TAX_MODE_INCLUDE];
+
     public static function normalizeCurrency(?string $currency): string
     {
         $code = strtoupper(trim((string) $currency));
 
         return in_array($code, self::CURRENCIES, true) ? $code : 'IDR';
+    }
+
+    public static function normalizeTaxMode(?string $mode): string
+    {
+        $clean = strtolower(trim((string) $mode));
+
+        return in_array($clean, self::TAX_MODES, true) ? $clean : self::TAX_MODE_EXCLUDE;
     }
 
     public static function decimals(string $currency): int
@@ -111,17 +124,67 @@ final class Money
     }
 
     /**
+     * Computes taxable base, tax amount, and final total for either exclusive (added on top)
+     * or inclusive (extracted from already-taxed prices) tax modes using integer smallest units.
+     *
+     * @return array{tax_mode: string, taxable_base: int, tax_percent: float, tax_amount: int, total: int}
+     */
+    public static function calculateTax(
+        int $afterDiscount,
+        float|int|string|null $taxPercent,
+        ?string $taxMode = self::TAX_MODE_EXCLUDE,
+    ): array {
+        $base = max(0, $afterDiscount);
+        $taxRate = max(0.0, min(100.0, (float) ($taxPercent ?? 0)));
+        $mode = self::normalizeTaxMode($taxMode);
+
+        if ($taxRate <= 0.0) {
+            return [
+                'tax_mode' => $mode,
+                'taxable_base' => $base,
+                'tax_percent' => 0.0,
+                'tax_amount' => 0,
+                'total' => $base,
+            ];
+        }
+
+        if ($mode === self::TAX_MODE_INCLUDE) {
+            $taxableBase = (int) round($base / (1 + ($taxRate / 100)));
+            $taxAmount = max(0, $base - $taxableBase);
+
+            return [
+                'tax_mode' => $mode,
+                'taxable_base' => $taxableBase,
+                'tax_percent' => $taxRate,
+                'tax_amount' => $taxAmount,
+                'total' => $base,
+            ];
+        }
+
+        $taxAmount = (int) round($base * $taxRate / 100);
+
+        return [
+            'tax_mode' => $mode,
+            'taxable_base' => $base,
+            'tax_percent' => $taxRate,
+            'tax_amount' => $taxAmount,
+            'total' => $base + $taxAmount,
+        ];
+    }
+
+    /**
      * @param  array<int, array<string, mixed>>  $items
-     * @return array{subtotal_items: int, discount_amount: int, after_discount: int, tax_percent: float, tax_amount: int, initial_amount: int}
+     * @return array{subtotal_items: int, discount_amount: int, after_discount: int, tax_mode: string, taxable_base: int, tax_percent: float, tax_amount: int, initial_amount: int}
      */
     public static function estimateBreakdown(
         array $items,
         int|string|null $manualInitialAmount,
         int|string|null $discountAmount,
         float|int|string|null $taxPercent,
+        ?string $taxMode = self::TAX_MODE_EXCLUDE,
     ): array {
         $discount = self::parseInput($discountAmount ?? 0);
-        $taxRate = max(0.0, min(100.0, (float) ($taxPercent ?? 0)));
+        $mode = self::normalizeTaxMode($taxMode);
 
         if ($items !== []) {
             $subtotal = 0;
@@ -135,16 +198,17 @@ final class Money
                 );
             }
             $afterDiscount = max(0, $subtotal - $discount);
-            $taxAmount = (int) round($afterDiscount * $taxRate / 100);
-            $initial = $afterDiscount + $taxAmount;
+            $tax = self::calculateTax($afterDiscount, $taxPercent, $mode);
 
             return [
                 'subtotal_items' => $subtotal,
                 'discount_amount' => $discount,
                 'after_discount' => $afterDiscount,
-                'tax_percent' => $taxRate,
-                'tax_amount' => $taxAmount,
-                'initial_amount' => $initial,
+                'tax_mode' => $tax['tax_mode'],
+                'taxable_base' => $tax['taxable_base'],
+                'tax_percent' => $tax['tax_percent'],
+                'tax_amount' => $tax['tax_amount'],
+                'initial_amount' => $tax['total'],
             ];
         }
 
@@ -154,6 +218,8 @@ final class Money
             'subtotal_items' => $manual,
             'discount_amount' => 0,
             'after_discount' => $manual,
+            'tax_mode' => $mode,
+            'taxable_base' => $manual,
             'tax_percent' => 0.0,
             'tax_amount' => 0,
             'initial_amount' => $manual,

@@ -13,11 +13,16 @@ use Illuminate\Validation\ValidationException;
 
 class ClientProject extends BusinessModel
 {
+    public const TAX_MODE_EXCLUDE = Money::TAX_MODE_EXCLUDE;
+
+    public const TAX_MODE_INCLUDE = Money::TAX_MODE_INCLUDE;
+
     public const FINANCIAL_FIELDS = [
         'currency',
         'initial_amount',
         'discount_amount',
         'tax_percent',
+        'tax_mode',
         'active_total_amount',
     ];
 
@@ -34,6 +39,7 @@ class ClientProject extends BusinessModel
         'client_projects.initial_amount',
         'client_projects.discount_amount',
         'client_projects.tax_percent',
+        'client_projects.tax_mode',
         'client_projects.active_total_amount',
         'client_projects.client_project_status_id',
         'client_projects.estimated_start_date',
@@ -98,7 +104,14 @@ class ClientProject extends BusinessModel
                 }
                 $project->initial_amount = (int) ($project->initial_amount ?? 0);
                 $project->discount_amount = (int) ($project->discount_amount ?? 0);
-                $project->tax_percent = $project->tax_percent ?? 0;
+                if ($project->tax_percent === null) {
+                    $project->tax_percent = (float) app(SiteSettings::class)->get('client_default_tax_percent', 0);
+                }
+                if (blank($project->tax_mode)) {
+                    $project->tax_mode = Money::normalizeTaxMode(
+                        (string) app(SiteSettings::class)->get('client_default_tax_mode', Money::TAX_MODE_EXCLUDE)
+                    );
+                }
                 if ($project->active_total_amount === null || $project->active_total_amount === 0) {
                     $project->active_total_amount = max(0, $project->initial_amount);
                 }

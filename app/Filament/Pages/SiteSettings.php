@@ -19,6 +19,7 @@ use App\Services\SiteSettings as Settings;
 use App\Services\Turnstile;
 use App\Services\WhatsAppChannel;
 use App\Support\Color;
+use App\Support\Money;
 use App\Support\Seo;
 use App\Support\UploadLimits;
 use Filament\Actions\Action;
@@ -74,7 +75,7 @@ class SiteSettings extends Page implements HasForms
             'trash_retention_days', 'audit_retention_days', 'analytics_retention_days', 'error_log_retention_days', 'queue_retention_days',
             'error_log_capture_404', 'error_log_email_alert',
             'client_project_code_prefix', 'client_invoice_prefix', 'client_receipt_prefix',
-            'client_default_currency', 'client_invitation_ttl_days',
+            'client_default_currency', 'client_default_tax_mode', 'client_default_tax_percent', 'client_invitation_ttl_days',
             'client_payment_reminder_enabled', 'client_payment_reminder_days_before',
             'client_notify_email_invitations', 'client_notify_email_estimation',
             'client_notify_email_progress', 'client_notify_email_payments', 'client_notify_email_reviews',
@@ -130,6 +131,8 @@ class SiteSettings extends Page implements HasForms
             'client_invoice_prefix' => 'INV/GVR',
             'client_receipt_prefix' => 'KW/GVR',
             'client_default_currency' => 'IDR',
+            'client_default_tax_mode' => Money::TAX_MODE_EXCLUDE,
+            'client_default_tax_percent' => 0,
             'client_invitation_ttl_days' => 7,
             'client_payment_reminder_enabled' => true,
             'client_payment_reminder_days_before' => 3,
@@ -542,6 +545,27 @@ class SiteSettings extends Page implements HasForms
                         TextInput::make('client_invoice_prefix')->label(__('fields.client_invoice_prefix'))->required()->maxLength(24)->regex('/^[A-Z0-9][A-Z0-9\/_-]*$/i')->default('INV/GVR')->helperText(__('fields.client_invoice_prefix_help')),
                         TextInput::make('client_receipt_prefix')->label(__('fields.client_receipt_prefix'))->required()->maxLength(24)->regex('/^[A-Z0-9][A-Z0-9\/_-]*$/i')->default('KW/GVR')->helperText(__('fields.client_receipt_prefix_help')),
                         Select::make('client_default_currency')->label(__('fields.client_default_currency'))->options(['IDR' => 'IDR (Rupiah)', 'USD' => 'USD (US Dollar)'])->required()->default('IDR'),
+                        Select::make('client_default_tax_mode')
+                            ->label(__('fields.client_default_tax_mode'))
+                            ->options([
+                                Money::TAX_MODE_EXCLUDE => __('client.tax_mode_exclude'),
+                                Money::TAX_MODE_INCLUDE => __('client.tax_mode_include'),
+                            ])
+                            ->required()
+                            ->selectablePlaceholder(false)
+                            ->default(Money::TAX_MODE_EXCLUDE)
+                            ->helperText(__('fields.client_default_tax_mode_help')),
+                        TextInput::make('client_default_tax_percent')
+                            ->label(__('fields.client_default_tax_percent'))
+                            ->numeric()
+                            ->minValue(0)
+                            ->maxValue(100)
+                            ->step('0.01')
+                            ->required()
+                            ->default(0)
+                            ->suffix('%')
+                            ->extraInputAttributes(['class' => 'gv-num-input'])
+                            ->helperText(__('fields.client_default_tax_percent_help')),
                         TextInput::make('client_invitation_ttl_days')->label(__('fields.client_invitation_ttl_days'))->integer()->minValue(1)->maxValue(30)->required()->default(7)->helperText(__('fields.client_invitation_ttl_days_help')),
                     ], 'heroicon-o-document-currency-dollar'),
                     $section('client_reminders', [

@@ -81,6 +81,16 @@ class ClientProjectWorkflow
         if ($taxPercent < 0 || $taxPercent > 100) {
             $fail('tax_percent', __('client.tax_percent_range'));
         }
+        $rawTaxMode = $project->tax_mode;
+        if ($rawTaxMode === null || trim((string) $rawTaxMode) === '') {
+            $project->tax_mode = Money::TAX_MODE_EXCLUDE;
+        } else {
+            $cleanTaxMode = strtolower(trim((string) $rawTaxMode));
+            if (! in_array($cleanTaxMode, Money::TAX_MODES, true)) {
+                $fail('tax_mode', __('client.tax_mode_invalid'));
+            }
+            $project->tax_mode = $cleanTaxMode;
+        }
         if ($project->estimated_start_date && $project->estimated_end_date && $project->estimated_end_date->lt($project->estimated_start_date)) {
             $fail('estimated_end_date', __('client.end_date_after_start'));
         }
@@ -159,12 +169,12 @@ class ClientProjectWorkflow
                     $subtotalItems += $expected;
                 }
                 $afterDiscount = max(0, $subtotalItems - max(0, (int) $locked->discount_amount));
-                $tax = (int) round($afterDiscount * max(0.0, (float) $locked->tax_percent) / 100);
-                $initialAmount = $afterDiscount + $tax;
+                $tax = Money::calculateTax($afterDiscount, $locked->tax_percent, $locked->tax_mode);
+                $initialAmount = $tax['total'];
             } elseif ($manualSubtotal !== null) {
                 $afterDiscount = max(0, max(0, $manualSubtotal) - max(0, (int) $locked->discount_amount));
-                $tax = (int) round($afterDiscount * max(0.0, (float) $locked->tax_percent) / 100);
-                $initialAmount = $afterDiscount + $tax;
+                $tax = Money::calculateTax($afterDiscount, $locked->tax_percent, $locked->tax_mode);
+                $initialAmount = $tax['total'];
             } else {
                 $initialAmount = max(0, (int) $locked->initial_amount);
             }

@@ -173,9 +173,12 @@ class ViewClientProject extends ViewRecord
         $subtotalItems = (int) $items->sum('subtotal');
         $discountAmount = max(0, (int) $record->discount_amount);
         $afterDiscount = $items->isNotEmpty() ? max(0, $subtotalItems - $discountAmount) : 0;
-        $taxAmount = $items->isNotEmpty()
-            ? (int) round($afterDiscount * max(0.0, (float) $record->tax_percent) / 100)
-            : 0;
+        $taxCalc = $items->isNotEmpty()
+            ? Money::calculateTax($afterDiscount, $record->tax_percent, $record->tax_mode)
+            : ['tax_mode' => Money::normalizeTaxMode($record->tax_mode), 'taxable_base' => $afterDiscount, 'tax_percent' => 0.0, 'tax_amount' => 0, 'total' => $afterDiscount];
+        $taxAmount = $taxCalc['tax_amount'];
+        $taxableBase = $taxCalc['taxable_base'];
+        $taxMode = $taxCalc['tax_mode'];
         $approvedAddendums = (int) $addendums
             ->where('status', ClientProjectAddendum::STATUS_APPROVED)
             ->sum('amount_delta');
@@ -363,6 +366,8 @@ class ViewClientProject extends ViewRecord
             'hasPendingEstimation' => $record->hasPendingEstimationForBuyer(),
             'subtotalItems' => $subtotalItems,
             'discountAmount' => $discountAmount,
+            'taxMode' => $taxMode,
+            'taxableBase' => $taxableBase,
             'taxAmount' => $taxAmount,
             'approvedAddendums' => $approvedAddendums,
             'assignees' => $assignees,

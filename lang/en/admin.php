@@ -349,6 +349,7 @@ return [
         'initial_amount' => 'Initial amount',
         'discount_amount' => 'Discount',
         'tax_percent' => 'Tax percent',
+        'tax_mode' => 'Tax mode',
         'active_total_amount' => 'Active total amount',
         'client_project_status_id' => 'Client project status',
         'estimated_start_date' => 'Target start date',

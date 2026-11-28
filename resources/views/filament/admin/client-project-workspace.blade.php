@@ -284,8 +284,18 @@
                                                 </tr>
                                             @endif
                                             @if ((float) $record->tax_percent > 0)
+                                                @php
+                                                    $taxPct = rtrim(rtrim(number_format((float) $record->tax_percent, 2, '.', ''), '0'), '.');
+                                                    $isTaxInclusive = ($d['taxMode'] ?? Money::TAX_MODE_EXCLUDE) === Money::TAX_MODE_INCLUDE;
+                                                @endphp
+                                                @if ($isTaxInclusive)
+                                                    <tr>
+                                                        <td colspan="3" class="gv-num">{{ __('client.taxable_base') }}</td>
+                                                        <td class="gv-num">{{ Money::format($d['taxableBase'], $record->currency) }}</td>
+                                                    </tr>
+                                                @endif
                                                 <tr>
-                                                    <td colspan="3" class="gv-num">{{ __('client.tax_label', ['percent' => rtrim(rtrim(number_format((float) $record->tax_percent, 2, '.', ''), '0'), '.')]) }}</td>
+                                                    <td colspan="3" class="gv-num">{{ $isTaxInclusive ? __('client.tax_label_include', ['percent' => $taxPct]) : __('client.tax_label_exclude', ['percent' => $taxPct]) }}</td>
                                                     <td class="gv-num">{{ Money::format($d['taxAmount'], $record->currency) }}</td>
                                                 </tr>
                                             @endif

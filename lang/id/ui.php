@@ -50,4 +50,9 @@ return [
     'security_policy_optional' => 'Opsional',
     'security_recovery_codes' => 'Kode pemulihan',
     'security_recovery_remaining' => ':count kode tersisa',
-    'security_recovery_none' => 'Belum dibuat'];
+    'security_recovery_none' => 'Belum dibuat',
+    'unsaved_changes_title' => 'Perubahan belum disimpan',
+    'unsaved_changes_body' => 'Anda memiliki perubahan yang belum disimpan. Apakah Anda yakin ingin meninggalkan halaman ini?',
+    'unsaved_changes_cancel' => 'Cancel',
+    'unsaved_changes_ok' => 'OK',
+];

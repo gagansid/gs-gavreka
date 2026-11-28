@@ -29,6 +29,7 @@ use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
 use Filament\Infolists\Components\TextEntry;
+use Filament\Schemas\Components\Grid;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Components\Utilities\Set;
@@ -128,6 +129,8 @@ class ClientProjectResource extends RecordResource
     {
         $dateFormat = (string) app(SiteSettings::class)->get('date_format', 'd M Y');
         $defaultCurrency = Money::normalizeCurrency((string) app(SiteSettings::class)->get('client_default_currency', 'IDR'));
+        $defaultTaxMode = Money::normalizeTaxMode((string) app(SiteSettings::class)->get('client_default_tax_mode', Money::TAX_MODE_EXCLUDE));
+        $defaultTaxPercent = max(0.0, min(100.0, (float) app(SiteSettings::class)->get('client_default_tax_percent', 0)));
         $canViewFinancials = fn (): bool => (bool) auth()->user()?->can('client_projects.view_financials');
         $canAssignTeam = fn (): bool => (bool) auth()->user()?->can('client_projects.assign_team');
 
@@ -210,8 +213,8 @@ class ClientProjectResource extends RecordResource
                         ->compact()
                         ->table([
                             TableColumn::make(__('client.team_member'))->markAsRequired(),
-                            TableColumn::make(__('client.project_role_label'))->width('240px'),
-                            TableColumn::make(__('client.lead_pic'))->width('108px')->alignment(Alignment::Center),
+                            TableColumn::make(__('client.project_role_label'))->width('260px'),
+                            TableColumn::make(__('client.lead_pic'))->width('96px')->alignment(Alignment::Center),
                         ])
                         ->schema([
                             Select::make('user_id')
@@ -267,24 +270,41 @@ class ClientProjectResource extends RecordResource
                             ->dehydrated()
                             ->helperText(__('client.initial_amount_manual_help')),
                     ),
-                    ResourceFields::money(
-                        TextInput::make('discount_amount')
-                            ->label(__('client.discount_amount'))
-                            ->minValue(0)
-                            ->default(0)
-                            ->prefix(fn (Get $get): string => Money::prefix((string) ($get('currency') ?: $defaultCurrency)))
-                            ->live(onBlur: true),
-                    ),
-                    TextInput::make('tax_percent')
-                        ->label(__('client.tax_percent'))
-                        ->numeric()
-                        ->minValue(0)
-                        ->maxValue(100)
-                        ->step('0.01')
-                        ->default(0)
-                        ->suffix('%')
-                        ->live(onBlur: true)
-                        ->extraInputAttributes(['class' => 'gv-num-input']),
+                    Grid::make(['default' => 1, 'md' => 3])
+                        ->columnSpanFull()
+                        ->schema([
+                            ResourceFields::money(
+                                TextInput::make('discount_amount')
+                                    ->label(__('client.discount_amount'))
+                                    ->minValue(0)
+                                    ->default(0)
+                                    ->prefix(fn (Get $get): string => Money::prefix((string) ($get('currency') ?: $defaultCurrency)))
+                                    ->live(onBlur: true),
+                            ),
+                            Select::make('tax_mode')
+                                ->label(__('client.tax_mode'))
+                                ->options([
+                                    Money::TAX_MODE_EXCLUDE => __('client.tax_mode_exclude'),
+                                    Money::TAX_MODE_INCLUDE => __('client.tax_mode_include'),
+                                ])
+                                ->default($defaultTaxMode)
+                                ->required()
+                                ->selectablePlaceholder(false)
+                                ->live()
+                                ->helperText(fn (Get $get): string => Money::normalizeTaxMode((string) ($get('tax_mode') ?: $defaultTaxMode)) === Money::TAX_MODE_INCLUDE
+                                    ? __('client.tax_mode_include_help')
+                                    : __('client.tax_mode_exclude_help')),
+                            TextInput::make('tax_percent')
+                                ->label(__('client.tax_percent'))
+                                ->numeric()
+                                ->minValue(0)
+                                ->maxValue(100)
+                                ->step('0.01')
+                                ->default($defaultTaxPercent)
+                                ->suffix('%')
+                                ->live(onBlur: true)
+                                ->extraInputAttributes(['class' => 'gv-num-input']),
+                        ]),
                     Repeater::make('items')
                         ->label(__('client.estimation_items'))
                         ->relationship('items')
@@ -346,7 +366,7 @@ class ClientProjectResource extends RecordResource
                         ])
                         ->columnSpanFull(),
                     View::make('filament.admin.client-project-estimation-summary')
-                        ->viewData(function (Get $get, ?ClientProject $record) use ($defaultCurrency): array {
+                        ->viewData(function (Get $get, ?ClientProject $record) use ($defaultCurrency, $defaultTaxMode): array {
                             $currency = Money::normalizeCurrency((string) ($get('currency') ?: $defaultCurrency));
                             $items = array_values(array_filter(
                                 (array) ($get('items') ?? []),
@@ -357,6 +377,7 @@ class ClientProjectResource extends RecordResource
                                 Money::parseInput($get('initial_amount') ?? 0),
                                 Money::parseInput($get('discount_amount') ?? 0),
                                 (float) ($get('tax_percent') ?? 0),
+                                (string) ($get('tax_mode') ?: $defaultTaxMode),
                             );
                             $approvedAddendums = $record ? $record->approvedAddendumsTotal() : 0;
 
