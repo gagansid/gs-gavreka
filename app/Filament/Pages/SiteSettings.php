@@ -437,74 +437,94 @@ class SiteSettings extends Page implements HasForms
                                 ->columnSpanFull(),
                         ])->columnSpan(1),
                     ]),
-                $section('whatsapp', [
-                    Select::make('whatsapp_provider')
-                        ->label(__('fields.whatsapp_provider'))
-                        ->options([
-                            'none' => __('security.whatsapp_provider_none'),
-                            'meta' => __('security.whatsapp_provider_meta'),
-                            'http' => __('security.whatsapp_provider_http'),
-                        ])
-                        ->default('none')
-                        ->live()
-                        ->columnSpanFull(),
-                    TextInput::make('whatsapp_meta_phone_id')
-                        ->label(__('fields.whatsapp_meta_phone_id'))
-                        ->maxLength(64)
-                        ->regex('/^[0-9]+$/')
-                        ->helperText(__('fields.whatsapp_meta_phone_id_help'))
-                        ->visible(fn (Get $get): bool => $get('whatsapp_provider') === 'meta'),
-                    TextInput::make('whatsapp_meta_version')
-                        ->label(__('fields.whatsapp_meta_version'))
-                        ->maxLength(16)
-                        ->default('v21.0')
-                        ->placeholder('v21.0')
-                        ->visible(fn (Get $get): bool => $get('whatsapp_provider') === 'meta'),
-                    TextInput::make('whatsapp_meta_template')
-                        ->label(__('fields.whatsapp_meta_template'))
-                        ->maxLength(128)
-                        ->helperText(__('fields.whatsapp_meta_template_help'))
-                        ->visible(fn (Get $get): bool => $get('whatsapp_provider') === 'meta')
-                        ->columnSpanFull(),
-                    Select::make('whatsapp_gateway_preset')
-                        ->label(__('fields.whatsapp_gateway_preset'))
-                        ->options([
-                            'fonnte' => 'Fonnte',
-                            'wablas' => 'Wablas',
-                            'waha' => 'WAHA (Self-hosted)',
-                            'generic' => __('security.whatsapp_preset_generic'),
-                        ])
-                        ->default('fonnte')
-                        ->live()
-                        ->visible(fn (Get $get): bool => $get('whatsapp_provider') === 'http'),
-                    TextInput::make('whatsapp_gateway_url')
-                        ->label(__('fields.whatsapp_gateway_url'))
-                        ->url()
-                        ->rules(['url:http,https'])
-                        ->maxLength(255)
-                        ->placeholder('https://api.fonnte.com/send')
-                        ->helperText(__('fields.whatsapp_gateway_url_help'))
-                        ->visible(fn (Get $get): bool => $get('whatsapp_provider') === 'http'),
-                    TextInput::make('whatsapp_waha_session')
-                        ->label(__('fields.whatsapp_waha_session'))
-                        ->maxLength(80)
-                        ->default('default')
-                        ->visible(fn (Get $get): bool => $get('whatsapp_provider') === 'http' && $get('whatsapp_gateway_preset') === 'waha'),
-                    TextInput::make('whatsapp_token')
-                        ->label(__('fields.whatsapp_token'))
-                        ->password()
-                        ->revealable()
-                        ->autocomplete('new-password')
-                        ->maxLength(512)
-                        ->helperText(__('fields.whatsapp_token_help'))
-                        ->extraInputAttributes(['readonly' => true, 'x-on:focus' => '$el.removeAttribute(\'readonly\')', 'x-on:pointerdown' => '$el.removeAttribute(\'readonly\')', 'data-lpignore' => 'true', 'data-1p-ignore' => 'true'])
-                        ->visible(fn (Get $get): bool => in_array($get('whatsapp_provider'), ['meta', 'http'], true))
-                        ->columnSpanFull(),
-                ], 'heroicon-o-chat-bubble-left-right'),
-                $section('notifications', [
-                    Toggle::make('notify_in_review')->label(__('fields.review_notifications'))->default(true), Toggle::make('notify_needs_revision')->label(__('fields.revision_notifications'))->default(true),
-                    Toggle::make('notify_scheduled')->label(__('fields.schedule_notifications'))->default(true), Toggle::make('notify_published')->label(__('fields.published_notifications'))->default(true),
-                ]),
+                Grid::make(['default' => 1, 'lg' => 2])
+                    ->extraAttributes(['class' => 'gv-settings-split'])
+                    ->columnSpanFull()
+                    ->schema([
+                        Group::make([
+                            Section::make(__('fields.sections.whatsapp'))
+                                ->description(__('fields.sections.whatsapp_desc'))
+                                ->schema([
+                                    Select::make('whatsapp_provider')
+                                        ->label(__('fields.whatsapp_provider'))
+                                        ->options([
+                                            'none' => __('security.whatsapp_provider_none'),
+                                            'meta' => __('security.whatsapp_provider_meta'),
+                                            'http' => __('security.whatsapp_provider_http'),
+                                        ])
+                                        ->default('none')
+                                        ->selectablePlaceholder(false)
+                                        ->live()
+                                        ->columnSpanFull(),
+                                    TextInput::make('whatsapp_meta_phone_id')
+                                        ->label(__('fields.whatsapp_meta_phone_id'))
+                                        ->maxLength(64)
+                                        ->regex('/^[0-9]+$/')
+                                        ->helperText(__('fields.whatsapp_meta_phone_id_help'))
+                                        ->visible(fn (Get $get): bool => $get('whatsapp_provider') === 'meta'),
+                                    TextInput::make('whatsapp_meta_version')
+                                        ->label(__('fields.whatsapp_meta_version'))
+                                        ->maxLength(16)
+                                        ->default('v21.0')
+                                        ->placeholder('v21.0')
+                                        ->visible(fn (Get $get): bool => $get('whatsapp_provider') === 'meta'),
+                                    TextInput::make('whatsapp_meta_template')
+                                        ->label(__('fields.whatsapp_meta_template'))
+                                        ->maxLength(128)
+                                        ->helperText(__('fields.whatsapp_meta_template_help'))
+                                        ->visible(fn (Get $get): bool => $get('whatsapp_provider') === 'meta')
+                                        ->columnSpanFull(),
+                                    Select::make('whatsapp_gateway_preset')
+                                        ->label(__('fields.whatsapp_gateway_preset'))
+                                        ->options([
+                                            'fonnte' => 'Fonnte',
+                                            'wablas' => 'Wablas',
+                                            'waha' => 'WAHA (Self-hosted)',
+                                            'generic' => __('security.whatsapp_preset_generic'),
+                                        ])
+                                        ->default('fonnte')
+                                        ->live()
+                                        ->visible(fn (Get $get): bool => $get('whatsapp_provider') === 'http'),
+                                    TextInput::make('whatsapp_gateway_url')
+                                        ->label(__('fields.whatsapp_gateway_url'))
+                                        ->url()
+                                        ->rules(['url:http,https'])
+                                        ->maxLength(255)
+                                        ->placeholder('https://api.fonnte.com/send')
+                                        ->helperText(__('fields.whatsapp_gateway_url_help'))
+                                        ->visible(fn (Get $get): bool => $get('whatsapp_provider') === 'http'),
+                                    TextInput::make('whatsapp_waha_session')
+                                        ->label(__('fields.whatsapp_waha_session'))
+                                        ->maxLength(80)
+                                        ->default('default')
+                                        ->visible(fn (Get $get): bool => $get('whatsapp_provider') === 'http' && $get('whatsapp_gateway_preset') === 'waha'),
+                                    TextInput::make('whatsapp_token')
+                                        ->label(__('fields.whatsapp_token'))
+                                        ->password()
+                                        ->revealable()
+                                        ->autocomplete('new-password')
+                                        ->maxLength(512)
+                                        ->helperText(__('fields.whatsapp_token_help'))
+                                        ->extraInputAttributes(['readonly' => true, 'x-on:focus' => '$el.removeAttribute(\'readonly\')', 'x-on:pointerdown' => '$el.removeAttribute(\'readonly\')', 'data-lpignore' => 'true', 'data-1p-ignore' => 'true'])
+                                        ->visible(fn (Get $get): bool => in_array($get('whatsapp_provider'), ['meta', 'http'], true))
+                                        ->columnSpanFull(),
+                                ])
+                                ->columns(2)
+                                ->columnSpanFull(),
+                        ])->columnSpan(1),
+                        Group::make([
+                            Section::make(__('fields.sections.notifications'))
+                                ->description(__('fields.sections.notifications_desc'))
+                                ->schema([
+                                    Toggle::make('notify_in_review')->label(__('fields.review_notifications'))->default(true),
+                                    Toggle::make('notify_needs_revision')->label(__('fields.revision_notifications'))->default(true),
+                                    Toggle::make('notify_scheduled')->label(__('fields.schedule_notifications'))->default(true),
+                                    Toggle::make('notify_published')->label(__('fields.published_notifications'))->default(true),
+                                ])
+                                ->columns(1)
+                                ->columnSpanFull(),
+                        ])->columnSpan(1),
+                    ]),
             ]),
             Tab::make(__('admin.client_billing'))->key('client_billing', isInheritable: false)->icon('heroicon-o-briefcase')
                 ->visible(fn () => auth()->user()->can('settings.general.update'))->schema([

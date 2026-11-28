@@ -450,10 +450,24 @@
    border-top: 1px solid var(--border-color)
 }
 
-/* Two-column split layout inside Settings tabs (left: Email & SMTP, right: Per-type sender mapping). */
+/* Two-column split layout inside Settings tabs (e.g. Email | Mapping, WhatsApp | Notifications). */
+.fi-body .fi-page-content .gv-settings-form .gv-settings-split>.fi-sc.fi-sc-has-gap,
+.fi-body .fi-page-content .gv-settings-form .gv-settings-split .fi-sc.fi-sc-has-gap:has(>.fi-grid-col>.fi-sc-component>.fi-sc-section),
 .fi-body .gv-settings-form .gv-settings-split>:is(.fi-sc, .fi-grid),
 .fi-body .gv-settings-form .gv-settings-split :is(.fi-sc, .fi-grid):has(>.fi-grid-col>.fi-sc-component>.fi-sc-section) {
-   gap: 0
+   gap: 0;
+   column-gap: 0;
+   row-gap: 0
+}
+
+/* Full-width divider above any split row that follows another section/split inside the same tab. */
+.fi-body .gv-settings-form .fi-sc-tabs-tab .fi-grid-col+.fi-grid-col>.fi-sc-component>.gv-settings-split {
+   border-top: 1px solid var(--border-color)
+}
+
+/* Prevent double top-border on the first section inside a split row. */
+.fi-body .gv-settings-form .gv-settings-split>:is(.fi-sc, .fi-grid)>.fi-grid-col:first-child>.fi-sc-component>:is(.fi-sc, .fi-grid)>.fi-grid-col:first-child .fi-section:not(.fi-aside) {
+   border-top: 0
 }
 
 @media (min-width:64rem) {
@@ -467,6 +481,11 @@
 
    .fi-body .gv-settings-form .gv-settings-split>:is(.fi-sc, .fi-grid)>.fi-grid-col .fi-grid-col+.fi-grid-col .fi-section:not(.fi-aside) {
       border-top: 1px solid var(--border-color)
+   }
+
+   /* Keep left and right top headers on the exact same horizontal baseline. */
+   .fi-body .gv-settings-form .gv-settings-split>:is(.fi-sc, .fi-grid)>.fi-grid-col>.fi-sc-component>:is(.fi-sc, .fi-grid)>.fi-grid-col:first-child .fi-section:not(.fi-aside)>.fi-section-header {
+      min-height: 68px
    }
 }
 
