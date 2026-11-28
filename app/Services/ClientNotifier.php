@@ -962,30 +962,32 @@ class ClientNotifier
         $formattedAmount = Money::format((int) $term->amount, $term->currency);
         $dueText = $term->due_date?->format('Y-m-d');
 
-        $this->dispatchToUsers(
-            recipients: $this->activeProjectBuyers($project),
-            eventCode: self::EVENT_PAYMENT_INVOICE_ISSUED,
-            surface: 'client',
-            actor: $actor,
-            project: $project,
-            tone: 'info',
-            ctaUrl: $this->clientProjectUrl($project, 'payments'),
-            payloadBuilder: fn (string $locale): array => [
-                'title' => __('client.notify_invoice_issued_title', [], $locale),
-                'body' => __('client.notify_invoice_issued_body', [
-                    'invoice' => $term->invoice_number,
-                    'title' => $term->title,
-                    'amount' => $formattedAmount,
-                ], $locale),
-                'cta_label' => __('client.pay_now_btn', [], $locale),
-                'meta' => array_filter([
-                    __('client.project_code', [], $locale) => $project->code,
-                    __('client.invoice_number', [], $locale) => $term->invoice_number,
-                    __('client.term_amount', [], $locale) => $formattedAmount,
-                    __('client.due_date', [], $locale) => $dueText,
-                ], fn (mixed $v): bool => filled($v)),
-            ],
-        );
+        if ((bool) $project->status?->is_visible_to_buyer) {
+            $this->dispatchToUsers(
+                recipients: $this->activeProjectBuyers($project),
+                eventCode: self::EVENT_PAYMENT_INVOICE_ISSUED,
+                surface: 'client',
+                actor: $actor,
+                project: $project,
+                tone: 'info',
+                ctaUrl: $this->clientProjectUrl($project, 'payments'),
+                payloadBuilder: fn (string $locale): array => [
+                    'title' => __('client.notify_invoice_issued_title', [], $locale),
+                    'body' => __('client.notify_invoice_issued_body', [
+                        'invoice' => $term->invoice_number,
+                        'title' => $term->title,
+                        'amount' => $formattedAmount,
+                    ], $locale),
+                    'cta_label' => __('client.pay_now_btn', [], $locale),
+                    'meta' => array_filter([
+                        __('client.project_code', [], $locale) => $project->code,
+                        __('client.invoice_number', [], $locale) => $term->invoice_number,
+                        __('client.term_amount', [], $locale) => $formattedAmount,
+                        __('client.due_date', [], $locale) => $dueText,
+                    ], fn (mixed $v): bool => filled($v)),
+                ],
+            );
+        }
 
         if ($actor instanceof User) {
             $this->ccLeadOnCollaboratorAction(
@@ -1053,17 +1055,19 @@ class ClientNotifier
             ],
         ];
 
-        $dispatched += $this->dispatchToUsers(
-            recipients: $this->activeProjectBuyers($project),
-            eventCode: self::EVENT_PAYMENT_DUE_REMINDER,
-            surface: 'client',
-            actor: null,
-            project: $project,
-            tone: $tone,
-            ctaUrl: $this->clientProjectUrl($project, 'payments'),
-            payloadBuilder: $buyerPayload,
-            dedupeBase: $dedupeBase,
-        );
+        if ((bool) $project->status?->is_visible_to_buyer) {
+            $dispatched += $this->dispatchToUsers(
+                recipients: $this->activeProjectBuyers($project),
+                eventCode: self::EVENT_PAYMENT_DUE_REMINDER,
+                surface: 'client',
+                actor: null,
+                project: $project,
+                tone: $tone,
+                ctaUrl: $this->clientProjectUrl($project, 'payments'),
+                payloadBuilder: $buyerPayload,
+                dedupeBase: $dedupeBase,
+            );
+        }
 
         if ($isOverdue) {
             $dispatched += $this->dispatchToUsers(
@@ -1150,7 +1154,7 @@ class ClientNotifier
         ?User $actor = null,
         ?string $reason = null,
     ): void {
-        $term->loadMissing(['project.assignees', 'project.buyerAccesses.user']);
+        $term->loadMissing(['project.status', 'project.assignees', 'project.buyerAccesses.user']);
         $project = $term->project;
         if (! $project instanceof ClientProject) {
             return;
@@ -1204,16 +1208,18 @@ class ClientNotifier
             ], fn (mixed $v): bool => filled($v)),
         ];
 
-        $this->dispatchToUsers(
-            recipients: $this->activeProjectBuyers($project),
-            eventCode: self::EVENT_PAYMENT_VERIFIED_OR_REJECTED,
-            surface: 'client',
-            actor: $actor,
-            project: $project,
-            tone: $tone,
-            ctaUrl: $this->clientProjectUrl($project, 'payments'),
-            payloadBuilder: fn (string $locale): array => $buildPayload($locale, true),
-        );
+        if ((bool) $project->status?->is_visible_to_buyer) {
+            $this->dispatchToUsers(
+                recipients: $this->activeProjectBuyers($project),
+                eventCode: self::EVENT_PAYMENT_VERIFIED_OR_REJECTED,
+                surface: 'client',
+                actor: $actor,
+                project: $project,
+                tone: $tone,
+                ctaUrl: $this->clientProjectUrl($project, 'payments'),
+                payloadBuilder: fn (string $locale): array => $buildPayload($locale, true),
+            );
+        }
 
         if ($outcome === 'settled') {
             // Automatic webhook settlement notifies the financial team (excluding Developers).
@@ -1668,20 +1674,34 @@ class ClientNotifier
                         }
                     } else {
                         try {
-                            MailRuntimeConfig::apply($this->settings);
-                            Mail::to($recipient->email)->send(new ClientEventMail(
-                                eventCode: $eventCode,
-                                locale: $locale,
-                                recipientName: $recipient->name,
-                                categoryLabel: $categoryLabel,
-                                subjectLine: $subjectLine,
-                                headingLine: $title,
-                                bodyText: $body,
-                                ctaLabel: $ctaLabel,
-                                ctaUrl: $ctaUrl,
-                                meta: $meta,
-                                tone: $tone,
-                            ));
+                            $resolved = app(MailSenderResolver::class)->apply(null, $purpose);
+                            if ($resolved === null) {
+                                throw new \RuntimeException('SMTP host is not configured for the selected email sender.');
+                            }
+                            try {
+                                $mail = new ClientEventMail(
+                                    eventCode: $eventCode,
+                                    locale: $locale,
+                                    recipientName: $recipient->name,
+                                    categoryLabel: $categoryLabel,
+                                    subjectLine: $subjectLine,
+                                    headingLine: $title,
+                                    bodyText: $body,
+                                    ctaLabel: $ctaLabel,
+                                    ctaUrl: $ctaUrl,
+                                    meta: $meta,
+                                    tone: $tone,
+                                );
+                                if (filled($resolved['from_address'] ?? null)) {
+                                    $mail->from((string) $resolved['from_address'], filled($resolved['from_name'] ?? null) ? (string) $resolved['from_name'] : null);
+                                }
+                                if (($resolved['mode'] ?? 'global') !== 'global' && filled($resolved['reply_to'] ?? null)) {
+                                    $mail->replyTo((string) $resolved['reply_to'], filled($resolved['user_name'] ?? null) ? (string) $resolved['user_name'] : null);
+                                }
+                                Mail::to($recipient->email)->send($mail);
+                            } finally {
+                                MailSenderResolver::restoreGlobal();
+                            }
                             $anyDispatched = true;
 
                             if ($hasLogTable) {

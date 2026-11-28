@@ -132,6 +132,7 @@ class ClientProjectResource extends RecordResource
         $defaultTaxMode = Money::normalizeTaxMode((string) app(SiteSettings::class)->get('client_default_tax_mode', Money::TAX_MODE_EXCLUDE));
         $defaultTaxPercent = max(0.0, min(100.0, (float) app(SiteSettings::class)->get('client_default_tax_percent', 0)));
         $canViewFinancials = fn (): bool => (bool) auth()->user()?->can('client_projects.view_financials');
+        $canViewInternalNotes = fn (): bool => (bool) auth()->user()?->can('client_progress.internal_note');
         $canAssignTeam = fn (): bool => (bool) auth()->user()?->can('client_projects.assign_team');
 
         return $schema->components(array_values(array_filter([
@@ -392,7 +393,7 @@ class ClientProjectResource extends RecordResource
                         ->columnSpanFull(),
                 ]) : null,
 
-            Section::make(__('client.internal_notes_section'))
+            $canViewInternalNotes() ? Section::make(__('client.internal_notes_section'))
                 ->description(__('client.internal_notes_section_desc'))
                 ->icon(Heroicon::OutlinedLockClosed)
                 ->columnSpanFull()
@@ -403,7 +404,7 @@ class ClientProjectResource extends RecordResource
                         ->maxLength(10000)
                         ->helperText(__('client.internal_notes_help'))
                         ->columnSpanFull(),
-                ]),
+                ]) : null,
         ])));
     }
 

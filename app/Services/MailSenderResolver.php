@@ -28,6 +28,26 @@ class MailSenderResolver
         MailRuntimeConfig::resetMemo();
     }
 
+    /**
+     * Restores global SiteSettings SMTP/From configuration (or clears custom SMTP transport
+     * when global SMTP is unconfigured) so persistent queue workers never leak per-account
+     * credentials or From identities into subsequent jobs.
+     */
+    public static function restoreGlobal(): void
+    {
+        $hadCustom = self::$lastCustomSignature !== null;
+        self::$lastCustomSignature = null;
+        if ($hadCustom) {
+            MailRuntimeConfig::resetMemo();
+        }
+        $settings = app(SiteSettings::class);
+        if (! MailRuntimeConfig::apply($settings)) {
+            if ($hadCustom) {
+                MailRuntimeConfig::clearSmtpTransport();
+            }
+        }
+    }
+
     public static function keyForAccount(MailSenderAccount $account): string
     {
         return 'account:'.$account->id;
@@ -281,6 +301,8 @@ class MailSenderResolver
             $signature = hash('sha256', json_encode([
                 'custom',
                 $account->id,
+                $resolved['from_name'],
+                $resolved['from_address'],
                 $host,
                 $port,
                 $username,
@@ -305,13 +327,29 @@ class MailSenderResolver
         if (! MailRuntimeConfig::apply($settings)) {
             return null;
         }
-        self::$lastCustomSignature = null;
 
-        if ($resolved['from_name'] !== '') {
+        $overrideFrom = false;
+        if ($resolved['from_name'] !== '' && $resolved['from_name'] !== config('mail.from.name')) {
             Config::set('mail.from.name', $resolved['from_name']);
+            $overrideFrom = true;
         }
-        if ($resolved['from_address'] !== '') {
+        if ($resolved['from_address'] !== '' && $resolved['from_address'] !== config('mail.from.address')) {
             Config::set('mail.from.address', $resolved['from_address']);
+            $overrideFrom = true;
+        }
+
+        if ($overrideFrom) {
+            $overrideSig = hash('sha256', json_encode(['global-override', $resolved['from_name'], $resolved['from_address']], JSON_THROW_ON_ERROR));
+            if (self::$lastCustomSignature !== $overrideSig) {
+                $mailerRoot = Mail::getFacadeRoot();
+                if ($mailerRoot instanceof MailManager) {
+                    $mailerRoot->purge('smtp');
+                }
+                self::$lastCustomSignature = $overrideSig;
+                MailRuntimeConfig::resetMemo();
+            }
+        } else {
+            self::$lastCustomSignature = null;
         }
 
         return $resolved;

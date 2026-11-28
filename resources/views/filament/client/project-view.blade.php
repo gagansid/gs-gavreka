@@ -67,6 +67,15 @@
                         >
                             {{ __('client.request_estimation_adjustment') }}
                         </x-filament::button>
+                    @elseif ($d['proposedAddendums']->isNotEmpty() && $activeTab !== 'overview')
+                        <x-filament::button
+                            wire:click="setTab('overview')"
+                            size="sm"
+                            color="primary"
+                            icon="heroicon-o-document-plus"
+                        >
+                            {{ __('client.review_addendum_cta') }}
+                        </x-filament::button>
                     @elseif ($hasPayableTerms && $activeTab !== 'payments')
                         <x-filament::button
                             wire:click="setTab('payments')"

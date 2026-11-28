@@ -2112,12 +2112,8 @@ input[type='checkbox'].fi-checkbox-input:disabled {
     padding: 0 12px 6px;
 }
 
-/* Layar sempit: kolom harga menyempit agar nama opsi tetap lega */
+/* Layar sempit: rapikan padding header dan aksi repeater tabel tanpa merusak lebar kolom eksplisit */
 @media (max-width: 40rem) {
-    .fi-fo-table-repeater > table > thead > tr > th[style*='width'] {
-        width: 112px !important;
-    }
-
     .fi-fo-table-repeater .fi-fo-table-repeater-actions {
         padding: 4px;
     }

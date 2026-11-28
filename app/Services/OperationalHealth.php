@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Models\PageTranslation;
 use App\Models\PostTranslation;
 use App\Models\ProjectTranslation;
 use App\Models\PublicationStatus;
@@ -26,7 +27,7 @@ class OperationalHealth
         $cutoff = now()->subMinutes(self::SCHEDULE_OVERDUE_MINUTES);
         $overdue = 0;
         $oldest = null;
-        foreach ([PostTranslation::class, ProjectTranslation::class] as $class) {
+        foreach ([PostTranslation::class, ProjectTranslation::class, PageTranslation::class] as $class) {
             $query = $class::where('publication_status_id', $scheduled)->where('scheduled_at', '<', $cutoff)->whereHas('content');
             $overdue += (clone $query)->count();
             $first = $query->min('scheduled_at');

@@ -263,8 +263,8 @@
         <section class="meta-grid">
             <div class="meta-box">
                 <h2>{{ __('client.doc_billed_to') }}</h2>
-                <p><strong>{{ $buyerProfile?->display_name ?? $buyerUser?->name ?? '—' }}</strong></p>
-                @if (filled($buyerProfile?->company_name) && $buyerUser?->name)
+                <p><strong>{{ filled($buyerProfile?->company_name) ? $buyerProfile->company_name : ($buyerProfile?->display_name ?? $buyerUser?->name ?? '—') }}</strong></p>
+                @if (filled($buyerProfile?->company_name) && filled($buyerUser?->name))
                     <p>{{ $buyerUser->name }}</p>
                 @endif
                 @if (filled($buyerUser?->email))
@@ -336,7 +336,7 @@
                 <h3>{{ __('client.doc_payment_record') }}</h3>
                 <p style="margin: 2px 0;">
                     <strong>{{ __('client.payment_method_label') }}:</strong>
-                    {{ $term->paymentGateway?->label ?? __('client.paid_mode_'.$term->paid_mode) }}
+                    {{ $term->paymentGateway?->label ?? __('client.paid_mode_'.($term->paid_mode ?: 'manual')) }}
                 </p>
                 <p style="margin: 2px 0;">
                     <strong>{{ __('client.payment_mode_label') }}:</strong>

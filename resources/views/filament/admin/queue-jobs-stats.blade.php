@@ -109,7 +109,7 @@
                     @class(['gv-queue-pill', 'gv-queue-pill-active' => $activeChannel === $ch['code']])
                     aria-pressed="{{ $activeChannel === $ch['code'] ? 'true' : 'false' }}"
                 >
-                    <x-filament::icon :icon="$ch['icon']" class="gv-queue-pill-icon" />
+                    <x-filament::icon :icon="\App\Models\QueueChannel::resolveSafeIcon($ch['icon'] ?? null)" class="gv-queue-pill-icon" />
                     <span class="gv-queue-pill-name">{{ $ch['label'] }}</span>
                     <span class="gv-queue-pill-count">{{ number_format($ch['total']) }}</span>
                     @if ($ch['processing'] > 0)

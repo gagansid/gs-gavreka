@@ -29,6 +29,7 @@ class PublicationStatus extends BusinessModel
             }
             $used = PostTranslation::withTrashed()->where('publication_status_id', $status->id)->exists()
                 || ProjectTranslation::withTrashed()->where('publication_status_id', $status->id)->exists()
+                || PageTranslation::withTrashed()->where('publication_status_id', $status->id)->exists()
                 || PublicationStatusTransition::withTrashed()->where(fn ($q) => $q->where('from_status_id', $status->id)->orWhere('to_status_id', $status->id))->exists();
             if ($used) {
                 throw ValidationException::withMessages(['status' => __('workflow.status_used')]);

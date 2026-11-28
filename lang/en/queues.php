@@ -28,6 +28,7 @@ return [
     'channel_locked' => 'Core queue channels must stay active and their codes cannot be changed.',
     'channel_delete' => 'Core queue channels cannot be deleted.',
     'channel_used' => 'This queue channel still has recorded job runs and cannot be deleted.',
+    'invalid_icon' => 'Heroicon name was not found. Use a valid name such as heroicon-o-envelope.',
 
     'trashed_banner_title' => 'This queue job record is in Trash',
     'trashed_banner_desc' => 'Soft-deleted at :time. Restore it to resume inspection or permanently delete if no longer needed.',
@@ -146,6 +147,7 @@ return [
         'email_dispatched' => 'Outbound email queued (:code).',
         'whatsapp_dispatched' => 'Outbound WhatsApp message queued (:code).',
         'payment_reconcile_dispatched' => 'Payment reconciliation job queued (:code).',
+        'dispatch_failed' => 'Failed to dispatch queue job: :error',
     ],
 
     'errors' => [

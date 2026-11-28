@@ -110,7 +110,7 @@ class AccountRecoveryCodes
         }
         RateLimiter::hit($key, 600);
 
-        $user = User::where('email', strtolower(trim($email)))
+        $user = User::whereRaw('LOWER(email) = ?', [strtolower(trim($email))])
             ->where('is_active', true)
             ->first();
 

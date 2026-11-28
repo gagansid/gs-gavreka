@@ -9,8 +9,10 @@ use App\Models\Post;
 use App\Models\Project;
 use App\Services\MediaLibrary;
 use App\Services\RelationAudit;
+use Filament\Actions\Action;
 use Filament\Schemas\Components\Component;
 use Filament\Support\Icons\Heroicon;
+use Illuminate\Support\Str;
 
 class CreateRecord extends \Filament\Resources\Pages\CreateRecord
 {
@@ -34,6 +36,18 @@ class CreateRecord extends \Filament\Resources\Pages\CreateRecord
     public function getBreadcrumb(): string
     {
         return __('ui.add');
+    }
+
+    protected function getCancelFormAction(): Action
+    {
+        $fallback = static::getResource()::getUrl('index');
+        $previous = is_string($this->previousUrl) ? trim($this->previousUrl) : '';
+        $url = ($previous !== '' && Str::startsWith($previous, [url('/'), '/'])) ? $previous : $fallback;
+
+        return Action::make('cancel')
+            ->label(__('admin.cancel'))
+            ->url($url)
+            ->color('gray');
     }
 
     protected function getFormActions(): array

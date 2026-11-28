@@ -51,6 +51,9 @@ class RecordPolicy
         if (! $u->can($prefix.'.update') || ! $this->owns($u, $m)) {
             return false;
         }
+        if ($m instanceof User && $m->hasRole('Owner') && ! $u->hasRole('Owner')) {
+            return false;
+        }
         if (($m instanceof Post || $m instanceof Project) && ! $u->can('publication.publish') && $m->translations()->whereHas('publicationStatus', fn ($q) => $q->whereIn('code', ['published', 'scheduled']))->exists()) {
             return false;
         }
@@ -66,7 +69,10 @@ class RecordPolicy
         if ($m instanceof Activity || $m instanceof Setting) {
             return false;
         }
-        if ($m instanceof User && $m->id === $u->id) {
+        if ($m instanceof Role && $m->name === 'Owner') {
+            return false;
+        }
+        if ($m instanceof User && ($m->id === $u->id || ($m->hasRole('Owner') && ! $u->hasRole('Owner')))) {
             return false;
         }
         if (($m->is_system ?? false)) {
@@ -78,12 +84,16 @@ class RecordPolicy
 
     public function restore(User $u, Model $m): bool
     {
+        if ($m instanceof User && $m->hasRole('Owner') && ! $u->hasRole('Owner')) {
+            return false;
+        }
+
         return $u->can(self::prefix($m::class).'.restore') && $this->owns($u, $m);
     }
 
     public function forceDelete(User $u, Model $m): bool
     {
-        if ($m instanceof Activity || $m instanceof Setting || ($m->is_system ?? false) || ($m instanceof Role && $m->name === 'Owner') || ($m instanceof User && $m->id === $u->id)) {
+        if ($m instanceof Activity || $m instanceof Setting || ($m->is_system ?? false) || ($m instanceof Role && $m->name === 'Owner') || ($m instanceof User && ($m->id === $u->id || ($m->hasRole('Owner') && ! $u->hasRole('Owner'))))) {
             return false;
         }
 

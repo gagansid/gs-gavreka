@@ -7,6 +7,7 @@ use App\Services\Publishing;
 use App\Services\TrashedSlugs;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Facades\DB;
 
 class ProjectTranslation extends BusinessModel
 {
@@ -56,7 +57,10 @@ class ProjectTranslation extends BusinessModel
         });
         static::restored(fn ($m) => TrashedSlugs::audit($m));
         static::deleted(function ($m) {
-            if (! $m->isForceDeleting()) {
+            if ($m->isForceDeleting()) {
+                DB::table('content_slug_aliases')->where('content_type', 'project')->where('translation_id', $m->getKey())->delete();
+                ContentRevision::where('content_type', 'project')->where('translation_id', $m->getKey())->delete();
+            } else {
                 TrashedSlugs::release($m);
             }
         });

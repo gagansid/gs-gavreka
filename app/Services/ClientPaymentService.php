@@ -374,11 +374,34 @@ class ClientPaymentService
                 ];
             }
 
-            $term = ClientPaymentTerm::query()
+            $term = ClientPaymentTerm::withTrashed()
                 ->whereKey($tx->client_payment_term_id)
                 ->lockForUpdate()
                 ->with('status')
-                ->firstOrFail();
+                ->first();
+
+            if (! $term || $term->trashed()) {
+                $log = $this->recordWebhookLog([
+                    'payment_gateway_id' => $gateway->id,
+                    'client_payment_transaction_id' => $tx->id,
+                    'driver' => $gateway->driver,
+                    'mode' => $parsed['mode'],
+                    'event_type' => $parsed['event_type'],
+                    'external_order_id' => $orderId,
+                    'signature_valid' => true,
+                    'processing_status' => ClientPaymentWebhookLog::STATUS_REJECTED_MISMATCH,
+                    'http_status' => 422,
+                    'sanitized_payload' => $parsed['sanitized_payload'],
+                    'error_message' => 'Payment term has been deleted or is no longer available.',
+                ]);
+
+                return [
+                    'http_status' => 422,
+                    'processing_status' => ClientPaymentWebhookLog::STATUS_REJECTED_MISMATCH,
+                    'message' => 'Payment term is unavailable.',
+                    'log' => $log,
+                ];
+            }
 
             // Idempotency: duplicate paid callbacks return 200 OK without duplicating receipts or alerts.
             if ($parsed['status'] === ClientPaymentTransaction::STATUS_PAID && ($tx->isPaid() || $term->isPaid())) {
@@ -446,7 +469,16 @@ class ClientPaymentService
                     'receipt_number' => $term->receipt_number ?: $this->generateReceiptNumber($tx->isSandbox()),
                 ]);
 
-                $notifyPaidTerm = $term->fresh(['project.assignees', 'project.buyerAccesses.user', 'paymentGateway']);
+                // Close any stale pending manual proof submissions once settled via gateway.
+                $term->submissions()
+                    ->where('review_status', ClientPaymentSubmission::STATUS_PENDING)
+                    ->update([
+                        'review_status' => ClientPaymentSubmission::STATUS_REJECTED,
+                        'reviewed_at' => $now,
+                        'rejection_reason' => 'Superseded by online payment gateway settlement.',
+                    ]);
+
+                $notifyPaidTerm = $term->fresh(['project.status', 'project.assignees', 'project.buyerAccesses.user', 'paymentGateway']);
             } elseif (
                 in_array($parsed['status'], [
                     ClientPaymentTransaction::STATUS_EXPIRED,
@@ -510,10 +542,13 @@ class ClientPaymentService
     ): ClientPaymentSubmission {
         abort_unless(Gate::forUser($buyer)->allows('accessAsBuyer', $term), 403);
 
+        $zone = (string) $this->settings->get('timezone', 'Asia/Jakarta');
+        $todayInZone = Carbon::now($zone)->toDateString();
+
         $validated = Validator::make($data, [
             'payment_gateway_id' => ['nullable', 'uuid'],
             'transfer_amount' => ['required', 'integer', 'min:1'],
-            'transfer_date' => ['required', 'date', 'before_or_equal:today'],
+            'transfer_date' => ['required', 'date', 'before_or_equal:'.$todayInZone],
             'sender_bank_name' => ['required', 'string', 'min:2', 'max:120'],
             'sender_account_name' => ['required', 'string', 'min:2', 'max:120'],
             'reference_note' => ['nullable', 'string', 'max:2000'],
@@ -619,9 +654,11 @@ class ClientPaymentService
                 ->with('status')
                 ->firstOrFail();
 
-            if ($lockedTerm->isPaid()) {
+            if ($lockedTerm->isPaid() || $lockedTerm->isCancelled() || $lockedTerm->isRefunded()) {
                 throw ValidationException::withMessages([
-                    'submission' => __('client.payment_term_already_paid'),
+                    'submission' => $lockedTerm->isPaid()
+                        ? __('client.payment_term_already_paid')
+                        : __('client.payment_term_not_payable'),
                 ]);
             }
 
@@ -687,9 +724,11 @@ class ClientPaymentService
                 ->with(['status', 'project.buyerAccesses.user'])
                 ->firstOrFail();
 
-            if ($lockedTerm->isPaid()) {
+            if ($lockedTerm->isPaid() || $lockedTerm->isCancelled() || $lockedTerm->isRefunded()) {
                 throw ValidationException::withMessages([
-                    'rejection_reason' => __('client.payment_term_already_paid'),
+                    'rejection_reason' => $lockedTerm->isPaid()
+                        ? __('client.payment_term_already_paid')
+                        : __('client.payment_term_not_payable'),
                 ]);
             }
 

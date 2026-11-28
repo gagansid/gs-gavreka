@@ -117,12 +117,12 @@ class ErrorWorkflowService
             return null;
         }
 
-        $exists = User::query()
+        $assignee = User::query()
             ->whereKey($assigneeId)
             ->where('is_active', true)
-            ->exists();
+            ->first();
 
-        if (! $exists) {
+        if (! $assignee || ! $assignee->can('dashboard.access')) {
             throw ValidationException::withMessages(['assigned_to' => __('error_logs.invalid_assignee')]);
         }
 

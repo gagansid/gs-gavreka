@@ -28,6 +28,7 @@ return [
     'channel_locked' => 'Channel antrean inti harus tetap aktif dan kodenya tidak dapat diubah.',
     'channel_delete' => 'Channel antrean inti tidak dapat dihapus.',
     'channel_used' => 'Channel antrean masih memiliki riwayat eksekusi dan tidak dapat dihapus.',
+    'invalid_icon' => 'Nama ikon Heroicon tidak ditemukan. Gunakan format seperti heroicon-o-envelope.',
 
     'trashed_banner_title' => 'Riwayat antrean berada di Sampah',
     'trashed_banner_desc' => 'Dihapus sementara pada :time. Pulihkan untuk meninjau ulang atau hapus permanen bila tidak diperlukan.',
@@ -146,6 +147,7 @@ return [
         'email_dispatched' => 'Pengiriman email telah dimasukkan ke antrean (:code).',
         'whatsapp_dispatched' => 'Pengiriman WhatsApp telah dimasukkan ke antrean (:code).',
         'payment_reconcile_dispatched' => 'Job rekonsiliasi pembayaran telah dimasukkan ke antrean (:code).',
+        'dispatch_failed' => 'Gagal memproses antrean: :error',
     ],
 
     'errors' => [

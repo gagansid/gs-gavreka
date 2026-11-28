@@ -54,7 +54,7 @@ class QueueAlertNotifier
                         'channel' => $channelLabel,
                         'code' => $run->reference_code,
                     ], $locale))
-                    ->body(e($run->display_name))
+                    ->body($run->display_name)
                     ->actions($url !== null ? [
                         Action::make('inspect')
                             ->label(__('queues.open_detail', [], $locale))

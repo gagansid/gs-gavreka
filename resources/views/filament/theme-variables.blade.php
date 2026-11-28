@@ -4,7 +4,7 @@
     $text = \App\Filament\Shared\Theme::text($sidebar);
     $cspNonce = \Illuminate\Support\Facades\Vite::cspNonce();
 @endphp
-<style>
+<style @if (filled($cspNonce)) nonce="{{ $cspNonce }}" @endif>
 :root:not(.dark){--sidebar-bg:{{ $sidebar }};--sidebar-text:{{ $text === '#ffffff' ? '#b8c0d4' : $text }};--sidebar-text-hover:{{ $text }};--sidebar-accent:{{ \App\Filament\Shared\Theme::hex('accent_color', '#b8c0d4') }};--primary:{{ $primary }};--primary-btn:{{ $primary }};--primary-btn-hover:color-mix(in srgb, {{ $primary }} 85%, black);--primary-lt:color-mix(in srgb, {{ $primary }} 7%, transparent);--field-focus-ring:color-mix(in srgb, {{ $primary }} 14%, transparent);}
 html.fi,body.fi-body{background-color:#f5f7fb;}
 html.fi.dark,html.fi.dark body.fi-body{background-color:#0b1120;}

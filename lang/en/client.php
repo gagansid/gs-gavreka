@@ -304,6 +304,7 @@ return [
     'delete_addendum_desc' => 'This proposed addendum will be moved to Trash.',
     'addendum_proposed_notice' => 'Addendum proposed to the buyer.',
     'addendum_deleted_notice' => 'Addendum deleted.',
+    'addendum_delta_required' => 'Enter at least one non-zero amount change or schedule change.',
     'addendum_title' => 'Addendum Title',
     'addendum_description' => 'Change Description',
     'amount_delta' => 'Amount Change',

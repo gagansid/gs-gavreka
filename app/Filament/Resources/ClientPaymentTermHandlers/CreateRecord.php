@@ -8,6 +8,7 @@ use App\Models\ClientProject;
 use App\Models\User;
 use App\Services\ClientPaymentService;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Validation\ValidationException;
 
 class CreateRecord extends BaseCreateRecord
 {
@@ -19,6 +20,15 @@ class CreateRecord extends BaseCreateRecord
         $actor = auth()->user();
         $project = ClientProject::query()->findOrFail($data['client_project_id']);
 
-        return app(ClientPaymentService::class)->createTerm($project, $actor, $data);
+        try {
+            return app(ClientPaymentService::class)->createTerm($project, $actor, $data);
+        } catch (ValidationException $e) {
+            $mapped = [];
+            foreach ($e->errors() as $key => $messages) {
+                $mapped[str_starts_with($key, 'data.') ? $key : 'data.'.$key] = $messages;
+            }
+
+            throw ValidationException::withMessages($mapped);
+        }
     }
 }

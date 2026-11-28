@@ -6,6 +6,7 @@ use App\Services\ClientAttachmentService;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\MorphTo;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Number;
 use Illuminate\Validation\ValidationException;
@@ -32,13 +33,18 @@ class ClientAttachment extends BusinessModel
         });
 
         static::forceDeleted(function (self $attachment): void {
+            $disk = $attachment->disk;
+            $path = $attachment->path;
             if (
-                $attachment->disk === ClientAttachmentService::DISK
-                && filled($attachment->path)
-                && ! str_contains($attachment->path, '..')
-                && Storage::disk($attachment->disk)->exists($attachment->path)
+                $disk === ClientAttachmentService::DISK
+                && filled($path)
+                && ! str_contains($path, '..')
             ) {
-                Storage::disk($attachment->disk)->delete($attachment->path);
+                DB::afterCommit(static function () use ($disk, $path): void {
+                    if (Storage::disk($disk)->exists($path)) {
+                        Storage::disk($disk)->delete($path);
+                    }
+                });
             }
         });
     }

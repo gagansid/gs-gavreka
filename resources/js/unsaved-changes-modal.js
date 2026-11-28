@@ -16,8 +16,10 @@
     let activeResolve = null;
     let previousFocus = null;
     let shakeTimer = null;
+    let bypassResetTimer = null;
     let allowNextNavigation = false;
     let bypassBeforeUnload = false;
+    let lastKnownUrl = window.location?.href || '';
     const activeGuards = new Set();
 
     const getModalElements = () => {
@@ -198,17 +200,46 @@
         return null;
     };
 
+    const armBypassBeforeUnload = () => {
+        bypassBeforeUnload = true;
+        if (bypassResetTimer) {
+            clearTimeout(bypassResetTimer);
+        }
+        bypassResetTimer = setTimeout(() => {
+            bypassBeforeUnload = false;
+            bypassResetTimer = null;
+        }, 1500);
+    };
+
     const navigateToUrl = (targetUrl, useSpa = true) => {
         if (!targetUrl) {
             return;
         }
-        bypassBeforeUnload = true;
+        armBypassBeforeUnload();
         if (useSpa && window.Livewire && typeof window.Livewire.navigate === 'function') {
             allowNextNavigation = true;
             window.Livewire.navigate(targetUrl);
             return;
         }
         window.location.assign(targetUrl);
+    };
+
+    const hasWireNavigateAttr = (anchor) => {
+        if (
+            anchor.hasAttribute?.('wire:navigate') ||
+            anchor.hasAttribute?.('wire:navigate.hover') ||
+            anchor.hasAttribute?.('wire:navigate.preserve-scroll')
+        ) {
+            return true;
+        }
+        if (anchor.attributes && typeof anchor.attributes.length === 'number') {
+            for (let i = 0; i < anchor.attributes.length; i += 1) {
+                if (String(anchor.attributes[i]?.name || '').startsWith('wire:navigate')) {
+                    return true;
+                }
+            }
+        }
+        return false;
     };
 
     const extractEventUrl = (event) => {
@@ -241,7 +272,7 @@
         if (!anchor) {
             return;
         }
-        if (anchor.hasAttribute?.('wire:navigate') || anchor.hasAttribute?.('wire:navigate.hover') || anchor.hasAttribute?.('download')) {
+        if (hasWireNavigateAttr(anchor) || anchor.hasAttribute?.('download')) {
             return;
         }
         const targetAttr = anchor.getAttribute?.('target');
@@ -249,7 +280,19 @@
             return;
         }
         const rawHref = (anchor.getAttribute?.('href') || '').trim();
-        if (!rawHref || rawHref.startsWith('#') || rawHref.toLowerCase().startsWith('javascript:')) {
+        const lowerHref = rawHref.toLowerCase();
+        if (
+            !rawHref ||
+            rawHref.startsWith('#') ||
+            lowerHref.startsWith('javascript:') ||
+            lowerHref.startsWith('mailto:') ||
+            lowerHref.startsWith('tel:') ||
+            lowerHref.startsWith('blob:') ||
+            lowerHref.startsWith('data:')
+        ) {
+            return;
+        }
+        if (/\/attachments\/|\/(invoice|receipt)(\?|$|\/)/i.test(rawHref)) {
             return;
         }
         const guard = findDirtyGuard();
@@ -269,6 +312,10 @@
     }, true);
 
     const createGuard = ({ body, resolveLivewireComponentUsing, $wire, spa }) => {
+        if (window.location?.href) {
+            lastKnownUrl = window.location.href;
+        }
+
         const isDirty = () => {
             if (bypassBeforeUnload) {
                 return false;
@@ -301,11 +348,26 @@
                 return;
             }
 
+            const isHistoryNav = Boolean(event?.detail?.history);
+            const stayUrl = lastKnownUrl || window.location?.href || '';
+
             event.preventDefault();
             const targetUrl = extractEventUrl(event);
             confirmUnsavedLeave(body).then((accepted) => {
                 if (accepted) {
                     navigateToUrl(targetUrl, true);
+                } else if (
+                    isHistoryNav &&
+                    stayUrl &&
+                    window.location?.href !== stayUrl &&
+                    window.history &&
+                    typeof window.history.pushState === 'function'
+                ) {
+                    try {
+                        window.history.pushState(window.history.state, '', stayUrl);
+                    } catch {
+                        // Ignore history restore errors if blocked by browser security rules.
+                    }
                 }
             });
         };
@@ -358,7 +420,14 @@
     document.addEventListener('DOMContentLoaded', installOverrides);
     document.addEventListener('livewire:init', installOverrides);
     document.addEventListener('livewire:navigated', () => {
+        if (bypassResetTimer) {
+            clearTimeout(bypassResetTimer);
+            bypassResetTimer = null;
+        }
         bypassBeforeUnload = false;
         allowNextNavigation = false;
+        if (window.location?.href) {
+            lastKnownUrl = window.location.href;
+        }
     });
 })();

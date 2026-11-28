@@ -372,7 +372,7 @@ class PaymentGatewayResource extends RecordResource
                             $code = filled($get('code')) ? Str::lower(trim((string) $get('code'))) : ($record?->code ?: 'kode-gateway');
                             $driver = (string) ($get('driver') ?: $record?->driver ?: PaymentGateway::DRIVER_MIDTRANS);
                             $webhookUrl = route('payments.webhook', ['gateway' => $code]);
-                            $returnUrl = url('/payments/return/{transaction}');
+                            $returnUrl = str_replace('__TX__', '{transaction}', route('payments.return', ['transaction' => '__TX__']));
 
                             return [
                                 'driver' => $driver,
@@ -398,7 +398,7 @@ class PaymentGatewayResource extends RecordResource
                             }
                             $code = filled($get('code')) ? Str::lower(trim((string) $get('code'))) : ($record?->code ?: 'kode-gateway');
                             $webhookUrl = route('payments.webhook', ['gateway' => $code]);
-                            $returnUrl = url('/payments/return/{transaction}');
+                            $returnUrl = str_replace('__TX__', '{transaction}', route('payments.return', ['transaction' => '__TX__']));
 
                             return [
                                 'guide' => $registry->driver($driverCode)->setupGuide(app()->getLocale(), $webhookUrl, $returnUrl),

@@ -354,7 +354,7 @@ class MailSenderAccountResource extends RecordResource
                     ->action(function (MailSenderAccount $record, array $data): void {
                         $senderKey = MailSenderResolver::keyForAccount($record);
                         $resolver = app(MailSenderResolver::class);
-                        if (! $resolver->isAvailable($senderKey, 'general')) {
+                        if (! $resolver->isAvailable($senderKey, null)) {
                             Notification::make()
                                 ->warning()
                                 ->title(__('fields.test_email_smtp_required'))
@@ -379,7 +379,7 @@ class MailSenderAccountResource extends RecordResource
                                     'locale' => $actor->locale ?: config('app.locale', 'id'),
                                 ],
                                 senderKey: $senderKey,
-                                purpose: 'general',
+                                purpose: null,
                             );
                             $job->triggeredById = (string) $actor->getKey();
                             $job->triggeredByName = $actor->name;

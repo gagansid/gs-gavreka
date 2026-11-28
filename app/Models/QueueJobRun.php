@@ -190,9 +190,33 @@ class QueueJobRun extends BusinessModel
         return $anchor->lt(now('UTC')->subSeconds($thresholdSeconds));
     }
 
+    public function carriesEphemeralSecrets(): bool
+    {
+        $summary = is_array($this->payload_summary) ? $this->payload_summary : [];
+        $kind = (string) ($summary['kind'] ?? '');
+        $purpose = (string) ($summary['purpose'] ?? '');
+
+        if (str_ends_with((string) $this->job_class, 'SendQueuedMailJob') && (
+            in_array($kind, ['account_verification', 'client_invitation'], true)
+            || in_array($purpose, ['verification', 'invitation'], true)
+        )) {
+            return true;
+        }
+
+        if (str_ends_with((string) $this->job_class, 'SendWhatsAppMessageJob') && $purpose === 'verification_otp') {
+            return true;
+        }
+
+        return false;
+    }
+
     public function canBeRetried(): bool
     {
         if ($this->trashed()) {
+            return false;
+        }
+
+        if ($this->carriesEphemeralSecrets()) {
             return false;
         }
 

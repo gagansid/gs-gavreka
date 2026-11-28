@@ -29,13 +29,21 @@ class ContactMessage extends BusinessModel
             if (! $status) {
                 throw ValidationException::withMessages(['contact_status_id' => __('editor.invalid_status')]);
             }
-            if ($message->assigned_to) {
+            if ($message->assigned_to && (! $message->exists || $message->isDirty('assigned_to'))) {
                 $user = User::find($message->assigned_to);
                 if (! $user?->is_active || ! $user->can('dashboard.access') || ! $user->can('messages.update') || ! $user->can('messages.view')) {
                     throw ValidationException::withMessages(['assigned_to' => __('editor.invalid_assignee')]);
                 }
             }
             $message->resolved_at = $status->code === 'resolved' ? ($message->resolved_at ?? now()) : null;
+        });
+
+        static::deleting(function (self $message): void {
+            if ($message->isForceDeleting()) {
+                foreach ($message->replies()->withTrashed()->get() as $reply) {
+                    $reply->forceDelete();
+                }
+            }
         });
     }
 

@@ -69,19 +69,16 @@ class ViewRecord extends BaseViewRecord
 
     protected function getHeaderActions(): array
     {
-        /** @var SystemErrorLog $record */
-        $record = $this->getRecord();
-
         return [
             Action::make('resolveError')
                 ->label(__('error_logs.actions.resolve'))
                 ->icon(Heroicon::OutlinedCheckCircle)
                 ->color('primary')
-                ->visible(fn (): bool => ! $record->trashed() && ! $record->isResolved() && Gate::allows('resolve', $record))
+                ->visible(fn (): bool => ! $this->getRecord()->trashed() && ! $this->getRecord()->isResolved() && Gate::allows('resolve', $this->getRecord()))
                 ->modalWidth(Width::Large)
                 ->modalIcon(Heroicon::OutlinedCheckCircle)
                 ->modalIconColor('success')
-                ->modalHeading(__('error_logs.modals.resolve_heading', ['code' => $record->reference_code]))
+                ->modalHeading(fn (): string => __('error_logs.modals.resolve_heading', ['code' => $this->getRecord()->reference_code]))
                 ->modalSubmitActionLabel(__('error_logs.actions.resolve'))
                 ->fillForm(fn (): array => ['resolution_notes' => $this->getRecord()->resolution_notes ?? ''])
                 ->schema([
@@ -103,10 +100,10 @@ class ViewRecord extends BaseViewRecord
             Action::make('reopenError')
                 ->label(__('error_logs.actions.reopen'))
                 ->icon(Heroicon::OutlinedArrowPath)
-                ->color(fn (): string => $record->isResolved() ? 'primary' : 'gray')
-                ->visible(fn (): bool => ! $record->trashed() && $record->isClosed() && Gate::allows('resolve', $record))
+                ->color(fn (): string => $this->getRecord()->isResolved() ? 'primary' : 'gray')
+                ->visible(fn (): bool => ! $this->getRecord()->trashed() && $this->getRecord()->isClosed() && Gate::allows('resolve', $this->getRecord()))
                 ->modalWidth(Width::Medium)
-                ->modalHeading(__('error_logs.modals.reopen_heading', ['code' => $record->reference_code]))
+                ->modalHeading(fn (): string => __('error_logs.modals.reopen_heading', ['code' => $this->getRecord()->reference_code]))
                 ->schema([
                     Textarea::make('resolution_notes')
                         ->label(__('error_logs.fields.resolution_notes'))
@@ -126,9 +123,9 @@ class ViewRecord extends BaseViewRecord
                 ->label(__('error_logs.actions.assign'))
                 ->icon(Heroicon::OutlinedUserPlus)
                 ->color('gray')
-                ->visible(fn (): bool => ! $record->trashed() && Gate::allows('update', $record))
+                ->visible(fn (): bool => ! $this->getRecord()->trashed() && Gate::allows('update', $this->getRecord()))
                 ->modalWidth(Width::Medium)
-                ->modalHeading(__('error_logs.modals.assign_heading', ['code' => $record->reference_code]))
+                ->modalHeading(fn (): string => __('error_logs.modals.assign_heading', ['code' => $this->getRecord()->reference_code]))
                 ->fillForm(fn (): array => ['assigned_to' => $this->getRecord()->assigned_to])
                 ->schema([
                     Select::make('assigned_to')
@@ -148,12 +145,12 @@ class ViewRecord extends BaseViewRecord
 
             RestoreAction::make()
                 ->color('primary')
-                ->visible(fn (): bool => $record->trashed() && Gate::allows('restore', $record)),
+                ->visible(fn (): bool => $this->getRecord()->trashed() && Gate::allows('restore', $this->getRecord())),
 
             ForceDeleteAction::make()
                 ->color('danger')
                 ->outlined()
-                ->visible(fn (): bool => $record->trashed() && Gate::allows('forceDelete', $record)),
+                ->visible(fn (): bool => $this->getRecord()->trashed() && Gate::allows('forceDelete', $this->getRecord())),
 
             ActionGroup::make([
                 ActionGroup::make([
@@ -161,9 +158,9 @@ class ViewRecord extends BaseViewRecord
                         ->label(__('error_logs.actions.investigate'))
                         ->icon(Heroicon::OutlinedMagnifyingGlass)
                         ->color('gray')
-                        ->visible(fn (): bool => ! $record->trashed() && ! $record->isInvestigating() && Gate::allows('update', $record))
+                        ->visible(fn (): bool => ! $this->getRecord()->trashed() && ! $this->getRecord()->isInvestigating() && Gate::allows('update', $this->getRecord()))
                         ->modalWidth(Width::Large)
-                        ->modalHeading(__('error_logs.modals.investigate_heading', ['code' => $record->reference_code]))
+                        ->modalHeading(fn (): string => __('error_logs.modals.investigate_heading', ['code' => $this->getRecord()->reference_code]))
                         ->fillForm(fn (): array => [
                             'assigned_to' => $this->getRecord()->assigned_to ?? auth()->id(),
                             'resolution_notes' => $this->getRecord()->resolution_notes ?? '',
@@ -192,9 +189,9 @@ class ViewRecord extends BaseViewRecord
                         ->label(__('error_logs.actions.ignore'))
                         ->icon(Heroicon::OutlinedEyeSlash)
                         ->color('gray')
-                        ->visible(fn (): bool => ! $record->trashed() && ! $record->isIgnored() && Gate::allows('update', $record))
+                        ->visible(fn (): bool => ! $this->getRecord()->trashed() && ! $this->getRecord()->isIgnored() && Gate::allows('update', $this->getRecord()))
                         ->modalWidth(Width::Medium)
-                        ->modalHeading(__('error_logs.modals.ignore_heading', ['code' => $record->reference_code]))
+                        ->modalHeading(fn (): string => __('error_logs.modals.ignore_heading', ['code' => $this->getRecord()->reference_code]))
                         ->fillForm(fn (): array => ['resolution_notes' => $this->getRecord()->resolution_notes ?? ''])
                         ->schema([
                             Textarea::make('resolution_notes')
@@ -214,7 +211,7 @@ class ViewRecord extends BaseViewRecord
 
                 ActionGroup::make([
                     DeleteAction::make()
-                        ->visible(fn (): bool => ! $record->trashed() && Gate::allows('delete', $record)),
+                        ->visible(fn (): bool => ! $this->getRecord()->trashed() && Gate::allows('delete', $this->getRecord())),
                 ])->dropdown(false),
             ])
                 ->button()

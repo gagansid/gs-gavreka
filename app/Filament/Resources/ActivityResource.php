@@ -33,6 +33,12 @@ class ActivityResource extends Resource
         'restored',
         'force_deleted',
         'relations_updated',
+        'revision_restored',
+        'slug_alias_released',
+        'slug_renamed_on_restore',
+        'visits_pruned',
+        'audit_pruned',
+        'trash_pruned',
         'email_verified',
         'phone_verified',
         'recovery_codes_generated',
@@ -40,6 +46,10 @@ class ActivityResource extends Resource
         'account_recovered',
         'error_reopened_on_recurrence',
         'error_logs_pruned',
+        'queue_job_dispatched',
+        'queue_job_retried',
+        'queue_job_cancelled',
+        'queues_pruned',
     ];
 
     public static function getModelLabel(): string
@@ -97,7 +107,11 @@ class ActivityResource extends Resource
                             ->orWhere('description', 'like', $like)->orWhere('subject_id', 'like', $like));
                     }),
                 BadgeColumn::make('event')->label(__('admin.event'))->color(fn ($state) => static::eventTone($state))
-                    ->badgeLabel(fn ($state) => __('admin.events.'.$state)),
+                    ->badgeLabel(function ($state): string {
+                        $key = 'admin.events.'.$state;
+
+                        return __($key) === $key ? Str::headline((string) $state) : __($key);
+                    }),
                 TextColumn::make('subject_type')->label(__('admin.module'))->formatStateUsing(fn ($state) => static::moduleLabel($state))
                     ->tooltip(fn (Activity $record) => $record->subject_id ? 'ID '.$record->subject_id : null),
                 BadgeColumn::make('properties.locale')->label(__('admin.language'))->color('primary')->placeholder('—')

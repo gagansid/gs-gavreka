@@ -69,7 +69,7 @@ class AuditObserver
     {
         $sanitize = function (array $values) use ($m) {
             foreach ($values as $key => &$value) {
-                if (preg_match('/password|token|secret|recovery|two_factor|server_key|client_key|api_key|private_key|extra_config/i', (string) $key) || ($m instanceof Setting && $key === 'value' && $m->is_secret)) {
+                if (preg_match('/password|token|secret|recovery|two_factor|server_key|client_key|api_key|private_key|extra_config|retry_spec|ip_address/i', (string) $key) || ($m instanceof Setting && $key === 'value' && $m->is_secret)) {
                     $value = '[REDACTED]';
                 } elseif ($m instanceof Setting && $key === 'value' && $value !== null) {
                     try {

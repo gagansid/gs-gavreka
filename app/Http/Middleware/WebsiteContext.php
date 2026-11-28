@@ -23,7 +23,9 @@ class WebsiteContext
             $request->session()->invalidate();
             abort(403);
         }
-        if ($settings->get('maintenance', false) && ! SurfaceDomains::isAdminRequest($request) && ! ($request->user()?->can('settings.general.update')) && ! $request->is('livewire/*')) {
+        $isLivewireEndpoint = (bool) preg_match('#^livewire(?:-[a-zA-Z0-9]+)?/#', $request->path());
+        $isPaymentWebhook = $request->is('webhooks/payments/*');
+        if ($settings->get('maintenance', false) && ! SurfaceDomains::isAdminRequest($request) && ! ($request->user()?->can('settings.general.update')) && ! $isLivewireEndpoint && ! $isPaymentWebhook) {
             $message = (string) ($settings->get('maintenance_message_'.app()->getLocale()) ?: __('site.maintenance'));
             $request->attributes->set('maintenance_message', $message); // read by PublicError without touching the database
             abort(503, $message);
@@ -37,6 +39,9 @@ class WebsiteContext
         }
         $response->headers->set('X-Content-Type-Options', 'nosniff');
         $response->headers->set('Referrer-Policy', 'strict-origin-when-cross-origin');
+        if (! $response->headers->has('X-Frame-Options')) {
+            $response->headers->set('X-Frame-Options', 'SAMEORIGIN');
+        }
 
         return $response;
     }

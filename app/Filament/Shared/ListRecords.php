@@ -41,11 +41,13 @@ class ListRecords extends \Filament\Resources\Pages\ListRecords
     public function table(Table $table): Table
     {
         $resource = static::getResource();
+        $configured = parent::table($table);
 
-        return parent::table($table)
-            ->emptyStateDescription($resource::canCreate()
-                ? __('admin.empty_create_hint', ['label' => AdminDefaults::singular($resource::getModel())])
-                : null)
+        if ($configured->getEmptyStateDescription() === null && $resource::canCreate()) {
+            $configured->emptyStateDescription(__('admin.empty_create_hint', ['label' => AdminDefaults::singular($resource::getModel())]));
+        }
+
+        return $configured
             ->headerActions($resource::canCreate() ? [
                 CreateAction::make()
                     ->authorize(fn () => $resource::canCreate())

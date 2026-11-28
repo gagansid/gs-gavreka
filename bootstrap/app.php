@@ -31,6 +31,8 @@ return Application::configure(basePath: dirname(__DIR__))
             'turnstileToken',
             'turnstile_secret_key',
             'data.turnstile_secret_key',
+            'smtp_password',
+            'data.smtp_password',
             'whatsapp_token',
             'data.whatsapp_token',
             'recovery_code',

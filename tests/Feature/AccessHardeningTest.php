@@ -208,7 +208,7 @@ class AccessHardeningTest extends TestCase
         Livewire::test($edit, ['record' => $target->id])->fillForm(['roles' => [$this->roleId('Creator'), $this->roleId('Owner')]])->call('save')->assertHasFormErrors(['roles']);
         Livewire::test($edit, ['record' => $target->id])->fillForm(['roles' => [$this->roleId('Admin')]])->call('save')->assertHasFormErrors(['roles']);
         $this->assertFalse($target->fresh()->hasRole('Owner'));
-        Livewire::test($edit, ['record' => $owner->id])->fillForm(['roles' => [$this->roleId('Content Writer')]])->call('save')->assertHasFormErrors(['roles']);
+        Livewire::test($edit, ['record' => $owner->id])->assertForbidden();
         $this->assertTrue($owner->fresh()->hasRole('Owner'));
 
         // Roles whose permissions the actor fully holds stay assignable; locked roles are kept untouched.

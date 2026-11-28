@@ -225,12 +225,20 @@ class ClientAttachmentService
             return false;
         }
 
-        if (! Gate::forUser($user)->allows('view', $project)) {
-            return false;
+        // K4: Payment proof attachments are gated via ClientPaymentTermPolicy (supports Finance roles without client_projects.view).
+        if ($attachment->attachable_type === ClientPaymentSubmission::class) {
+            if (! $user->can('client_payments.view')) {
+                return false;
+            }
+            $submission = ClientPaymentSubmission::withTrashed()->with('term')->find($attachment->attachable_id);
+            if ($submission?->term && Gate::forUser($user)->allows('view', $submission->term)) {
+                return true;
+            }
+
+            return Gate::forUser($user)->allows('view', $project);
         }
 
-        // K4: Payment proof attachments are strictly gated behind client_payments.view.
-        if ($attachment->attachable_type === ClientPaymentSubmission::class && ! $user->can('client_payments.view')) {
+        if (! Gate::forUser($user)->allows('view', $project)) {
             return false;
         }
 

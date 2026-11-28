@@ -634,7 +634,10 @@ class SiteSettings extends Page implements HasForms
                     ? ($data['mail_sender_verification'] ?? null)
                     : $settings->get('mail_sender_verification');
 
-                if (blank($effectiveSmtp) && ! app(MailSenderResolver::class)->isAvailable(is_string($verificationSender) ? $verificationSender : null, 'verification')) {
+                $resolvedVerification = app(MailSenderResolver::class)->resolve(is_string($verificationSender) ? $verificationSender : null, 'verification');
+                $hasCustomVerificationSmtp = ($resolvedVerification['smtp_source'] ?? 'global') === 'custom' && (bool) ($resolvedVerification['smtp_available'] ?? false);
+
+                if (blank($effectiveSmtp) && ! $hasCustomVerificationSmtp) {
                     $errors['data.require_email_verification'] = __('security.policy_email_requires_smtp');
                 } elseif (! $user instanceof User || ! $user->hasVerifiedEmailAddress()) {
                     $errors['data.require_email_verification'] = __('security.policy_email_requires_self_verified');

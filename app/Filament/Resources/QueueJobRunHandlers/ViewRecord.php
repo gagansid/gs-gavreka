@@ -69,9 +69,6 @@ class ViewRecord extends BaseViewRecord
 
     protected function getHeaderActions(): array
     {
-        /** @var QueueJobRun $record */
-        $record = $this->getRecord();
-
         return [
             Action::make('retryJob')
                 ->label(__('queues.actions.retry'))
@@ -125,22 +122,22 @@ class ViewRecord extends BaseViewRecord
                 ->label(__('queues.actions.open_error_log'))
                 ->icon(Heroicon::OutlinedBugAnt)
                 ->color('gray')
-                ->visible(fn (): bool => filled($record->system_error_log_id) && (auth()->user()?->can('error_logs.view') ?? false))
-                ->url(fn (): string => SystemErrorLogResource::getUrl('view', ['record' => $record->system_error_log_id])),
+                ->visible(fn (): bool => filled($this->getRecord()->system_error_log_id) && (auth()->user()?->can('error_logs.view') ?? false))
+                ->url(fn (): string => SystemErrorLogResource::getUrl('view', ['record' => $this->getRecord()->system_error_log_id])),
 
             RestoreAction::make()
                 ->color('primary')
-                ->visible(fn (): bool => $record->trashed() && Gate::allows('restore', $record)),
+                ->visible(fn (): bool => $this->getRecord()->trashed() && Gate::allows('restore', $this->getRecord())),
 
             ForceDeleteAction::make()
                 ->color('danger')
                 ->outlined()
-                ->visible(fn (): bool => $record->trashed() && Gate::allows('forceDelete', $record)),
+                ->visible(fn (): bool => $this->getRecord()->trashed() && Gate::allows('forceDelete', $this->getRecord())),
 
             ActionGroup::make([
                 ActionGroup::make([
                     DeleteAction::make()
-                        ->visible(fn (): bool => ! $record->trashed() && Gate::allows('delete', $record)),
+                        ->visible(fn (): bool => ! $this->getRecord()->trashed() && Gate::allows('delete', $this->getRecord())),
                 ])->dropdown(false),
             ])
                 ->button()
@@ -148,7 +145,7 @@ class ViewRecord extends BaseViewRecord
                 ->size(Size::Small)
                 ->icon(Heroicon::OutlinedEllipsisHorizontal)
                 ->label(__('queues.actions.more'))
-                ->visible(fn (): bool => ! $record->trashed() && Gate::allows('delete', $record))
+                ->visible(fn (): bool => ! $this->getRecord()->trashed() && Gate::allows('delete', $this->getRecord()))
                 ->dropdownPlacement('bottom-end'),
         ];
     }

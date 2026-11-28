@@ -66,6 +66,8 @@ class MailRuntimeConfig
         Config::set('mail.mailers.smtp.timeout', $effectiveTimeout);
 
         $signature = hash('sha256', json_encode([
+            $fromName,
+            $fromAddress,
             $host,
             $port,
             $username,
@@ -83,6 +85,22 @@ class MailRuntimeConfig
         }
 
         return true;
+    }
+
+    /**
+     * Clears runtime SMTP credentials/host and purges any cached SMTP mailer instance.
+     */
+    public static function clearSmtpTransport(): void
+    {
+        Config::set('mail.mailers.smtp.host', null);
+        Config::set('mail.mailers.smtp.port', null);
+        Config::set('mail.mailers.smtp.username', null);
+        Config::set('mail.mailers.smtp.password', null);
+        $mailerRoot = Mail::getFacadeRoot();
+        if ($mailerRoot instanceof MailManager) {
+            $mailerRoot->purge('smtp');
+        }
+        self::$lastSignature = null;
     }
 
     /**

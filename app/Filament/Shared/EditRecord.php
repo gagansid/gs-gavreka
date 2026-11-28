@@ -59,6 +59,18 @@ class EditRecord extends \Filament\Resources\Pages\EditRecord
         return __('admin.edit');
     }
 
+    protected function getCancelFormAction(): Action
+    {
+        $fallback = static::getResource()::getUrl('index');
+        $previous = is_string($this->previousUrl) ? trim($this->previousUrl) : '';
+        $url = ($previous !== '' && Str::startsWith($previous, [url('/'), '/'])) ? $previous : $fallback;
+
+        return Action::make('cancel')
+            ->label(__('admin.cancel'))
+            ->url($url)
+            ->color('gray');
+    }
+
     /** Footer: destructive action on the start edge, Batal · Simpan on the end edge. */
     protected function getFormActions(): array
     {

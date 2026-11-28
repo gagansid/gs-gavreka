@@ -124,7 +124,11 @@ final class ErrorSanitizer
                 $rebuilt .= ':'.$parts['port'];
             }
         }
-        $rebuilt .= $parts['path'] ?? '';
+        $path = (string) ($parts['path'] ?? '');
+        if ($path !== '') {
+            $path = preg_replace('#(/(?:client/invite|admin/verify-email|password-reset/reset)/)[^/?\#]+#i', '$1[REDACTED]', $path) ?? $path;
+        }
+        $rebuilt .= $path;
 
         if (isset($parts['query']) && $parts['query'] !== '') {
             parse_str($parts['query'], $query);

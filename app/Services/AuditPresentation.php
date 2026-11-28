@@ -13,6 +13,7 @@ use App\Models\ClientPaymentStatus;
 use App\Models\ClientPaymentTerm;
 use App\Models\ClientProject;
 use App\Models\ClientProjectStatus;
+use App\Models\ContactStatus;
 use App\Models\ErrorSeverity;
 use App\Models\ErrorStatus;
 use App\Models\PaymentGateway;
@@ -37,11 +38,11 @@ class AuditPresentation
     private const USER_FIELDS = [
         'author_id', 'owner_id', 'user_id', 'invited_by', 'revoked_by', 'estimation_approved_by', 'decided_by',
         'assignee_id', 'assigned_to', 'completed_by', 'buyer_checked_by', 'resolved_by', 'requested_by', 'uploaded_by',
-        'verified_by', 'initiated_by', 'submitted_by', 'reviewed_by', 'triggered_by',
+        'verified_by', 'initiated_by', 'submitted_by', 'reviewed_by', 'triggered_by', 'approved_by', 'admin_replied_by',
         'created_by', 'updated_by', 'deleted_by',
     ];
 
-    private const STATUS_FIELDS = ['publication_status_id', 'from_status_id', 'to_status_id', 'invitation_status_id', 'client_project_status_id', 'milestone_status_id', 'payment_status_id', 'error_status_id', 'error_severity_id', 'queue_channel_id', 'queue_status_id'];
+    private const STATUS_FIELDS = ['publication_status_id', 'from_status_id', 'to_status_id', 'contact_status_id', 'invitation_status_id', 'client_project_status_id', 'milestone_status_id', 'payment_status_id', 'error_status_id', 'error_severity_id', 'queue_channel_id', 'queue_status_id'];
 
     public static function images(string $key, mixed $value, array $snapshot): array
     {
@@ -74,7 +75,7 @@ class AuditPresentation
         $new = (array) ($properties['attributes'] ?? []);
         $changedFields = (array) ($properties['changed_fields'] ?? []);
         $keys = array_values(array_unique(array_merge(array_keys($old), array_keys($new))));
-        $names = self::lookups(array_merge($old, $new));
+        $names = self::lookups([$old, $new]);
         $rows = [];
 
         foreach ($keys as $key) {
@@ -164,10 +165,19 @@ class AuditPresentation
         return $value;
     }
 
-    /** One query per reference type, only for ids present in this entry. */
-    private static function lookups(array $values): array
+    /**
+     * One query per reference type, collecting IDs from both before and after snapshots.
+     *
+     * @param  array<int, array<string, mixed>>  $snapshots
+     */
+    private static function lookups(array $snapshots): array
     {
-        $ids = fn (array $fields) => collect($fields)->map(fn ($field) => $values[$field] ?? null)->filter(fn ($id) => is_string($id))->unique()->values()->all();
+        $ids = fn (array $fields) => collect($snapshots)
+            ->flatMap(fn (array $values) => collect($fields)->map(fn ($field) => $values[$field] ?? null))
+            ->filter(fn ($id) => is_string($id) && $id !== '')
+            ->unique()
+            ->values()
+            ->all();
         $names = [];
         if ($users = $ids(self::USER_FIELDS)) {
             $names += User::withTrashed()->whereIn('id', $users)->pluck('name', 'id')->all();
@@ -175,6 +185,7 @@ class AuditPresentation
         if ($statuses = $ids(self::STATUS_FIELDS)) {
             $statusModels = [
                 'publication_statuses' => PublicationStatus::class,
+                'contact_statuses' => ContactStatus::class,
                 'client_project_statuses' => ClientProjectStatus::class,
                 'client_invitation_statuses' => ClientInvitationStatus::class,
                 'client_milestone_statuses' => ClientMilestoneStatus::class,

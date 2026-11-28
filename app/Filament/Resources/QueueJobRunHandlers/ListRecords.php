@@ -8,6 +8,7 @@ use App\Models\QueueChannel;
 use App\Models\QueueJobRun;
 use App\Models\QueueStatus;
 use App\Models\User;
+use App\Services\MailRuntimeConfig;
 use App\Services\MailSenderResolver;
 use App\Services\Queue\QueueWorkflowService;
 use Filament\Actions\Action;
@@ -174,6 +175,13 @@ class ListRecords extends \App\Filament\Shared\ListRecords
                                 ->warning()
                                 ->title(collect($e->errors())->flatten()->first() ?: __('fields.test_email_smtp_required'))
                                 ->send();
+                        } catch (\Throwable $e) {
+                            report($e);
+                            Notification::make()
+                                ->danger()
+                                ->title(__('fields.test_email_failed'))
+                                ->body(MailRuntimeConfig::diagnoseFailure($e))
+                                ->send();
                         }
                     }),
                 Action::make('dispatchWhatsApp')
@@ -223,6 +231,12 @@ class ListRecords extends \App\Filament\Shared\ListRecords
                                 ->warning()
                                 ->title(collect($e->errors())->flatten()->first() ?: __('security.whatsapp_unavailable'))
                                 ->send();
+                        } catch (\Throwable $e) {
+                            report($e);
+                            Notification::make()
+                                ->danger()
+                                ->title(__('fields.test_whatsapp_failed'))
+                                ->send();
                         }
                     }),
                 Action::make('dispatchBackup')
@@ -233,14 +247,22 @@ class ListRecords extends \App\Filament\Shared\ListRecords
                     ->label(__('queues.actions.dispatch_payment_reconcile'))
                     ->icon(Heroicon::OutlinedCreditCard)
                     ->action(function (): void {
-                        /** @var User $actor */
-                        $actor = auth()->user();
-                        $run = app(QueueWorkflowService::class)->dispatchPaymentReconcile($actor);
+                        try {
+                            /** @var User $actor */
+                            $actor = auth()->user();
+                            $run = app(QueueWorkflowService::class)->dispatchPaymentReconcile($actor);
 
-                        Notification::make()
-                            ->success()
-                            ->title(__('queues.notices.payment_reconcile_dispatched', ['code' => $run->reference_code]))
-                            ->send();
+                            Notification::make()
+                                ->success()
+                                ->title(__('queues.notices.payment_reconcile_dispatched', ['code' => $run->reference_code]))
+                                ->send();
+                        } catch (\Throwable $e) {
+                            report($e);
+                            Notification::make()
+                                ->danger()
+                                ->title(__('queues.notices.dispatch_failed'))
+                                ->send();
+                        }
                     }),
             ])
                 ->label(__('queues.actions.enqueue_menu'))

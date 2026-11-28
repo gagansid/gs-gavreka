@@ -112,6 +112,12 @@ class ResourceTable
                 'PostTranslation', 'ProjectTranslation' => $q->where('title', 'like', $like)->orWhere('slug', 'like', $like)->orWhere('excerpt', 'like', $like),
                 'Page' => $q->where('code', 'like', $like)->orWhereHas('translations', fn (Builder $t) => $t->where('title', 'like', $like)),
                 'PageTranslation' => $q->where('title', 'like', $like)->orWhereHas('page', fn (Builder $p) => $p->where('code', 'like', $like)),
+                'NavigationItem' => $q->where('label->id', 'like', $like)
+                    ->orWhere('label->en', 'like', $like)
+                    ->orWhere('route_name', 'like', $like)
+                    ->orWhere('url', 'like', $like)
+                    ->orWhere('location', 'like', $like)
+                    ->orWhereHas('page', fn (Builder $p) => $p->where('code', 'like', $like)),
                 'Category', 'Tag' => $label($q)->orWhere('slug', 'like', $like),
                 'PublicationStatus', 'ProjectStatus', 'ContactStatus' => $label($q)->orWhere('code', 'like', $like)->orWhere('description', 'like', $like),
                 'ClientProjectStatus' => $label($q)->orWhere('code', 'like', $like)->orWhere('description->id', 'like', $like)->orWhere('description->en', 'like', $like),

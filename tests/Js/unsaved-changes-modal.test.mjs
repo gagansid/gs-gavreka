@@ -130,7 +130,16 @@ function boot() {
     const win = {
         jsMd5: (str) => `hash:${str}`,
         location: {
+            href: 'http://127.0.0.1:8026/admin/client-projects/123/edit',
             assign: (url) => assignedUrls.push(url),
+        },
+        history: {
+            state: { idx: 1 },
+            pushed: [],
+            pushState(state, title, url) {
+                this.pushed.push({ state, title, url });
+                win.location.href = url;
+            },
         },
         Livewire: {
             navigate: (url) => {
@@ -348,4 +357,74 @@ test('non-SPA internal link click on dirty form uses locked modal and navigates 
 
     assert.equal(env.backdrop.hidden, true);
     assert.deepEqual(env.assignedUrls, ['http://127.0.0.1:8026/admin/posts']);
+});
+
+test('cancelling a browser history pop restores the current edit URL in history', async () => {
+    const env = boot();
+    const wire = {
+        data: { title: 'Edited' },
+        savedDataHash: 'hash:{"title":"Original"}',
+        __instance: {
+            effects: {},
+            addCleanup: () => {},
+        },
+    };
+
+    env.win.setUpFilamentSpaModeUnsavedDataChangesAlert({
+        body: 'Unsaved changes body',
+        resolveLivewireComponentUsing: () => ({}),
+        $wire: wire,
+    });
+
+    // Browser Back updates location.href before firing livewire:navigate with detail.history = true.
+    env.win.location.href = 'http://127.0.0.1:8026/admin/client-projects';
+    const navEvent = env.dispatchDoc('livewire:navigate', {
+        detail: { url: 'http://127.0.0.1:8026/admin/client-projects', history: true },
+    });
+    assert.equal(navEvent.defaultPrevented, true);
+    assert.equal(env.backdrop.hidden, false);
+
+    env.cancelBtn.dispatch('click');
+    await Promise.resolve();
+
+    assert.equal(env.backdrop.hidden, true);
+    assert.equal(env.win.location.href, 'http://127.0.0.1:8026/admin/client-projects/123/edit');
+    assert.equal(env.win.history.pushed.length, 1);
+});
+
+test('mailto, attachment downloads, and wire:navigate.preserve-scroll links bypass non-SPA interception', () => {
+    const env = boot();
+    const wire = {
+        data: { title: 'Edited' },
+        savedDataHash: 'hash:{"title":"Original"}',
+        __instance: {
+            effects: {},
+            addCleanup: () => {},
+        },
+    };
+
+    env.win.setUpFilamentSpaModeUnsavedDataChangesAlert({
+        body: 'Unsaved changes body',
+        resolveLivewireComponentUsing: () => ({}),
+        $wire: wire,
+    });
+
+    const cases = [
+        { href: 'mailto:hello@gavreka.test', attrs: [] },
+        { href: '/client/attachments/01a2/download', attrs: [] },
+        { href: '/admin/posts', attrs: [{ name: 'wire:navigate.preserve-scroll' }] },
+    ];
+
+    for (const c of cases) {
+        const anchor = {
+            href: c.href,
+            attributes: c.attrs,
+            hasAttribute: (name) => c.attrs.some((a) => a.name === name),
+            getAttribute: (name) => (name === 'href' ? c.href : null),
+            closest: (sel) => (sel === 'a[href]' ? anchor : null),
+        };
+        const ev = env.dispatchDoc('click', { button: 0, target: anchor });
+        assert.equal(ev.defaultPrevented, false);
+        assert.equal(env.backdrop.hidden, true);
+    }
 });

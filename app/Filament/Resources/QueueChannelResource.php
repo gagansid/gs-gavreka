@@ -102,9 +102,14 @@ class QueueChannelResource extends Resource
                         ->required(),
                     TextInput::make('icon')
                         ->label(__('queues.fields.icon'))
-                        ->default('heroicon-o-queue-list')
+                        ->default(QueueChannel::DEFAULT_ICON)
                         ->maxLength(80)
-                        ->required(),
+                        ->required()
+                        ->rule(fn () => function (string $attribute, mixed $value, \Closure $fail): void {
+                            if (! QueueChannel::isValidIcon(is_string($value) ? $value : null)) {
+                                $fail(__('queues.invalid_icon'));
+                            }
+                        }),
                     Textarea::make('description.id')->label(__('fields.description_id'))->maxLength(1000)->rows(2),
                     Textarea::make('description.en')->label(__('fields.description_en'))->maxLength(1000)->rows(2),
                     TextInput::make('priority')
@@ -153,10 +158,10 @@ class QueueChannelResource extends Resource
         return $table
             ->heading(view('filament.table-heading', ['icon' => static::getNavigationIcon(), 'label' => static::getPluralModelLabel()]))
             ->columns([
-                BadgeColumn::make('code')
+                BadgeColumn::make('name')
                     ->label(__('queues.fields.channel'))
                     ->color(fn (QueueChannel $record): string => $record->color ?: 'gray')
-                    ->badgeIcon(fn (QueueChannel $record): ?string => $record->icon)
+                    ->badgeIcon(fn (QueueChannel $record): string => $record->safeIcon())
                     ->badgeLabel(fn (QueueChannel $record): string => $record->label)
                     ->searchable(query: function (Builder $query, string $search): Builder {
                         $like = '%'.trim($search).'%';

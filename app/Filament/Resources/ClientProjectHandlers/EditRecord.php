@@ -52,6 +52,9 @@ class EditRecord extends \App\Filament\Shared\EditRecord
                 unset($data[$field]);
             }
         }
+        if (! auth()->user()?->can('client_progress.internal_note')) {
+            unset($data['internal_notes']);
+        }
 
         return $data;
     }
@@ -73,6 +76,9 @@ class EditRecord extends \App\Filament\Shared\EditRecord
             foreach (ClientProject::FINANCIAL_FIELDS as $field) {
                 unset($data[$field]);
             }
+        }
+        if (! $actor || ! $actor->can('client_progress.internal_note')) {
+            unset($data['internal_notes']);
         }
 
         return parent::mutateFormDataBeforeSave($data);

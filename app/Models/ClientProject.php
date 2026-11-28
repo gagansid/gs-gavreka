@@ -355,7 +355,7 @@ class ClientProject extends BusinessModel
             'production_paid_total' => $productionPaidTotal,
             'sandbox_paid_total' => $sandboxPaidTotal,
             'pending_verification_total' => $pendingVerificationTotal,
-            'remaining_total' => max(0, $activeTotal - $paidTotal),
+            'remaining_total' => max(0, $activeTotal - $productionPaidTotal),
             'unbilled_total' => max(0, $activeTotal - $billedTotal),
         ];
     }

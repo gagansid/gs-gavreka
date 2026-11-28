@@ -481,18 +481,92 @@ class ClientProjectWorkflow
             'days_delta' => ['nullable', 'integer', 'min:-365', 'max:3650'],
         ])->validate();
 
+        $amountDelta = (int) $validated['amount_delta'];
+        $daysDelta = (int) ($validated['days_delta'] ?? 0);
+        $this->validateAddendumDeltas($project, $amountDelta, $daysDelta);
+
         $addendum = DB::transaction(fn (): ClientProjectAddendum => ClientProjectAddendum::create([
             'client_project_id' => $project->id,
             'title' => trim((string) $validated['title']),
             'description' => trim((string) $validated['description']),
-            'amount_delta' => (int) $validated['amount_delta'],
-            'days_delta' => (int) ($validated['days_delta'] ?? 0),
+            'amount_delta' => $amountDelta,
+            'days_delta' => $daysDelta,
             'status' => ClientProjectAddendum::STATUS_PROPOSED,
         ]));
 
         app(ClientNotifier::class)->notifyAddendumProposed($project->fresh(['status', 'assignees', 'buyerAccesses.user']), $addendum, $actor);
 
         return $addendum;
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     */
+    public function updateAddendum(ClientProjectAddendum $addendum, User $actor, array $data): ClientProjectAddendum
+    {
+        $project = $addendum->project()->with('status')->firstOrFail();
+        abort_unless(Gate::forUser($actor)->allows('manageFinancials', $project), 403);
+
+        if ($project->trashed() || in_array($project->status?->code, ['cancelled', 'completed'], true)) {
+            throw ValidationException::withMessages(['addendum' => __('client.addendum_project_closed')]);
+        }
+
+        if ($addendum->status !== ClientProjectAddendum::STATUS_PROPOSED) {
+            throw ValidationException::withMessages(['addendum' => __('client.addendum_already_decided')]);
+        }
+
+        $validated = Validator::make($data, [
+            'title' => ['required', 'string', 'max:255'],
+            'description' => ['required', 'string', 'max:5000'],
+            'amount_delta' => ['required', 'integer'],
+            'days_delta' => ['nullable', 'integer', 'min:-365', 'max:3650'],
+        ])->validate();
+
+        $amountDelta = (int) $validated['amount_delta'];
+        $daysDelta = (int) ($validated['days_delta'] ?? 0);
+        $this->validateAddendumDeltas($project, $amountDelta, $daysDelta);
+
+        return DB::transaction(function () use ($addendum, $validated, $amountDelta, $daysDelta): ClientProjectAddendum {
+            $locked = ClientProjectAddendum::query()->whereKey($addendum->getKey())->lockForUpdate()->firstOrFail();
+            if ($locked->status !== ClientProjectAddendum::STATUS_PROPOSED) {
+                throw ValidationException::withMessages(['addendum' => __('client.addendum_already_decided')]);
+            }
+
+            $locked->update([
+                'title' => trim((string) $validated['title']),
+                'description' => trim((string) $validated['description']),
+                'amount_delta' => $amountDelta,
+                'days_delta' => $daysDelta,
+            ]);
+
+            return $locked->fresh();
+        });
+    }
+
+    private function validateAddendumDeltas(ClientProject $project, int $amountDelta, int $daysDelta): void
+    {
+        if ($amountDelta === 0 && $daysDelta === 0) {
+            throw ValidationException::withMessages([
+                'amount_delta' => __('client.addendum_delta_required'),
+            ]);
+        }
+
+        if (($project->active_total_amount + $amountDelta) < 0) {
+            throw ValidationException::withMessages([
+                'amount_delta' => __('client.amount_non_negative'),
+            ]);
+        }
+
+        if (
+            $daysDelta < 0
+            && $project->estimated_start_date !== null
+            && $project->estimated_end_date !== null
+            && $project->estimated_end_date->copy()->addDays($daysDelta)->lt($project->estimated_start_date)
+        ) {
+            throw ValidationException::withMessages([
+                'days_delta' => __('client.end_date_after_start'),
+            ]);
+        }
     }
 
     public function decideAddendum(

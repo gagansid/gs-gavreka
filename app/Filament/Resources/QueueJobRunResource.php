@@ -361,7 +361,10 @@ class QueueJobRunResource extends Resource
                     ->native(false)
                     ->queries(
                         true: fn (Builder $q): Builder => $q->stale(),
-                        false: fn (Builder $q): Builder => $q,
+                        false: fn (Builder $q): Builder => $q->whereNotIn(
+                            'queue_job_runs.id',
+                            QueueJobRun::query()->stale()->select('queue_job_runs.id'),
+                        ),
                     ),
 
                 SelectFilter::make('triggered_by')

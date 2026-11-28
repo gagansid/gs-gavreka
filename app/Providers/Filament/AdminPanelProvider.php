@@ -63,7 +63,7 @@ class AdminPanelProvider extends PanelProvider
             ->discoverPages(in: app_path('Filament/Pages'), for: 'App\\Filament\\Pages')
             ->pages([Dashboard::class])
             ->navigationGroups(array_map(fn ($key) => NavigationGroup::make()->label(fn () => __($key)), AdminNavigation::GROUPS))
-            ->userMenuItems(['profile' => Action::make('profile')->label(__('ui.profile_security'))->icon('heroicon-o-user-circle')->url(fn () => filament()->getProfileUrl())])
+            ->userMenuItems(['profile' => Action::make('profile')->label(fn () => __('ui.profile_security'))->icon('heroicon-o-user-circle')->url(fn () => filament()->getProfileUrl())])
             ->routes(fn () => Route::get('/account-recovery', RecoverAccount::class)->middleware('guest')->name('auth.account-recovery'))
             ->authenticatedRoutes(fn () => Route::redirect('/my-profile', $adminDomain !== null ? '/profile' : '/admin/profile'))
             ->renderHook(PanelsRenderHook::HEAD_END, fn () => view('filament.theme-variables'))

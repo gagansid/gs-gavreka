@@ -3,7 +3,7 @@
     "private": true,
     "type": "module",
     "scripts": {
-        "build": "vite build",
+        "build": "rm -rf node_modules/.vite public/hot && vite build",
         "dev": "vite",
         "test:ui": "node --test tests/Js/*.test.mjs"
     },

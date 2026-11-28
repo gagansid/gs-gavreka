@@ -187,6 +187,8 @@ class SendQueuedMailJob extends ManagedJob
         } catch (\Throwable $e) {
             $this->updateLinkedRecords(false, class_basename($e));
             throw $e;
+        } finally {
+            MailSenderResolver::restoreGlobal();
         }
 
         $this->updateLinkedRecords(true);

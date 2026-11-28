@@ -32,7 +32,9 @@ class Project extends BusinessModel
             if ($content->isForceDeleting()) {
                 foreach ($content->translations()->withTrashed()->get() as $translation) {
                     $translation->forceDelete();
-                }$content->tags()->detach();
+                }
+                EditorDraft::where('content_type', 'project')->where('record_key', (string) $content->getKey())->delete();
+                $content->tags()->detach();
                 $content->members()->detach();
             }
         });

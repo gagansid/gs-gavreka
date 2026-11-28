@@ -2,6 +2,7 @@
 
 namespace App\Console\Commands;
 
+use App\Models\PageTranslation;
 use App\Models\PostTranslation;
 use App\Models\ProjectTranslation;
 use App\Models\PublicationStatus;
@@ -24,7 +25,7 @@ class PublishScheduled extends Command
             return self::FAILURE;
         }
         $count = 0;
-        foreach ([PostTranslation::class, ProjectTranslation::class] as $class) {
+        foreach ([PostTranslation::class, ProjectTranslation::class, PageTranslation::class] as $class) {
             $class::where('publication_status_id', $scheduled)->where('scheduled_at', '<=', now())->whereHas('content')->chunkById(100, function ($items) use ($class, $scheduled, $published, &$count) {
                 foreach ($items as $item) {
                     DB::transaction(function () use ($class, $item, $scheduled, $published, &$count) {

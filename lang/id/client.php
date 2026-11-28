@@ -304,6 +304,7 @@ return [
     'delete_addendum_desc' => 'Addendum yang masih berstatus Diajukan akan dipindahkan ke Sampah.',
     'addendum_proposed_notice' => 'Addendum berhasil diajukan ke buyer.',
     'addendum_deleted_notice' => 'Addendum berhasil dihapus.',
+    'addendum_delta_required' => 'Isi minimal salah satu selisih nilai atau selisih durasi (tidak keduanya 0).',
     'addendum_title' => 'Judul Addendum',
     'addendum_description' => 'Uraian Perubahan',
     'amount_delta' => 'Selisih Nilai',

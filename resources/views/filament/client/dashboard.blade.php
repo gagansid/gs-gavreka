@@ -144,8 +144,12 @@
                                 $projectUrl = ClientProjectResource::getUrl('view', ['record' => $project], panel: 'client');
                                 $lead = $project->primaryAssignee() ?? $project->assignees->first();
                                 $pSummary = $d['progressByProject'][$project->id] ?? ['percent' => 0, 'completed_items' => 0, 'total_items' => 0, 'awaiting_buyer_check_items' => 0];
+                                $hasPayableTerms = $project->paymentTerms->contains(
+                                    fn ($term): bool => in_array($term->statusCode(), ['unpaid', 'overdue', 'rejected'], true)
+                                );
                                 $needsAction = $project->hasPendingEstimationForBuyer()
                                     || $project->addendums->isNotEmpty()
+                                    || $hasPayableTerms
                                     || ($pSummary['awaiting_buyer_check_items'] ?? 0) > 0
                                     || $project->progressUpdates->isNotEmpty()
                                     || ($project->status?->code === 'completed' && $project->reviews->isEmpty());

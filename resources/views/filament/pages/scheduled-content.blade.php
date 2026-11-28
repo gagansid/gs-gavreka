@@ -12,7 +12,7 @@
                         @foreach ($rows as $row)
                             <tr>
                                 <td>@if ($row['url'])<a {{ \Filament\Support\generate_href_html($row['url']) }}>{{ $row['title'] }}</a>@else{{ $row['title'] }}@endif</td>
-                                <td>{{ __('site.'.$row['kind']) }}</td>
+                                <td>{{ $row['kind_label'] ?? __('site.'.$row['kind']) }}</td>
                                 <td><x-ui.badge :label="strtoupper($row['locale'])" tone="primary" /></td>
                                 <td>{{ $row['scheduled_at']?->timezone($zone)->translatedFormat(\App\Filament\Shared\ResourceTable::dateTimeFormat()) }}@if ($row['overdue']) <x-ui.badge :label="__('workspace.scheduled_overdue')" tone="warning" />@endif</td>
                             </tr>

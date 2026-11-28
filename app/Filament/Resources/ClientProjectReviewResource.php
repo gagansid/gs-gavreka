@@ -97,7 +97,7 @@ class ClientProjectReviewResource extends RecordResource
                     ->label(__('client.project_label'))
                     ->weight(FontWeight::Medium)
                     ->description(fn (ClientProjectReview $record): ?string => $record->project?->title)
-                    ->url(fn (ClientProjectReview $record): ?string => $record->project instanceof ClientProject
+                    ->url(fn (ClientProjectReview $record): ?string => $record->project instanceof ClientProject && ! $record->project->trashed() && Gate::allows('view', $record->project)
                         ? ClientProjectResource::getUrl('view', ['record' => $record->project]).'?tab=reviews'
                         : null)
                     ->searchable(query: function (Builder $query, string $search): Builder {

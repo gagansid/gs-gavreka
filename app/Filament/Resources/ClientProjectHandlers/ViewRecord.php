@@ -740,11 +740,23 @@ class ViewRecord extends BaseViewRecord
         return Action::make('editAddendum')
             ->label(__('admin.edit'))
             ->icon(Heroicon::OutlinedPencilSquare)
+            ->visible(function (): bool {
+                /** @var ClientProject $record */
+                $record = $this->getRecord();
+
+                return ! $record->trashed()
+                    && ! in_array($record->status?->code, ['cancelled', 'completed'], true)
+                    && Gate::allows('manageFinancials', $record);
+            })
             ->modalWidth(Width::TwoExtraLarge)
             ->modalHeading(__('client.edit_addendum_heading'))
             ->modalSubmitActionLabel(__('admin.save'))
             ->fillForm(function (array $arguments): array {
+                /** @var ClientProject $record */
+                $record = $this->getRecord();
+                abort_unless(Gate::allows('manageFinancials', $record), 403);
                 $addendum = $this->findProjectAddendum((string) ($arguments['addendum'] ?? ''));
+                abort_unless($addendum->status === ClientProjectAddendum::STATUS_PROPOSED, 403);
 
                 return [
                     'title' => $addendum->title,
@@ -758,9 +770,10 @@ class ViewRecord extends BaseViewRecord
                 try {
                     /** @var ClientProject $record */
                     $record = $this->getRecord();
-                    abort_unless(Gate::allows('manageFinancials', $record), 403);
+                    /** @var User $actor */
+                    $actor = auth()->user();
                     $addendum = $this->findProjectAddendum((string) ($arguments['addendum'] ?? ''));
-                    $addendum->update([
+                    app(ClientProjectWorkflow::class)->updateAddendum($addendum, $actor, [
                         'title' => trim((string) $data['title']),
                         'description' => trim((string) $data['description']),
                         'amount_delta' => Money::parseInput($data['amount_delta'] ?? 0, allowNegative: true),
@@ -780,6 +793,14 @@ class ViewRecord extends BaseViewRecord
             ->label(__('admin.delete'))
             ->icon(Heroicon::OutlinedTrash)
             ->color('danger')
+            ->visible(function (): bool {
+                /** @var ClientProject $record */
+                $record = $this->getRecord();
+
+                return ! $record->trashed()
+                    && ! in_array($record->status?->code, ['cancelled', 'completed'], true)
+                    && Gate::allows('manageFinancials', $record);
+            })
             ->requiresConfirmation()
             ->modalIcon(Heroicon::OutlinedTrash)
             ->modalIconColor('danger')
@@ -886,6 +907,12 @@ class ViewRecord extends BaseViewRecord
             ->label(__('client.revoke_buyer_access'))
             ->icon(Heroicon::OutlinedNoSymbol)
             ->color('danger')
+            ->visible(function (): bool {
+                /** @var ClientProject $record */
+                $record = $this->getRecord();
+
+                return ! $record->trashed() && (Gate::allows('update', $record) || Gate::allows('assignTeam', $record));
+            })
             ->requiresConfirmation()
             ->modalIcon(Heroicon::OutlinedNoSymbol)
             ->modalIconColor('danger')
@@ -967,6 +994,7 @@ class ViewRecord extends BaseViewRecord
             ->label(__('client.add_milestone'))
             ->icon(Heroicon::OutlinedFlag)
             ->color('primary')
+            ->visible(fn (): bool => ! $this->getRecord()->trashed() && Gate::allows('createProgress', $this->getRecord()))
             ->modalWidth(Width::ThreeExtraLarge)
             ->modalIcon(Heroicon::OutlinedFlag)
             ->modalHeading(__('client.add_milestone_heading'))
@@ -992,10 +1020,12 @@ class ViewRecord extends BaseViewRecord
         return Action::make('editMilestone')
             ->label(__('admin.edit'))
             ->icon(Heroicon::OutlinedPencilSquare)
+            ->visible(fn (): bool => ! $this->getRecord()->trashed() && Gate::allows('updateProgress', $this->getRecord()))
             ->modalWidth(Width::ThreeExtraLarge)
             ->modalHeading(__('client.edit_milestone_heading'))
             ->modalSubmitActionLabel(__('admin.save'))
             ->fillForm(function (array $arguments): array {
+                abort_unless(Gate::allows('updateProgress', $this->getRecord()), 403);
                 $milestone = $this->findProjectMilestone((string) ($arguments['milestone'] ?? ''));
 
                 return [
@@ -1028,6 +1058,7 @@ class ViewRecord extends BaseViewRecord
             ->label(__('admin.delete'))
             ->icon(Heroicon::OutlinedTrash)
             ->color('danger')
+            ->visible(fn (): bool => ! $this->getRecord()->trashed() && Gate::allows('deleteProgress', $this->getRecord()))
             ->requiresConfirmation()
             ->modalIcon(Heroicon::OutlinedTrash)
             ->modalIconColor('danger')
@@ -1049,6 +1080,7 @@ class ViewRecord extends BaseViewRecord
             ->label(__('client.add_checklist_item'))
             ->icon(Heroicon::OutlinedClipboardDocumentCheck)
             ->color('primary')
+            ->visible(fn (): bool => ! $this->getRecord()->trashed() && Gate::allows('createProgress', $this->getRecord()))
             ->modalWidth(Width::TwoExtraLarge)
             ->modalIcon(Heroicon::OutlinedClipboardDocumentCheck)
             ->modalHeading(__('client.add_checklist_item_heading'))
@@ -1076,10 +1108,12 @@ class ViewRecord extends BaseViewRecord
         return Action::make('editChecklistItem')
             ->label(__('admin.edit'))
             ->icon(Heroicon::OutlinedPencilSquare)
+            ->visible(fn (): bool => ! $this->getRecord()->trashed() && Gate::allows('updateProgress', $this->getRecord()))
             ->modalWidth(Width::TwoExtraLarge)
             ->modalHeading(__('client.edit_checklist_item_heading'))
             ->modalSubmitActionLabel(__('admin.save'))
             ->fillForm(function (array $arguments): array {
+                abort_unless(Gate::allows('updateProgress', $this->getRecord()), 403);
                 $item = $this->findProjectChecklistItem((string) ($arguments['item'] ?? ''));
 
                 return [
@@ -1110,6 +1144,7 @@ class ViewRecord extends BaseViewRecord
             ->label(__('admin.delete'))
             ->icon(Heroicon::OutlinedTrash)
             ->color('danger')
+            ->visible(fn (): bool => ! $this->getRecord()->trashed() && Gate::allows('deleteProgress', $this->getRecord()))
             ->requiresConfirmation()
             ->modalIcon(Heroicon::OutlinedTrash)
             ->modalIconColor('danger')
@@ -1131,6 +1166,7 @@ class ViewRecord extends BaseViewRecord
             ->label(__('client.post_progress_update'))
             ->icon(Heroicon::OutlinedNewspaper)
             ->color('primary')
+            ->visible(fn (): bool => ! $this->getRecord()->trashed() && Gate::allows('createProgress', $this->getRecord()))
             ->modalWidth(Width::TwoExtraLarge)
             ->modalIcon(Heroicon::OutlinedNewspaper)
             ->modalHeading(__('client.post_progress_update_heading'))
@@ -1189,6 +1225,7 @@ class ViewRecord extends BaseViewRecord
             ->label(__('admin.delete'))
             ->icon(Heroicon::OutlinedTrash)
             ->color('danger')
+            ->visible(fn (): bool => ! $this->getRecord()->trashed() && Gate::allows('deleteProgress', $this->getRecord()))
             ->requiresConfirmation()
             ->modalIcon(Heroicon::OutlinedTrash)
             ->modalIconColor('danger')
@@ -1216,6 +1253,7 @@ class ViewRecord extends BaseViewRecord
             ->label(__('client.add_project_comment'))
             ->icon(Heroicon::OutlinedChatBubbleLeftRight)
             ->color('primary')
+            ->visible(fn (): bool => ! $this->getRecord()->trashed() && Gate::allows('commentProgress', $this->getRecord()))
             ->modalWidth(Width::Large)
             ->modalIcon(Heroicon::OutlinedChatBubbleLeftRight)
             ->modalHeading(__('client.add_project_comment_heading'))
@@ -1274,6 +1312,7 @@ class ViewRecord extends BaseViewRecord
             ->label(__('client.add_internal_note'))
             ->icon(Heroicon::OutlinedLockClosed)
             ->color('warning')
+            ->visible(fn (): bool => ! $this->getRecord()->trashed() && Gate::allows('postInternalNote', $this->getRecord()))
             ->modalWidth(Width::Large)
             ->modalIcon(Heroicon::OutlinedLockClosed)
             ->modalIconColor('warning')
@@ -1315,12 +1354,21 @@ class ViewRecord extends BaseViewRecord
         return Action::make('editComment')
             ->label(__('admin.edit'))
             ->icon(Heroicon::OutlinedPencilSquare)
+            ->visible(fn (): bool => ! $this->getRecord()->trashed() && (Gate::allows('commentProgress', $this->getRecord()) || Gate::allows('postInternalNote', $this->getRecord())))
             ->modalWidth(Width::Medium)
             ->modalHeading(__('client.edit_comment_heading'))
             ->modalDescription(__('client.edit_comment_window_hint'))
             ->modalSubmitActionLabel(__('admin.save'))
             ->fillForm(function (array $arguments): array {
+                /** @var User $actor */
+                $actor = auth()->user();
                 $comment = $this->findProjectComment((string) ($arguments['comment'] ?? ''));
+                if ($comment->is_internal) {
+                    abort_unless(Gate::forUser($actor)->allows('postInternalNote', $this->getRecord()), 403);
+                } else {
+                    abort_unless(Gate::forUser($actor)->allows('commentProgress', $this->getRecord()), 403);
+                }
+                abort_unless($comment->author_id === $actor->id, 403);
 
                 return ['body' => $comment->body];
             })
@@ -1350,6 +1398,7 @@ class ViewRecord extends BaseViewRecord
             ->label(__('client.mark_resolved'))
             ->icon(Heroicon::OutlinedCheckCircle)
             ->color('success')
+            ->visible(fn (): bool => ! $this->getRecord()->trashed() && Gate::allows('updateProgress', $this->getRecord()))
             ->requiresConfirmation()
             ->modalIcon(Heroicon::OutlinedCheckCircle)
             ->modalIconColor('success')
@@ -1371,6 +1420,7 @@ class ViewRecord extends BaseViewRecord
             ->label(__('client.resolve_revision_btn'))
             ->icon(Heroicon::OutlinedCheckCircle)
             ->color('success')
+            ->visible(fn (): bool => ! $this->getRecord()->trashed() && Gate::allows('updateProgress', $this->getRecord()))
             ->modalWidth(Width::Medium)
             ->modalIcon(Heroicon::OutlinedCheckCircle)
             ->modalIconColor('success')
@@ -1408,15 +1458,24 @@ class ViewRecord extends BaseViewRecord
             ->label(__('client.add_payment_term'))
             ->icon(Heroicon::OutlinedPlus)
             ->color('primary')
+            ->visible(fn (): bool => ! $this->getRecord()->trashed() && Gate::allows('createForProject', [ClientPaymentTerm::class, $this->getRecord()]))
+            ->authorize(fn (): bool => ! $this->getRecord()->trashed() && Gate::allows('createForProject', [ClientPaymentTerm::class, $this->getRecord()]))
             ->modalWidth(Width::ThreeExtraLarge)
             ->modalIcon(Heroicon::OutlinedReceiptPercent)
             ->modalHeading(__('client.add_payment_term_heading'))
             ->modalSubmitActionLabel(__('admin.save'))
-            ->schema(fn (): array => $this->paymentTermFormSchema())
+            ->schema(function (): array {
+                if (! Gate::allows('createForProject', [ClientPaymentTerm::class, $this->getRecord()])) {
+                    return [];
+                }
+
+                return $this->paymentTermFormSchema();
+            })
             ->action(function (array $data): void {
                 try {
                     /** @var ClientProject $record */
                     $record = $this->getRecord();
+                    abort_unless(Gate::allows('createForProject', [ClientPaymentTerm::class, $record]), 403);
                     /** @var User $actor */
                     $actor = auth()->user();
                     app(ClientPaymentService::class)->createTerm($record, $actor, $data);
@@ -1433,12 +1492,15 @@ class ViewRecord extends BaseViewRecord
             ->label(__('admin.edit'))
             ->icon(Heroicon::OutlinedPencilSquare)
             ->color('gray')
+            ->visible(fn (): bool => ! $this->getRecord()->trashed() && $this->canSeePaymentsTab() && (auth()->user()?->can('client_payments.update') ?? false))
+            ->authorize(fn (): bool => ! $this->getRecord()->trashed() && $this->canSeePaymentsTab() && (auth()->user()?->can('client_payments.update') ?? false))
             ->modalWidth(Width::ThreeExtraLarge)
             ->modalIcon(Heroicon::OutlinedPencilSquare)
             ->modalHeading(__('client.edit_payment_term_heading'))
             ->modalSubmitActionLabel(__('admin.save'))
             ->fillForm(function (array $arguments): array {
                 $term = $this->findProjectPaymentTerm((string) ($arguments['term'] ?? ''));
+                abort_unless(Gate::allows('update', $term), 403);
 
                 return [
                     'title' => $term->title,
@@ -1450,12 +1512,24 @@ class ViewRecord extends BaseViewRecord
                     'description' => $term->description,
                 ];
             })
-            ->schema(fn (): array => $this->paymentTermFormSchema())
+            ->schema(function (array $arguments): array {
+                $termId = (string) ($arguments['term'] ?? '');
+                if ($termId === '' || ! $this->canSeePaymentsTab() || ! (auth()->user()?->can('client_payments.update') ?? false)) {
+                    return [];
+                }
+                $term = $this->findProjectPaymentTerm($termId);
+                if (! Gate::allows('update', $term)) {
+                    return [];
+                }
+
+                return $this->paymentTermFormSchema($term);
+            })
             ->action(function (array $data, array $arguments): void {
                 try {
                     /** @var User $actor */
                     $actor = auth()->user();
                     $term = $this->findProjectPaymentTerm((string) ($arguments['term'] ?? ''));
+                    abort_unless(Gate::allows('update', $term), 403);
                     app(ClientPaymentService::class)->updateTerm($term, $actor, $data);
                     Notification::make()->success()->title(__('admin.saved'))->send();
                 } catch (ValidationException $e) {
@@ -1470,15 +1544,29 @@ class ViewRecord extends BaseViewRecord
             ->label(__('client.review_manual_proof'))
             ->icon(Heroicon::OutlinedCheckBadge)
             ->color('warning')
+            ->visible(fn (): bool => ! $this->getRecord()->trashed() && $this->canSeePaymentsTab() && (auth()->user()?->can('client_payments.verify') ?? false))
+            ->authorize(fn (): bool => ! $this->getRecord()->trashed() && $this->canSeePaymentsTab() && (auth()->user()?->can('client_payments.verify') ?? false))
             ->modalWidth(Width::TwoExtraLarge)
             ->modalHeading(function (array $arguments): string {
-                $term = $this->findProjectPaymentTerm((string) ($arguments['term'] ?? ''));
+                $termId = (string) ($arguments['term'] ?? '');
+                if ($termId === '') {
+                    return __('client.review_manual_proof');
+                }
+                $term = $this->findProjectPaymentTerm($termId);
+                abort_unless(Gate::allows('verify', $term), 403);
 
                 return __('client.review_manual_proof_heading', ['invoice' => $term->invoice_number]);
             })
             ->modalSubmitActionLabel(__('client.confirm_review_btn'))
             ->schema(function (array $arguments): array {
-                $term = $this->findProjectPaymentTerm((string) ($arguments['term'] ?? ''));
+                $termId = (string) ($arguments['term'] ?? '');
+                if ($termId === '' || ! $this->canSeePaymentsTab() || ! (auth()->user()?->can('client_payments.verify') ?? false)) {
+                    return [];
+                }
+                $term = $this->findProjectPaymentTerm($termId);
+                if (! Gate::allows('verify', $term)) {
+                    return [];
+                }
                 $dateFormat = (string) app(SiteSettings::class)->get('date_format', 'd M Y');
 
                 return ClientPaymentTermResource::reviewProofSchema(
@@ -1490,6 +1578,7 @@ class ViewRecord extends BaseViewRecord
             })
             ->action(function (array $data, array $arguments): void {
                 $term = $this->findProjectPaymentTerm((string) ($arguments['term'] ?? ''));
+                abort_unless(Gate::allows('verify', $term), 403);
                 ClientPaymentTermResource::handleReviewProofAction($term, $data);
             });
     }
@@ -1500,11 +1589,13 @@ class ViewRecord extends BaseViewRecord
             ->label(__('client.refund_term_btn'))
             ->icon(Heroicon::OutlinedArrowUturnLeft)
             ->color('danger')
+            ->visible(fn (): bool => ! $this->getRecord()->trashed() && $this->canSeePaymentsTab() && (auth()->user()?->can('client_payments.refund') ?? false))
             ->modalWidth(Width::Medium)
             ->modalIcon(Heroicon::OutlinedExclamationTriangle)
             ->modalIconColor('danger')
             ->modalHeading(function (array $arguments): string {
                 $term = $this->findProjectPaymentTerm((string) ($arguments['term'] ?? ''));
+                abort_unless(Gate::allows('refund', $term), 403);
 
                 return __('client.refund_term_heading', ['invoice' => $term->invoice_number]);
             })
@@ -1537,6 +1628,7 @@ class ViewRecord extends BaseViewRecord
             ->label(__('admin.delete'))
             ->icon(Heroicon::OutlinedTrash)
             ->color('danger')
+            ->visible(fn (): bool => ! $this->getRecord()->trashed() && $this->canSeePaymentsTab() && (auth()->user()?->can('client_payments.delete') ?? false))
             ->requiresConfirmation()
             ->modalIcon(Heroicon::OutlinedTrash)
             ->modalIconColor('danger')
@@ -1560,12 +1652,13 @@ class ViewRecord extends BaseViewRecord
     }
 
     /** @return array<int, Component> */
-    private function paymentTermFormSchema(): array
+    private function paymentTermFormSchema(?ClientPaymentTerm $editingTerm = null): array
     {
         /** @var ClientProject $record */
         $record = $this->getRecord();
         $dateFormat = (string) app(SiteSettings::class)->get('date_format', 'd M Y');
         $summary = $record->paymentSummary();
+        $remaining = $summary['unbilled_total'] + ($editingTerm ? max(0, (int) $editingTerm->amount) : 0);
 
         return [
             Grid::make(['default' => 1, 'md' => 2])->schema([
@@ -1604,8 +1697,19 @@ class ViewRecord extends BaseViewRecord
                         ->minValue(1)
                         ->required()
                         ->prefix(Money::prefix($record->currency))
+                        ->live(onBlur: true)
+                        ->afterStateUpdated(function (mixed $state, Get $get, Set $set) use ($record): void {
+                            $pct = $get('percentage');
+                            if (! is_numeric($pct) || (int) $record->active_total_amount <= 0) {
+                                return;
+                            }
+                            $expected = (int) round((int) $record->active_total_amount * (float) $pct / 100);
+                            if (Money::parseInput($state) !== $expected) {
+                                $set('percentage', null);
+                            }
+                        })
                         ->helperText(__('client.term_unbilled_remaining_help', [
-                            'remaining' => Money::format($summary['unbilled_total'], $record->currency),
+                            'remaining' => Money::format($remaining, $record->currency),
                             'total' => Money::format((int) $record->active_total_amount, $record->currency),
                         ])),
                     nullable: true,
@@ -1875,11 +1979,13 @@ class ViewRecord extends BaseViewRecord
             ->label(__('client.reply_review_btn'))
             ->icon(Heroicon::OutlinedChatBubbleLeftRight)
             ->color('primary')
+            ->visible(fn (): bool => ! $this->getRecord()->trashed() && Gate::allows('replyReview', $this->getRecord()))
             ->modalWidth(Width::Large)
             ->modalIcon(Heroicon::OutlinedChatBubbleLeftRight)
             ->modalHeading(__('client.reply_review_heading'))
             ->modalSubmitActionLabel(__('client.save_reply_btn'))
             ->fillForm(function (array $arguments): array {
+                abort_unless(Gate::allows('replyReview', $this->getRecord()), 403);
                 $review = $this->findProjectReview((string) ($arguments['review'] ?? ''));
 
                 return ['admin_reply' => $review->admin_reply ?? ''];
@@ -1913,6 +2019,7 @@ class ViewRecord extends BaseViewRecord
             ->label(__('client.approve_public_review_btn'))
             ->icon(Heroicon::OutlinedCheckBadge)
             ->color('success')
+            ->visible(fn (): bool => ! $this->getRecord()->trashed() && Gate::allows('moderateReview', $this->getRecord()))
             ->requiresConfirmation()
             ->modalHeading(__('client.approve_public_review_heading'))
             ->modalDescription(__('client.approve_public_review_desc'))
@@ -1939,6 +2046,7 @@ class ViewRecord extends BaseViewRecord
             ->label(__('client.revoke_public_review_btn'))
             ->icon(Heroicon::OutlinedEyeSlash)
             ->color('warning')
+            ->visible(fn (): bool => ! $this->getRecord()->trashed() && Gate::allows('moderateReview', $this->getRecord()))
             ->requiresConfirmation()
             ->modalHeading(__('client.revoke_public_review_heading'))
             ->modalDescription(__('client.revoke_public_review_desc'))
@@ -1958,6 +2066,7 @@ class ViewRecord extends BaseViewRecord
             ->label(__('client.unlock_review_btn'))
             ->icon(Heroicon::OutlinedLockOpen)
             ->color('gray')
+            ->visible(fn (): bool => ! $this->getRecord()->trashed() && Gate::allows('moderateReview', $this->getRecord()))
             ->requiresConfirmation()
             ->modalHeading(__('client.unlock_review_heading'))
             ->modalDescription(__('client.unlock_review_desc'))

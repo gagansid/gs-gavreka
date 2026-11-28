@@ -19,7 +19,7 @@
 
         <div class="gv-kpi">
             <span class="gv-kpi-label">{{ __('client.kpi_paid_total') }}</span>
-            <strong class="gv-kpi-value">{{ Money::format($summary['paid_total'], $currency) }}</strong>
+            <strong class="gv-kpi-value">{{ Money::format($summary['production_paid_total'], $currency) }}</strong>
             <span class="gv-kpi-meta">
                 @if ($summary['sandbox_paid_total'] > 0)
                     {{ __('client.kpi_sandbox_paid_separate', ['amount' => Money::format($summary['sandbox_paid_total'], $currency)]) }}
@@ -57,7 +57,11 @@
                     $latestSubmission = $term->submissions->first();
                     $latestTx = $term->transactions->first();
                     $isRejected = $term->statusCode() === 'rejected';
-                    $hasPendingTxUrl = ! $term->isPaid() && $latestTx && $latestTx->status === 'pending' && filled($latestTx->checkout_url);
+                    $hasPendingTxUrl = ! $term->isPaid()
+                        && $latestTx
+                        && $latestTx->status === 'pending'
+                        && filled($latestTx->checkout_url)
+                        && ($latestTx->expires_at === null || $latestTx->expires_at->isFuture());
                 @endphp
                 <article class="gv-payment-term-card">
                     <div class="gv-payment-term-head">

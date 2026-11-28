@@ -319,7 +319,22 @@ class ResourceFields
         if ($name === 'PublicationStatusTransition') {
             return [
                 Select::make('from_status_id')->label(__('admin.from_status'))->options($statusLabel)->required(),
-                Select::make('to_status_id')->label(__('admin.to_status'))->options($statusLabel)->required()->different('from_status_id'),
+                Select::make('to_status_id')->label(__('admin.to_status'))->options($statusLabel)->required()->different('from_status_id')
+                    ->rule(fn (Get $get, ?Model $record) => function (string $attribute, mixed $value, \Closure $fail) use ($get, $record): void {
+                        $from = $get('from_status_id');
+                        if (! $from || ! $value) {
+                            return;
+                        }
+                        $query = PublicationStatusTransition::withTrashed()
+                            ->where('from_status_id', $from)
+                            ->where('to_status_id', $value);
+                        if ($record instanceof PublicationStatusTransition) {
+                            $query->whereKeyNot($record->getKey());
+                        }
+                        if ($query->exists()) {
+                            $fail(__('validation.unique', ['attribute' => __('admin.to_status')]));
+                        }
+                    }),
                 Select::make('permission')->label(__('admin.permission'))
                     ->options(fn () => Permission::where('name', 'like', 'publication.%')->pluck('name', 'name')->map(fn ($p) => __('permissions.'.substr($p, 12)).' ('.$p.')'))->required()
                     ->rule(fn (Get $get) => function (string $attribute, $value, \Closure $fail) use ($get) {
@@ -378,11 +393,14 @@ class ResourceFields
                 return array_merge([Select::make('page_id')->label(__('admin.models.Page'))->relationship('page', 'code')->required()->disabledOn('edit')], $translation);
             }
 
+            $repeaterTranslation = $translation;
+            $repeaterTranslation[0] = $locale()->distinct()->disableOptionsWhenSelectedInSiblingRepeaterItems();
+
             return [
                 TextInput::make('code')->label(__('admin.code'))->required()->maxLength(80)->unique(ignoreRecord: true)->regex('/^[a-z][a-z0-9_]*$/')->helperText(__('fields.code_help'))
                     ->disabled(fn ($record) => $record?->is_system),
                 self::image('share_image'),
-                Repeater::make('translations')->label(__('admin.translations'))->relationship()->schema($translation)->columns(2)
+                Repeater::make('translations')->label(__('admin.translations'))->relationship()->schema($repeaterTranslation)->columns(2)
                     ->defaultItems(1)->minItems(1)->maxItems(count(Locales::codes()))->addActionLabel(__('admin.add_translation'))
                     ->itemLabel(fn (array $state) => config('gavreka.locales')[$state['locale'] ?? ''] ?? null)->columnSpanFull(),
             ];

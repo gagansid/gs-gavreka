@@ -719,19 +719,22 @@ class QueueTracker
      */
     private function findRunFromPayload(Job $job, array $payload): ?QueueJobRun
     {
-        $runUuid = $this->extractRunUuid(null, $payload);
-        if ($runUuid !== null) {
-            $byRunId = QueueJobRun::withTrashed()->find($runUuid);
-            if ($byRunId) {
-                return $byRunId;
-            }
-        }
-
+        // Match exact laravel_job_uuid first so Strategy 2 `queue:retry` binds to the newly
+        // spawned child QueueJobRun instead of mutating the original terminal run whose old
+        // queueRunUuid still lives inside the serialized command.
         $jobUuid = $job->uuid() ?: (isset($payload['uuid']) && is_string($payload['uuid']) ? $payload['uuid'] : null);
         if (filled($jobUuid)) {
             $byUuid = QueueJobRun::withTrashed()->where('laravel_job_uuid', $jobUuid)->latest('queued_at')->first();
             if ($byUuid) {
                 return $byUuid;
+            }
+        }
+
+        $runUuid = $this->extractRunUuid(null, $payload);
+        if ($runUuid !== null) {
+            $byRunId = QueueJobRun::withTrashed()->find($runUuid);
+            if ($byRunId) {
+                return $byRunId;
             }
         }
 

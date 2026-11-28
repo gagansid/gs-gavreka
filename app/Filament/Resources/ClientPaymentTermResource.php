@@ -176,6 +176,22 @@ class ClientPaymentTermResource extends RecordResource
                             ->label(__('client.term_amount'))
                             ->minValue(1)
                             ->required()
+                            ->live(onBlur: true)
+                            ->afterStateUpdated(function (mixed $state, Get $get, Set $set): void {
+                                $projectId = (string) ($get('client_project_id') ?? '');
+                                $pct = $get('percentage');
+                                if ($projectId === '' || ! is_numeric($pct)) {
+                                    return;
+                                }
+                                $project = ClientProject::query()->find($projectId);
+                                if (! $project || (int) $project->active_total_amount <= 0) {
+                                    return;
+                                }
+                                $expected = (int) round((int) $project->active_total_amount * (float) $pct / 100);
+                                if (Money::parseInput($state) !== $expected) {
+                                    $set('percentage', null);
+                                }
+                            })
                             ->prefix(function (Get $get): string {
                                 $project = filled($get('client_project_id'))
                                     ? ClientProject::query()->find($get('client_project_id'))
@@ -269,7 +285,7 @@ class ClientPaymentTermResource extends RecordResource
                 TextColumn::make('project_display')
                     ->label(__('client.project_label'))
                     ->state(fn (ClientPaymentTerm $record): string => $record->project ? $record->project->code.' — '.$record->project->title : '—')
-                    ->url(fn (ClientPaymentTerm $record): ?string => $record->project && ! $record->project->trashed()
+                    ->url(fn (ClientPaymentTerm $record): ?string => $record->project && ! $record->project->trashed() && Gate::allows('view', $record->project)
                         ? ClientProjectResource::getUrl('view', ['record' => $record->project]).'?tab=payments'
                         : null)
                     ->wrap(),
@@ -387,7 +403,7 @@ class ClientPaymentTermResource extends RecordResource
                         'overdue' => $query
                             ->whereHas('status', fn (Builder $s) => $s->whereIn('code', ['unpaid', 'overdue', 'rejected']))
                             ->whereNotNull('due_date')
-                            ->whereDate('due_date', '<', now('UTC')->toDateString()),
+                            ->whereDate('due_date', '<', now($zone)->toDateString()),
                         default => $query,
                     }),
                 ResourceTable::dateRange('date', __('admin.date_range'), 'issued_at'),
@@ -516,7 +532,16 @@ class ClientPaymentTermResource extends RecordResource
         $submission = $term->submissions()
             ->where('review_status', ClientPaymentSubmission::STATUS_PENDING)
             ->latest('created_at')
-            ->firstOrFail();
+            ->first();
+
+        if (! $submission) {
+            Notification::make()
+                ->warning()
+                ->title(__('client.submission_already_reviewed'))
+                ->send();
+
+            return;
+        }
 
         try {
             if (($data['decision'] ?? '') === 'reject') {

@@ -29,6 +29,9 @@ class CreateRecord extends \App\Filament\Shared\CreateRecord
                 unset($data[$field]);
             }
         }
+        if (! $actor || ! $actor->can('client_progress.internal_note')) {
+            unset($data['internal_notes']);
+        }
 
         return $data;
     }

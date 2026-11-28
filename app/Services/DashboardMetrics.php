@@ -387,8 +387,13 @@ class DashboardMetrics
                 }
             }
 
-            $sandboxTotal = (int) array_sum($sandboxRows);
-            $sandboxCurrency = array_key_first($sandboxRows) ?: $primaryCurrency;
+            $sandboxParts = [];
+            foreach ($sandboxRows as $curr => $total) {
+                if ($total > 0) {
+                    $sandboxParts[] = Money::format((int) $total, (string) $curr);
+                }
+            }
+            $sandboxTotal = (int) ($sandboxRows[$primaryCurrency] ?? array_sum($sandboxRows));
 
             $data['payments'] = [
                 'pending_verification' => $pendingVerification,
@@ -399,7 +404,7 @@ class DashboardMetrics
                 'production_by_currency' => $productionRows,
                 'other_currencies_formatted' => $otherCurrencies,
                 'sandbox_total' => $sandboxTotal,
-                'sandbox_total_formatted' => $sandboxTotal > 0 ? Money::format($sandboxTotal, (string) $sandboxCurrency) : null,
+                'sandbox_total_formatted' => $sandboxParts !== [] ? implode(' · ', $sandboxParts) : null,
                 'url' => ClientPaymentTermResource::getUrl('index'),
             ];
         }

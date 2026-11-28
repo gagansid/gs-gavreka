@@ -81,7 +81,7 @@ class ClientPanelProvider extends PanelProvider
             ->pages([ClientDashboard::class])
             ->userMenuItems([
                 'profile' => Action::make('profile')
-                    ->label(__('ui.profile_security'))
+                    ->label(fn () => __('ui.profile_security'))
                     ->icon('heroicon-o-user-circle')
                     ->url(fn () => filament()->getProfileUrl()),
             ])

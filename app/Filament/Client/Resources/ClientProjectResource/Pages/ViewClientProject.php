@@ -122,7 +122,7 @@ class ViewClientProject extends ViewRecord
         /** @var ClientProject $record */
         $record = $this->getRecord();
 
-        return $record->title;
+        return $record->code;
     }
 
     public function getSubheading(): string|Htmlable|null

@@ -5,6 +5,7 @@ namespace App\Filament\Client\Resources;
 use App\Filament\Client\Resources\ClientPaymentResource\Pages\ListClientPayments;
 use App\Filament\Shared\BadgeColumn;
 use App\Filament\Shared\ResourceFields;
+use App\Filament\Shared\ResourceTable;
 use App\Models\ClientPaymentStatus;
 use App\Models\ClientPaymentTerm;
 use App\Models\ClientProject;
@@ -266,6 +267,9 @@ class ClientPaymentResource extends Resource
             return $gw instanceof PaymentGateway && $gw->isManual();
         };
 
+        $zone = (string) app(SiteSettings::class)->get('timezone', 'Asia/Jakarta');
+        $todayInZone = now($zone)->toDateString();
+
         return [
             Radio::make('payment_gateway_id')
                 ->label(__('client.choose_payment_method'))
@@ -300,8 +304,8 @@ class ClientPaymentResource extends Resource
 
             DatePicker::make('transfer_date')
                 ->label(__('client.transfer_date'))
-                ->default(now()->toDateString())
-                ->maxDate(now()->toDateString())
+                ->default($todayInZone)
+                ->maxDate($todayInZone)
                 ->displayFormat($dateFormat)
                 ->required($isSelectedManual)
                 ->visible($isSelectedManual),
@@ -370,7 +374,7 @@ class ClientPaymentResource extends Resource
                 $service->submitManualProof($term, $buyer, [
                     'payment_gateway_id' => $gateway->id,
                     'transfer_amount' => $data['transfer_amount'] ?? $term->amount,
-                    'transfer_date' => $data['transfer_date'] ?? now()->toDateString(),
+                    'transfer_date' => $data['transfer_date'] ?? now(ResourceTable::zone())->toDateString(),
                     'sender_bank_name' => $data['sender_bank_name'] ?? '',
                     'sender_account_name' => $data['sender_account_name'] ?? '',
                     'reference_note' => $data['reference_note'] ?? null,

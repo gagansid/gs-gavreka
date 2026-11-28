@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use BladeUI\Icons\Factory as IconFactory;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Validation\ValidationException;
 
@@ -54,6 +55,36 @@ class QueueChannel extends BusinessModel
             'is_active' => 'boolean',
             'is_system' => 'boolean',
         ];
+    }
+
+    public const DEFAULT_ICON = 'heroicon-o-queue-list';
+
+    public static function isValidIcon(?string $icon): bool
+    {
+        if (! is_string($icon) || trim($icon) === '') {
+            return false;
+        }
+        $clean = trim($icon);
+        if (! preg_match('/^[a-z0-9-]+$/', $clean)) {
+            return false;
+        }
+        try {
+            app(IconFactory::class)->svg($clean);
+
+            return true;
+        } catch (\Throwable) {
+            return false;
+        }
+    }
+
+    public static function resolveSafeIcon(?string $icon): string
+    {
+        return self::isValidIcon($icon) ? trim((string) $icon) : self::DEFAULT_ICON;
+    }
+
+    public function safeIcon(): string
+    {
+        return self::resolveSafeIcon($this->icon);
     }
 
     public function runs(): HasMany

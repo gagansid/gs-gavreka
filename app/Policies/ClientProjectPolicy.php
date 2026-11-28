@@ -168,17 +168,23 @@ class ClientProjectPolicy
 
     public function viewReviews(User $user, ClientProject $project): bool
     {
-        return $this->view($user, $project) && $user->can('client_reviews.view');
+        return $this->view($user, $project)
+            && $user->can('client_reviews.view')
+            && ($user->can('client_reviews.view_all') || $this->isAssignee($user, $project));
     }
 
     public function replyReview(User $user, ClientProject $project): bool
     {
-        return $this->view($user, $project) && $user->can('client_reviews.reply');
+        return $this->view($user, $project)
+            && $user->can('client_reviews.reply')
+            && ($user->can('client_reviews.view_all') || $this->isAssignee($user, $project));
     }
 
     public function moderateReview(User $user, ClientProject $project): bool
     {
-        return $this->view($user, $project) && $user->can('client_reviews.moderate');
+        return $this->view($user, $project)
+            && $user->can('client_reviews.moderate')
+            && ($user->can('client_reviews.view_all') || $this->isAssignee($user, $project));
     }
 
     public function accessAsBuyer(User $user, ClientProject $project): bool

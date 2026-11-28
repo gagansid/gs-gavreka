@@ -20,6 +20,11 @@ final class PermissionGrants
     /** @param  array<int, string>  $selected */
     public static function sync(Role $role, array $selected): void
     {
+        // Owner role permissions are immutable to preserve emergency recovery access.
+        if ($role->name === 'Owner') {
+            return;
+        }
+
         $current = $role->permissions()->pluck('permissions.id')->map(fn ($id) => (string) $id)->all();
         $names = Permission::whereIn('id', array_unique(array_merge($current, $selected)))->pluck('name', 'id');
         $selected = array_map('strval', $selected);

@@ -65,7 +65,13 @@ class ClientProjectItem extends BusinessModel
         };
 
         static::saved($recalc);
-        static::deleted($recalc);
+        static::deleted(static function (self $item): void {
+            $project = $item->project()->first();
+            if ($project && ! $project->trashed()) {
+                $hasRemaining = $project->items()->exists();
+                app(ClientProjectWorkflow::class)->recalculateAmounts($project, $hasRemaining ? null : 0);
+            }
+        });
         static::restored($recalc);
     }
 

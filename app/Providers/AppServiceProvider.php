@@ -11,6 +11,7 @@ use App\Models\ClientProject;
 use App\Models\ClientProjectReview;
 use App\Models\ContactMessage;
 use App\Models\MailSenderAccount;
+use App\Models\PageTranslation;
 use App\Models\PaymentGateway;
 use App\Models\PostTranslation;
 use App\Models\ProjectTranslation;
@@ -88,6 +89,7 @@ class AppServiceProvider extends ServiceProvider
         Gate::policy(ClientPaymentTerm::class, ClientPaymentTermPolicy::class);
         PostTranslation::observe(PublishingObserver::class);
         ProjectTranslation::observe(PublishingObserver::class);
+        PageTranslation::observe(PublishingObserver::class);
 
         Event::listen(JobQueued::class, fn (JobQueued $event) => app(QueueTracker::class)->handleJobQueued($event));
         Event::listen(JobProcessing::class, fn (JobProcessing $event) => app(QueueTracker::class)->handleJobProcessing($event));

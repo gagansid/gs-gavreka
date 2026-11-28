@@ -7,7 +7,6 @@ use App\Jobs\Email\SendQueuedMailJob;
 use App\Mail\SystemErrorAlertMail;
 use App\Models\SystemErrorLog;
 use App\Models\User;
-use App\Services\MailRuntimeConfig;
 use App\Services\MailSenderResolver;
 use App\Services\SiteSettings;
 use Filament\Actions\Action;
@@ -63,7 +62,7 @@ class ErrorAlertNotifier
                         'severity' => $severityLabel,
                         'code' => $log->reference_code,
                     ], $locale))
-                    ->body(e($log->title))
+                    ->body($log->title)
                     ->actions($url !== null ? [
                         Action::make('inspect')
                             ->label(__('error_logs.open_detail', [], $locale))
@@ -118,8 +117,22 @@ class ErrorAlertNotifier
                         purpose: 'error_alert',
                     );
                 } else {
-                    MailRuntimeConfig::apply($settings);
-                    Mail::to($user->email)->send(new SystemErrorAlertMail($log, $user, $isRegression, $url));
+                    $resolved = app(MailSenderResolver::class)->apply(null, 'error_alert');
+                    if ($resolved === null) {
+                        continue;
+                    }
+                    try {
+                        $mail = new SystemErrorAlertMail($log, $user, $isRegression, $url);
+                        if (filled($resolved['from_address'] ?? null)) {
+                            $mail->from((string) $resolved['from_address'], filled($resolved['from_name'] ?? null) ? (string) $resolved['from_name'] : null);
+                        }
+                        if (($resolved['mode'] ?? 'global') !== 'global' && filled($resolved['reply_to'] ?? null)) {
+                            $mail->replyTo((string) $resolved['reply_to'], filled($resolved['user_name'] ?? null) ? (string) $resolved['user_name'] : null);
+                        }
+                        Mail::to($user->email)->send($mail);
+                    } finally {
+                        MailSenderResolver::restoreGlobal();
+                    }
                 }
             } catch (\Throwable) {
                 // Swallow email alert errors so we never recurse into mail failure tracking.
