@@ -3,12 +3,17 @@
 namespace App\Services\Queue;
 
 use App\Jobs\Backup\RunLocalBackupJob;
+use App\Jobs\Email\SendQueuedMailJob;
 use App\Jobs\ManagedJob;
+use App\Jobs\Payment\ProcessPaymentFollowUpJob;
+use App\Jobs\WhatsApp\SendWhatsAppMessageJob;
 use App\Models\QueueChannel;
 use App\Models\QueueJobEvent;
 use App\Models\QueueJobRun;
 use App\Models\QueueStatus;
 use App\Models\User;
+use App\Services\MailSenderResolver;
+use App\Services\WhatsAppChannel;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
@@ -218,6 +223,150 @@ class QueueWorkflowService
                 'job_class' => RunLocalBackupJob::class,
             ])
             ->log('Backup job dispatched');
+
+        return $run;
+    }
+
+    /**
+     * Queue an outbound email job on the `email` channel using a chosen sender account or staff User.
+     */
+    public function dispatchEmail(
+        User $actor,
+        string $recipientEmail,
+        string $subject,
+        string $body,
+        ?string $senderKey = null,
+        string $purpose = 'general',
+    ): QueueJobRun {
+        abort_unless(Gate::forUser($actor)->allows('dispatch', QueueJobRun::class), 403);
+
+        $resolver = app(MailSenderResolver::class);
+        $cleanSender = filled($senderKey) ? trim((string) $senderKey) : null;
+        if (! $resolver->isAvailable($cleanSender, $purpose)) {
+            throw ValidationException::withMessages([
+                'mail_sender' => __('fields.test_email_smtp_required'),
+            ]);
+        }
+
+        $resolved = $resolver->resolve($cleanSender, $purpose);
+        $job = new SendQueuedMailJob(
+            kind: SendQueuedMailJob::KIND_GENERIC,
+            recipientEmail: trim($recipientEmail),
+            subjectLabel: trim($subject),
+            mailData: [
+                'body' => $body,
+                'locale' => $actor->locale ?: config('app.locale', 'id'),
+            ],
+            senderKey: $cleanSender,
+            purpose: $purpose,
+        );
+        $job->triggeredById = (string) $actor->getKey();
+        $job->triggeredByName = $actor->name;
+        QueueTracker::rememberManagedJob($job);
+
+        dispatch($job);
+
+        $run = QueueJobRun::withTrashed()->findOrFail($job->queueRunId());
+
+        activity('gavreka')
+            ->causedBy($actor)
+            ->performedOn($run)
+            ->event('queue_job_dispatched')
+            ->withProperties([
+                'actor_name' => $actor->name,
+                'reference_code' => $run->reference_code,
+                'channel' => QueueChannel::CODE_EMAIL,
+                'job_class' => SendQueuedMailJob::class,
+                'sender' => $resolved['label'],
+                'recipient' => QueuePayloadSanitizer::maskEmail($recipientEmail),
+            ])
+            ->log('Email job dispatched');
+
+        return $run;
+    }
+
+    /**
+     * Queue an outbound WhatsApp message job on the `whatsapp` channel.
+     */
+    public function dispatchWhatsApp(
+        User $actor,
+        string $phone,
+        string $message,
+        string $purpose = SendWhatsAppMessageJob::PURPOSE_CUSTOM,
+    ): QueueJobRun {
+        abort_unless(Gate::forUser($actor)->allows('dispatch', QueueJobRun::class), 403);
+
+        if (! app(WhatsAppChannel::class)->available()) {
+            throw ValidationException::withMessages([
+                'phone' => __('security.whatsapp_unavailable'),
+            ]);
+        }
+
+        $normalized = User::normalizePhone($phone);
+        if ($normalized === null) {
+            throw ValidationException::withMessages([
+                'phone' => __('security.phone_invalid'),
+            ]);
+        }
+
+        $job = new SendWhatsAppMessageJob(
+            phone: $normalized,
+            message: trim($message),
+            purpose: $purpose,
+            locale: $actor->locale ?: config('app.locale', 'id'),
+            subjectLabel: QueuePayloadSanitizer::maskPhone($normalized),
+        );
+        $job->triggeredById = (string) $actor->getKey();
+        $job->triggeredByName = $actor->name;
+        QueueTracker::rememberManagedJob($job);
+
+        dispatch($job);
+
+        $run = QueueJobRun::withTrashed()->findOrFail($job->queueRunId());
+
+        activity('gavreka')
+            ->causedBy($actor)
+            ->performedOn($run)
+            ->event('queue_job_dispatched')
+            ->withProperties([
+                'actor_name' => $actor->name,
+                'reference_code' => $run->reference_code,
+                'channel' => QueueChannel::CODE_WHATSAPP,
+                'job_class' => SendWhatsAppMessageJob::class,
+                'recipient' => QueuePayloadSanitizer::maskPhone($normalized),
+            ])
+            ->log('WhatsApp job dispatched');
+
+        return $run;
+    }
+
+    /**
+     * Queue a payment reconciliation job on the `payment` channel.
+     */
+    public function dispatchPaymentReconcile(User $actor): QueueJobRun
+    {
+        abort_unless(Gate::forUser($actor)->allows('dispatch', QueueJobRun::class), 403);
+
+        $job = new ProcessPaymentFollowUpJob(mode: ProcessPaymentFollowUpJob::MODE_RECONCILE_OVERDUE);
+        $job->triggeredById = (string) $actor->getKey();
+        $job->triggeredByName = $actor->name;
+        QueueTracker::rememberManagedJob($job);
+
+        dispatch($job);
+
+        $run = QueueJobRun::withTrashed()->findOrFail($job->queueRunId());
+
+        activity('gavreka')
+            ->causedBy($actor)
+            ->performedOn($run)
+            ->event('queue_job_dispatched')
+            ->withProperties([
+                'actor_name' => $actor->name,
+                'reference_code' => $run->reference_code,
+                'channel' => QueueChannel::CODE_PAYMENT,
+                'job_class' => ProcessPaymentFollowUpJob::class,
+            ])
+            ->log('Payment reconciliation job dispatched');
 
         return $run;
     }

@@ -49,6 +49,7 @@ return [
         'client_project_reviews' => 'client project buyer review',
         'error_log_assignments' => 'error log assignment or resolution',
         'queue_job_runs' => 'queued jobs triggered by user',
+        'mail_sender_accounts' => 'mail sender profile',
         'audit' => 'record audit columns (created/updated/deleted by)',
     ],
 ];

@@ -55,6 +55,7 @@ return [
     'email_delivery_status' => 'Pengiriman Email',
     'delivery' => [
         'pending' => 'Menunggu',
+        'queued' => 'Dalam Antrean',
         'sent' => 'Terkirim',
         'unavailable' => 'SMTP Belum Aktif',
         'failed' => 'Gagal',
@@ -71,6 +72,9 @@ return [
     'invitation_sent_notice' => 'Undangan berhasil dikirim',
     'invitation_resent_notice' => 'Undangan berhasil dikirim ulang',
     'invitation_sent_body' => 'Email undangan telah dikirim ke :email.',
+    'invitation_queued_notice' => 'Undangan masuk ke Antrean Email',
+    'invitation_requeued_notice' => 'Undangan ulang masuk ke Antrean Email',
+    'invitation_queued_body' => 'Email undangan untuk :email telah masuk ke Antrean dan akan segera diproses oleh worker.',
     'invitation_smtp_unavailable_title' => 'Undangan dibuat, tetapi SMTP belum aktif',
     'invitation_smtp_unavailable_body' => 'Email belum dikirim karena konfigurasi SMTP belum diisi. Salin tautan undangan aman di bawah ini dan bagikan secara langsung ke buyer.',
     'invitation_delivery_failed_title' => 'Undangan dibuat, tetapi pengiriman email gagal',

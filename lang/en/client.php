@@ -55,6 +55,7 @@ return [
     'email_delivery_status' => 'Email Delivery',
     'delivery' => [
         'pending' => 'Pending',
+        'queued' => 'Queued',
         'sent' => 'Sent',
         'unavailable' => 'SMTP Not Active',
         'failed' => 'Failed',
@@ -71,6 +72,9 @@ return [
     'invitation_sent_notice' => 'Invitation sent',
     'invitation_resent_notice' => 'Invitation resent',
     'invitation_sent_body' => 'The invitation email has been sent to :email.',
+    'invitation_queued_notice' => 'Invitation queued for email delivery',
+    'invitation_requeued_notice' => 'Resent invitation queued for email delivery',
+    'invitation_queued_body' => 'The invitation email for :email has been placed in the Email Queue for worker processing.',
     'invitation_smtp_unavailable_title' => 'Invitation created, but SMTP is not active',
     'invitation_smtp_unavailable_body' => 'No email was sent because SMTP is not configured yet. Copy the secure invitation link below and share it directly with the buyer.',
     'invitation_delivery_failed_title' => 'Invitation created, but email delivery failed',

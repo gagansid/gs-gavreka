@@ -13,16 +13,28 @@ use RuntimeException;
 /**
  * Queued outbound WhatsApp message job on the `whatsapp` channel.
  * Uses the configured WhatsAppChannel provider (Meta Cloud API or Fonnte/Wablas/WAHA HTTP gateway).
- * Tokens are never stored in payloads; phone numbers are masked in UI summaries.
+ * Tokens and OTP codes are never stored in payload summaries or retry specs; phone numbers are masked.
  */
 class SendWhatsAppMessageJob extends ManagedJob
 {
+    public const PURPOSE_TEST = 'test';
+
+    public const PURPOSE_VERIFICATION_OTP = 'verification_otp';
+
+    public const PURPOSE_NOTIFICATION = 'notification';
+
+    public const PURPOSE_CUSTOM = 'custom';
+
     public function __construct(
         public string $phone,
         public string $message,
-        public string $purpose = 'notification',
+        public string $purpose = self::PURPOSE_NOTIFICATION,
         public ?string $locale = null,
         public ?string $subjectLabel = null,
+        public bool $sensitive = false,
+        public ?string $userId = null,
+        public ?string $otpCode = null,
+        public int $ttlMinutes = 15,
     ) {
         parent::__construct();
     }
@@ -44,12 +56,17 @@ class SendWhatsAppMessageJob extends ManagedJob
 
     public function safePayloadSummary(): array
     {
-        return [
+        $summary = [
             'purpose' => $this->purpose,
             'recipient' => QueuePayloadSanitizer::maskPhone($this->phone),
             'locale' => $this->locale ?? config('app.locale', 'id'),
-            'message_length' => mb_strlen($this->message),
         ];
+
+        if (! $this->sensitive) {
+            $summary['message_length'] = mb_strlen($this->message);
+        }
+
+        return $summary;
     }
 
     public function subjectReference(): ?array
@@ -62,6 +79,10 @@ class SendWhatsAppMessageJob extends ManagedJob
 
     public function retrySpec(): ?array
     {
+        if ($this->sensitive || $this->purpose === self::PURPOSE_VERIFICATION_OTP) {
+            return null;
+        }
+
         return [
             'phone' => $this->phone,
             'message' => $this->message,
@@ -80,7 +101,7 @@ class SendWhatsAppMessageJob extends ManagedJob
         return new static(
             phone: $spec['phone'],
             message: $spec['message'],
-            purpose: (string) ($spec['purpose'] ?? 'notification'),
+            purpose: (string) ($spec['purpose'] ?? self::PURPOSE_NOTIFICATION),
             locale: is_string($spec['locale'] ?? null) ? $spec['locale'] : null,
             subjectLabel: is_string($spec['subject_label'] ?? null) ? $spec['subject_label'] : null,
         );
@@ -104,7 +125,18 @@ class SendWhatsAppMessageJob extends ManagedJob
         $provider = (string) $settings->get('whatsapp_provider', 'none');
         $this->reportProgress(55, __('queues.whatsapp_steps.sending', ['provider' => strtoupper($provider)]), 0, 1);
 
-        $sent = $channel->sendMessage($normalized, $this->message, $this->locale);
+        if ($this->purpose === self::PURPOSE_VERIFICATION_OTP && filled($this->userId) && filled($this->otpCode)) {
+            $user = User::withTrashed()->find($this->userId);
+            if (! $user instanceof User) {
+                throw new RuntimeException('Target user for WhatsApp verification no longer exists.');
+            }
+            $sent = $channel->sendVerificationCode($user, $normalized, $this->otpCode, $this->ttlMinutes);
+        } elseif ($this->purpose === self::PURPOSE_TEST && trim($this->message) === '') {
+            $sent = $channel->sendTest($normalized);
+        } else {
+            $sent = $channel->sendMessage($normalized, $this->message, $this->locale);
+        }
+
         if (! $sent) {
             throw new RuntimeException('WhatsApp gateway rejected or failed to deliver the message.');
         }
@@ -112,6 +144,7 @@ class SendWhatsAppMessageJob extends ManagedJob
         $this->setResultSummary([
             'delivered' => true,
             'provider' => $provider,
+            'purpose' => $this->purpose,
             'recipient' => QueuePayloadSanitizer::maskPhone($normalized),
         ]);
         $this->reportProgress(100, __('queues.whatsapp_steps.sent'), 1, 1);

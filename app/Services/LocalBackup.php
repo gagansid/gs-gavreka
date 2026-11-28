@@ -125,6 +125,7 @@ class LocalBackup
             'system_error_logs' => ['ip_address'],
             'system_error_occurrences' => ['ip_address'],
             'queue_job_runs' => ['retry_spec'],
+            'mail_sender_accounts' => ['smtp_password'],
         ];
         foreach ($encryptedColumns as $table => $columns) {
             $existing = [];

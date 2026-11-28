@@ -8,6 +8,8 @@ class ClientInvitation extends BusinessModel
 {
     public const DELIVERY_PENDING = 'pending';
 
+    public const DELIVERY_QUEUED = 'queued';
+
     public const DELIVERY_SENT = 'sent';
 
     public const DELIVERY_FAILED = 'failed';

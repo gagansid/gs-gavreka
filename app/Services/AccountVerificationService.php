@@ -2,19 +2,21 @@
 
 namespace App\Services;
 
-use App\Mail\AccountVerificationMail;
+use App\Jobs\Email\SendQueuedMailJob;
+use App\Jobs\WhatsApp\SendWhatsAppMessageJob;
 use App\Models\AccountVerification;
 use App\Models\User;
+use App\Support\Seo;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Log;
-use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Validation\ValidationException;
 
 /**
  * Issues and verifies time-limited single-use email and WhatsApp verification challenges.
- * Codes and tokens are stored only as hashes; delivery is fail-closed when SMTP or WhatsApp is unconfigured.
+ * Codes and tokens are stored only as hashes; delivery is queued via Laravel Jobs and
+ * fail-closed when SMTP or WhatsApp is unconfigured.
  */
 class AccountVerificationService
 {
@@ -24,9 +26,9 @@ class AccountVerificationService
 
     public const RESEND_COOLDOWN_SECONDS = 60;
 
-    public function emailAvailable(): bool
+    public function emailAvailable(?string $senderKey = null): bool
     {
-        return filled(app(SiteSettings::class)->get('smtp_host'));
+        return app(MailSenderResolver::class)->isAvailable($senderKey, 'verification');
     }
 
     public function whatsappAvailable(): bool
@@ -34,9 +36,9 @@ class AccountVerificationService
         return app(WhatsAppChannel::class)->available();
     }
 
-    public function sendEmailVerification(User $user): void
+    public function sendEmailVerification(User $user, ?string $senderKey = null): void
     {
-        if (! $this->emailAvailable()) {
+        if (! $this->emailAvailable($senderKey)) {
             throw ValidationException::withMessages(['email' => __('security.email_unavailable')]);
         }
 
@@ -65,9 +67,21 @@ class AccountVerificationService
         });
 
         try {
-            MailRuntimeConfig::apply();
             $verifyUrl = route('admin.verify-email-link', ['token' => $token]);
-            Mail::to($user->email)->send(new AccountVerificationMail($user, $code, $verifyUrl, self::TTL_MINUTES));
+            SendQueuedMailJob::dispatch(
+                kind: SendQueuedMailJob::KIND_ACCOUNT_VERIFICATION,
+                recipientEmail: (string) $user->email,
+                subjectLabel: __('security.mail_verify_subject', ['brand' => Seo::siteName()], $user->locale ?: config('app.locale', 'id')),
+                mailData: [
+                    'user_id' => $user->id,
+                    'code' => $code,
+                    'verify_url' => $verifyUrl,
+                    'ttl_minutes' => self::TTL_MINUTES,
+                    'locale' => $user->locale ?: config('app.locale', 'id'),
+                ],
+                senderKey: filled($senderKey) ? $senderKey : null,
+                purpose: 'verification',
+            );
         } catch (\Throwable $e) {
             $challenge->delete();
             Log::channel('operations')->warning('Email verification delivery failed', ['error' => class_basename($e)]);
@@ -116,8 +130,20 @@ class AccountVerificationService
             ]);
         });
 
-        $delivered = app(WhatsAppChannel::class)->sendVerificationCode($user, $targetPhone, $code, self::TTL_MINUTES);
-        if (! $delivered) {
+        try {
+            $locale = in_array($user->locale, array_keys(config('gavreka.locales', [])), true) ? $user->locale : (string) config('app.locale', 'id');
+            SendWhatsAppMessageJob::dispatch(
+                phone: $targetPhone,
+                message: '',
+                purpose: SendWhatsAppMessageJob::PURPOSE_VERIFICATION_OTP,
+                locale: $locale,
+                subjectLabel: __('queues.jobs.whatsapp_verification'),
+                sensitive: true,
+                userId: $user->id,
+                otpCode: $code,
+                ttlMinutes: self::TTL_MINUTES,
+            );
+        } catch (\Throwable) {
             $challenge->delete();
 
             throw ValidationException::withMessages(['phone' => __('security.whatsapp_send_failed')]);

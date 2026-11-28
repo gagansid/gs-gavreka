@@ -36,6 +36,7 @@ return [
     'reply_help' => 'Balasan dikirim ke :email melalui SMTP di Pengaturan dan disimpan di riwayat pesan.',
     'reply_unavailable' => 'Balas belum tersedia: SMTP belum dikonfigurasi di Pengaturan → Email.',
     'reply_sent' => 'Balasan terkirim.',
+    'reply_queued' => 'Balasan masuk ke Antrean Email untuk dikirim.',
     'reply_failed' => 'Balasan gagal dikirim. Riwayat tetap disimpan; periksa konfigurasi SMTP.',
     'replies' => 'Riwayat balasan',
     'reply_delivered' => 'Terkirim',

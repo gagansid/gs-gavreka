@@ -100,6 +100,11 @@ return [
         'retry_runs' => 'Riwayat Jalankan Ulang',
         'event_type' => 'Tahap / Kejadian',
         'step_message' => 'Keterangan Langkah',
+        'email_purpose' => 'Jenis / Kategori Email',
+        'recipient_email' => 'Email Tujuan',
+        'subject' => 'Subjek Email',
+        'message_body' => 'Isi Pesan Email',
+        'whatsapp_message' => 'Isi Pesan WhatsApp',
     ],
 
     'actions' => [
@@ -111,7 +116,11 @@ return [
         'copy_trace' => 'Salin Stack Trace',
         'load_more_events' => 'Muat lebih banyak riwayat',
         'process_now' => 'Proses Antrean',
+        'enqueue_menu' => 'Antrekan Tugas',
+        'dispatch_email' => 'Antrekan Email',
+        'dispatch_whatsapp' => 'Antrekan WhatsApp',
         'dispatch_backup' => 'Antrekan Backup',
+        'dispatch_payment_reconcile' => 'Antrekan Rekonsiliasi Payment',
         'bulk_retry' => 'Jalankan Ulang Terpilih',
         'bulk_cancel' => 'Batalkan Terpilih',
     ],
@@ -120,6 +129,10 @@ return [
         'retry_heading' => 'Jalankan Ulang Antrean — :code',
         'retry_desc' => 'Job akan dimasukkan kembali ke antrean Laravel dengan kode referensi eksekusi baru agar jejak percobaan sebelumnya tetap terjaga.',
         'cancel_heading' => 'Batalkan Antrean — :code',
+        'dispatch_email_heading' => 'Masukkan Pengiriman Email ke Antrean',
+        'dispatch_email_desc' => 'Pilih pengirim (profil/user), tujuan, subjek, dan isi pesan. Email akan masuk ke channel Antrean Email untuk diproses worker.',
+        'dispatch_whatsapp_heading' => 'Masukkan Pengiriman WhatsApp ke Antrean',
+        'dispatch_whatsapp_desc' => 'Pesan WhatsApp akan masuk ke channel Antrean WhatsApp dan dikirim melalui gateway yang dikonfigurasi.',
     ],
 
     'notices' => [
@@ -130,6 +143,9 @@ return [
         'bulk_cancelled' => ':count antrean dibatalkan atau diminta berhenti.',
         'tick_processed' => 'Putaran worker selesai: :processed diproses, :remaining tersisa di antrean.',
         'backup_dispatched' => 'Job backup lokal telah dimasukkan ke antrean (:code).',
+        'email_dispatched' => 'Pengiriman email telah dimasukkan ke antrean (:code).',
+        'whatsapp_dispatched' => 'Pengiriman WhatsApp telah dimasukkan ke antrean (:code).',
+        'payment_reconcile_dispatched' => 'Job rekonsiliasi pembayaran telah dimasukkan ke antrean (:code).',
     ],
 
     'errors' => [
@@ -150,6 +166,7 @@ return [
     'email_steps' => [
         'configuring_smtp' => 'Menyiapkan konfigurasi SMTP…',
         'sending' => 'Mengirim email ke server SMTP…',
+        'sending_as' => 'Mengirim email sebagai :sender…',
         'sent' => 'Email berhasil dikirim',
     ],
 
@@ -189,9 +206,13 @@ return [
     'jobs' => [
         'email_client_event' => 'Email Notifikasi Proyek: :subject',
         'email_contact_reply' => 'Email Balasan Kontak: :subject',
+        'email_client_invitation' => 'Email Undangan Buyer: :subject',
+        'email_verification' => 'Email Verifikasi Akun: :recipient',
+        'email_test' => 'Email Uji SMTP: :recipient',
         'email_error_alert' => 'Email Peringatan Error: :subject',
         'email_generic' => 'Kirim Email: :subject',
         'whatsapp_message' => 'Kirim WhatsApp (:purpose) ke :recipient',
+        'whatsapp_verification' => 'Kode Verifikasi WhatsApp',
         'local_backup' => 'Backup Lokal & Uji Pemulihan In-Memory',
         'payment_due_reminder' => 'Pengingat Jatuh Tempo Invoice :invoice',
         'payment_reconcile_overdue' => 'Rekonsiliasi Transaksi & Termin Jatuh Tempo',

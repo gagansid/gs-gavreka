@@ -18,52 +18,68 @@ use Illuminate\Support\Facades\Mail;
  */
 class ContactReplies
 {
-    public static function available(): bool
+    public static function available(?string $senderKey = null): bool
     {
-        return filled(app(SiteSettings::class)->get('smtp_host'));
+        return app(MailSenderResolver::class)->isAvailable($senderKey, 'contact_reply');
     }
 
-    public static function send(ContactMessage $message, string $subject, string $body): ContactReply
+    public static function send(ContactMessage $message, string $subject, string $body, ?string $senderKey = null): ContactReply
     {
         Gate::authorize('update', $message);
         abort_unless(auth()->user()?->is_active && auth()->user()->can('messages.reply'), 403);
-        abort_unless(self::available(), 422, __('editor.reply_unavailable'));
+        abort_unless(self::available($senderKey), 422, __('editor.reply_unavailable'));
+
+        $reply = ContactReply::create([
+            'contact_message_id' => $message->id,
+            'subject' => $subject,
+            'body' => $body,
+            'delivered' => false,
+            'sent_at' => null,
+        ]);
 
         $settings = app(SiteSettings::class);
-        if ((bool) $settings->get('queue_async_mail', false)) {
-            $reply = ContactReply::create([
-                'contact_message_id' => $message->id,
-                'subject' => $subject,
-                'body' => $body,
-                'delivered' => false,
-                'sent_at' => null,
-            ]);
-
-            SendQueuedMailJob::dispatch(
-                kind: SendQueuedMailJob::KIND_CONTACT_REPLY,
-                recipientEmail: (string) $message->email,
-                subjectLabel: $subject,
-                mailData: [
-                    'contact_message_id' => $message->id,
-                    'reply_subject' => $subject,
-                    'reply_body' => $body,
-                ],
-                contactReplyId: $reply->id,
-            );
+        if ((bool) $settings->get('queue_async_mail', true)) {
+            try {
+                SendQueuedMailJob::dispatch(
+                    kind: SendQueuedMailJob::KIND_CONTACT_REPLY,
+                    recipientEmail: (string) $message->email,
+                    subjectLabel: $subject,
+                    mailData: [
+                        'contact_message_id' => $message->id,
+                        'reply_subject' => $subject,
+                        'reply_body' => $body,
+                    ],
+                    contactReplyId: $reply->id,
+                    senderKey: filled($senderKey) ? $senderKey : null,
+                    purpose: 'contact_reply',
+                );
+            } catch (\Throwable $e) {
+                app(ErrorRecorder::class)->captureThrowable($e, ['contact_message_id' => $message->id], 'mail', true);
+                Log::channel('operations')->warning('Contact reply delivery failed', ['_error_tracker_internal' => true, 'contact_message_id' => $message->id, 'error' => class_basename($e)]);
+            }
 
             return $reply->fresh();
         }
 
         $delivered = true;
         try {
-            MailRuntimeConfig::apply($settings);
-            Mail::to($message->email)->send(new ContactReplyMail($message, $subject, $body, $settings->get('contact_email') ?: null));
+            $resolved = app(MailSenderResolver::class)->apply($senderKey, 'contact_reply');
+            $replyTo = ($resolved && ($resolved['mode'] ?? 'global') !== 'global' && filled($resolved['reply_to'] ?? null))
+                ? (string) $resolved['reply_to']
+                : ($settings->get('contact_email') ?: null);
+            $mail = new ContactReplyMail($message, $subject, $body, $replyTo);
+            if ($resolved && filled($resolved['from_address'] ?? null)) {
+                $mail->from((string) $resolved['from_address'], filled($resolved['from_name'] ?? null) ? (string) $resolved['from_name'] : null);
+            }
+            Mail::to($message->email)->send($mail);
         } catch (\Throwable $e) {
             $delivered = false;
             app(ErrorRecorder::class)->captureThrowable($e, ['contact_message_id' => $message->id], 'mail', true);
             Log::channel('operations')->warning('Contact reply delivery failed', ['_error_tracker_internal' => true, 'contact_message_id' => $message->id, 'error' => class_basename($e)]);
         }
 
-        return ContactReply::create(['contact_message_id' => $message->id, 'subject' => $subject, 'body' => $body, 'delivered' => $delivered, 'sent_at' => $delivered ? now() : null]);
+        $reply->forceFill(['delivered' => $delivered, 'sent_at' => $delivered ? now() : null])->saveQuietly();
+
+        return $reply->fresh();
     }
 }

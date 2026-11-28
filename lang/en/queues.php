@@ -100,6 +100,11 @@ return [
         'retry_runs' => 'Retry History',
         'event_type' => 'Stage / Event',
         'step_message' => 'Step Details',
+        'email_purpose' => 'Email Type / Category',
+        'recipient_email' => 'Recipient Email',
+        'subject' => 'Email Subject',
+        'message_body' => 'Email Message Body',
+        'whatsapp_message' => 'WhatsApp Message',
     ],
 
     'actions' => [
@@ -111,7 +116,11 @@ return [
         'copy_trace' => 'Copy Stack Trace',
         'load_more_events' => 'Load more history',
         'process_now' => 'Process Queue',
+        'enqueue_menu' => 'Queue Task',
+        'dispatch_email' => 'Queue Email',
+        'dispatch_whatsapp' => 'Queue WhatsApp',
         'dispatch_backup' => 'Queue Backup',
+        'dispatch_payment_reconcile' => 'Queue Payment Reconcile',
         'bulk_retry' => 'Retry Selected',
         'bulk_cancel' => 'Cancel Selected',
     ],
@@ -120,6 +129,10 @@ return [
         'retry_heading' => 'Retry Queue Job — :code',
         'retry_desc' => 'The job will be re-queued into Laravel with a fresh execution reference code while preserving previous attempt history.',
         'cancel_heading' => 'Cancel Queue Job — :code',
+        'dispatch_email_heading' => 'Queue Outbound Email Delivery',
+        'dispatch_email_desc' => 'Choose a sender (profile or user), recipient, subject, and body. The email will be placed in the Email Queue for worker processing.',
+        'dispatch_whatsapp_heading' => 'Queue Outbound WhatsApp Message',
+        'dispatch_whatsapp_desc' => 'The WhatsApp message will be placed in the WhatsApp Queue and delivered via your configured gateway.',
     ],
 
     'notices' => [
@@ -130,6 +143,9 @@ return [
         'bulk_cancelled' => ':count job(s) cancelled or requested to stop.',
         'tick_processed' => 'Worker tick finished: :processed processed, :remaining remaining in queue.',
         'backup_dispatched' => 'Local backup job queued (:code).',
+        'email_dispatched' => 'Outbound email queued (:code).',
+        'whatsapp_dispatched' => 'Outbound WhatsApp message queued (:code).',
+        'payment_reconcile_dispatched' => 'Payment reconciliation job queued (:code).',
     ],
 
     'errors' => [
@@ -150,6 +166,7 @@ return [
     'email_steps' => [
         'configuring_smtp' => 'Applying SMTP runtime configuration…',
         'sending' => 'Sending email through SMTP server…',
+        'sending_as' => 'Sending email as :sender…',
         'sent' => 'Email sent successfully',
     ],
 
@@ -189,9 +206,13 @@ return [
     'jobs' => [
         'email_client_event' => 'Project Notification Email: :subject',
         'email_contact_reply' => 'Contact Reply Email: :subject',
+        'email_client_invitation' => 'Buyer Invitation Email: :subject',
+        'email_verification' => 'Account Verification Email: :recipient',
+        'email_test' => 'SMTP Test Email: :recipient',
         'email_error_alert' => 'Error Alert Email: :subject',
         'email_generic' => 'Send Email: :subject',
         'whatsapp_message' => 'Send WhatsApp (:purpose) to :recipient',
+        'whatsapp_verification' => 'WhatsApp Verification Code',
         'local_backup' => 'Local Backup & In-Memory Restore Drill',
         'payment_due_reminder' => 'Payment Due Reminder for :invoice',
         'payment_reconcile_overdue' => 'Payment Transaction & Overdue Reconciliation',

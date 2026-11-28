@@ -23,29 +23,9 @@
             <h1 class="fi-header-heading">{{ $title }}</h1>
         </div>
 
-        @if ($canDispatch)
+        @if ($canDispatch && ! empty($actions))
             <div class="fi-header-actions-ctn">
-                <div class="fi-ac fi-align-start">
-                    <button
-                        type="button"
-                        wire:click="processQueueNow"
-                        wire:loading.attr="disabled"
-                        class="gv-err-copy-btn"
-                    >
-                        <x-filament::icon icon="heroicon-o-play" />
-                        <span>{{ __('queues.actions.process_now') }}</span>
-                    </button>
-
-                    <button
-                        type="button"
-                        wire:click="dispatchBackupNow"
-                        wire:loading.attr="disabled"
-                        class="gv-err-copy-btn"
-                    >
-                        <x-filament::icon icon="heroicon-o-archive-box-arrow-down" />
-                        <span>{{ __('queues.actions.dispatch_backup') }}</span>
-                    </button>
-                </div>
+                <x-filament::actions :actions="$actions" />
             </div>
         @endif
     </header>

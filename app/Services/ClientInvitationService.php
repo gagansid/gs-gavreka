@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Jobs\Email\SendQueuedMailJob;
 use App\Mail\ClientInvitationMail;
 use App\Models\BuyerProfile;
 use App\Models\ClientInvitation;
@@ -145,7 +146,8 @@ class ClientInvitationService
         });
 
         $plainUrl = $this->invitationUrl($plainToken);
-        $this->deliverEmail($invitation, $plainUrl);
+        $senderKey = is_string($data['mail_sender'] ?? null) && trim($data['mail_sender']) !== '' ? trim($data['mail_sender']) : null;
+        $this->deliverEmail($invitation, $plainUrl, $senderKey);
 
         return [
             'invitation' => $invitation->fresh(['status', 'inviter', 'buyerProfile']),
@@ -156,7 +158,7 @@ class ClientInvitationService
     /**
      * @return array{invitation: ClientInvitation, plain_url: string}
      */
-    public function resend(User $actor, ClientInvitation $invitation): array
+    public function resend(User $actor, ClientInvitation $invitation, ?string $senderKey = null): array
     {
         Gate::forUser($actor)->authorize('resend', $invitation);
 
@@ -197,7 +199,8 @@ class ClientInvitationService
         });
 
         $plainUrl = $this->invitationUrl($plainToken);
-        $this->deliverEmail($updated, $plainUrl);
+        $cleanSender = is_string($senderKey) && trim($senderKey) !== '' ? trim($senderKey) : null;
+        $this->deliverEmail($updated, $plainUrl, $cleanSender);
 
         return [
             'invitation' => $updated->fresh(['status', 'inviter', 'buyerProfile']),
@@ -514,21 +517,56 @@ class ClientInvitationService
         RelationAudit::record($project, $before);
     }
 
-    private function deliverEmail(ClientInvitation $invitation, string $plainUrl): void
+    private function deliverEmail(ClientInvitation $invitation, string $plainUrl, ?string $senderKey = null): void
     {
         $notifier = app(ClientNotifier::class);
 
-        if (! $notifier->isEmailCategoryEnabled(ClientNotifier::EVENT_BUYER_INVITED) || ! ContactReplies::available()) {
+        if (! $notifier->isEmailCategoryEnabled(ClientNotifier::EVENT_BUYER_INVITED) || ! app(MailSenderResolver::class)->isAvailable($senderKey, 'invitation')) {
             $invitation->forceFill(['delivery_status' => ClientInvitation::DELIVERY_UNAVAILABLE])->save();
             $notifier->logBuyerInvited($invitation, ClientNotificationLog::STATUS_UNAVAILABLE);
 
             return;
         }
 
+        if ((bool) $this->settings->get('queue_async_mail', true)) {
+            $invitation->forceFill(['delivery_status' => ClientInvitation::DELIVERY_QUEUED])->saveQuietly();
+            $notifLog = $notifier->logBuyerInvited($invitation, ClientNotificationLog::STATUS_QUEUED);
+
+            try {
+                SendQueuedMailJob::dispatch(
+                    kind: SendQueuedMailJob::KIND_CLIENT_INVITATION,
+                    recipientEmail: (string) $invitation->email,
+                    subjectLabel: $invitation->buyer_name,
+                    mailData: [
+                        'invitation_id' => $invitation->id,
+                        'plain_url' => $plainUrl,
+                        'locale' => $invitation->locale,
+                        'client_project_id' => $invitation->client_project_id,
+                    ],
+                    notificationLogId: $notifLog?->id,
+                    clientInvitationId: $invitation->id,
+                    senderKey: $senderKey,
+                    purpose: 'invitation',
+                );
+            } catch (\Throwable $e) {
+                $invitation->forceFill(['delivery_status' => ClientInvitation::DELIVERY_FAILED])->saveQuietly();
+                Log::channel('operations')->warning('Client invitation email delivery failed', [
+                    'invitation_id' => $invitation->id,
+                    'error' => class_basename($e),
+                ]);
+            }
+
+            return;
+        }
+
         try {
             $invitation->loadMissing(['inviter', 'buyerProfile']);
-            MailRuntimeConfig::apply($this->settings);
-            Mail::to($invitation->email)->send(new ClientInvitationMail($invitation, $plainUrl));
+            $resolved = app(MailSenderResolver::class)->apply($senderKey, 'invitation');
+            $mail = new ClientInvitationMail($invitation, $plainUrl);
+            if ($resolved && filled($resolved['from_address'] ?? null)) {
+                $mail->from((string) $resolved['from_address'], filled($resolved['from_name'] ?? null) ? (string) $resolved['from_name'] : null);
+            }
+            Mail::to($invitation->email)->send($mail);
             $invitation->forceFill(['delivery_status' => ClientInvitation::DELIVERY_SENT])->save();
             $notifier->logBuyerInvited($invitation, ClientNotificationLog::STATUS_SENT);
         } catch (\Throwable $e) {

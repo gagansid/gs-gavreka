@@ -9,7 +9,9 @@ use App\Models\ClientInvitation;
 use App\Models\ClientInvitationStatus;
 use App\Models\User;
 use App\Services\ClientInvitationService;
+use App\Services\MailSenderResolver;
 use Filament\Actions\Action;
+use Filament\Forms\Components\Select;
 use Filament\Notifications\Notification;
 use Filament\Pages\Page;
 use Filament\Schemas\Components\View;
@@ -111,6 +113,7 @@ class ClientInvitationResource extends RecordResource
                     ->label(__('client.email_delivery_status'))
                     ->color(fn (?string $state): string => match ($state) {
                         ClientInvitation::DELIVERY_SENT => 'success',
+                        ClientInvitation::DELIVERY_QUEUED => 'info',
                         ClientInvitation::DELIVERY_UNAVAILABLE => 'warning',
                         ClientInvitation::DELIVERY_FAILED => 'danger',
                         default => 'gray',
@@ -140,6 +143,7 @@ class ClientInvitationResource extends RecordResource
                 SelectFilter::make('delivery_status')
                     ->label(__('client.email_delivery_status'))
                     ->options([
+                        ClientInvitation::DELIVERY_QUEUED => __('client.delivery.queued'),
                         ClientInvitation::DELIVERY_SENT => __('client.delivery.sent'),
                         ClientInvitation::DELIVERY_UNAVAILABLE => __('client.delivery.unavailable'),
                         ClientInvitation::DELIVERY_FAILED => __('client.delivery.failed'),
@@ -166,11 +170,26 @@ class ClientInvitationResource extends RecordResource
                     ->modalHeading(__('client.resend_confirm_heading'))
                     ->modalDescription(__('client.resend_confirm_desc'))
                     ->modalSubmitActionLabel(__('client.resend_invitation'))
-                    ->action(function (ClientInvitation $record, ClientInvitationHandlers\ListRecords $livewire): void {
+                    ->schema([
+                        Select::make('mail_sender')
+                            ->label(__('fields.mail_sender'))
+                            ->options(fn (): array => app(MailSenderResolver::class)->selectOptions('invitation'))
+                            ->default('')
+                            ->searchable()
+                            ->selectablePlaceholder(false)
+                            ->disabled(fn (): bool => app(MailSenderResolver::class)->isLockedFor('invitation'))
+                            ->helperText(fn (): string => app(MailSenderResolver::class)->isLockedFor('invitation')
+                                ? __('mail_senders.helpers.locked_by_routing')
+                                : __('mail_senders.helpers.select_sender')),
+                    ])
+                    ->action(function (ClientInvitation $record, array $data, ClientInvitationHandlers\ListRecords $livewire): void {
                         try {
                             /** @var User $actor */
                             $actor = auth()->user();
-                            $result = app(ClientInvitationService::class)->resend($actor, $record);
+                            $senderKey = is_string($data['mail_sender'] ?? null) && trim($data['mail_sender']) !== ''
+                                ? trim($data['mail_sender'])
+                                : null;
+                            $result = app(ClientInvitationService::class)->resend($actor, $record, $senderKey);
                             self::presentDeliveryOutcome($result['invitation'], $result['plain_url'], $livewire, isResend: true);
                         } catch (ValidationException $e) {
                             Notification::make()
@@ -223,6 +242,16 @@ class ClientInvitationResource extends RecordResource
                 ->success()
                 ->title($isResend ? __('client.invitation_resent_notice') : __('client.invitation_sent_notice'))
                 ->body(__('client.invitation_sent_body', ['email' => $invitation->email]))
+                ->send();
+
+            return;
+        }
+
+        if ($invitation->delivery_status === ClientInvitation::DELIVERY_QUEUED) {
+            Notification::make()
+                ->info()
+                ->title($isResend ? __('client.invitation_requeued_notice') : __('client.invitation_queued_notice'))
+                ->body(__('client.invitation_queued_body', ['email' => $invitation->email]))
                 ->send();
 
             return;

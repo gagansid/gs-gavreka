@@ -13,6 +13,7 @@ use App\Models\Role;
 use App\Models\User;
 use App\Services\ContactReplies;
 use App\Services\ContentHistory;
+use App\Services\MailSenderResolver;
 use App\Services\MediaLibrary;
 use App\Services\RelationAudit;
 use App\Services\SiteSettings;
@@ -162,16 +163,36 @@ class EditRecord extends \Filament\Resources\Pages\EditRecord
                 ->modalDescription(fn () => __('editor.reply_help', ['email' => $this->getRecord()->email]))
                 ->modalSubmitAction(fn (Action $action) => $action->icon(Heroicon::OutlinedPaperAirplane))
                 ->modalSubmitActionLabel(__('editor.reply_send'))
-                ->fillForm(fn () => ['subject' => Str::limit('Re: '.$this->getRecord()->subject, 200, '')])
+                ->fillForm(fn () => [
+                    'mail_sender' => '',
+                    'subject' => Str::limit('Re: '.$this->getRecord()->subject, 200, ''),
+                ])
                 ->schema([
+                    Select::make('mail_sender')
+                        ->label(__('fields.mail_sender'))
+                        ->options(fn (): array => app(MailSenderResolver::class)->selectOptions('contact_reply'))
+                        ->default('')
+                        ->searchable()
+                        ->selectablePlaceholder(false)
+                        ->disabled(fn (): bool => app(MailSenderResolver::class)->isLockedFor('contact_reply'))
+                        ->helperText(fn (): string => app(MailSenderResolver::class)->isLockedFor('contact_reply')
+                            ? __('mail_senders.helpers.locked_by_routing')
+                            : __('mail_senders.helpers.select_sender')),
                     TextInput::make('subject')->label(__('admin.subject'))->required()->maxLength(200),
                     Textarea::make('body')->label(__('admin.message'))->required()->minLength(2)->maxLength(10000)->rows(8),
                 ])
                 ->action(function (array $data) {
-                    $reply = ContactReplies::send($this->getRecord(), $data['subject'], $data['body']);
-                    $reply->delivered
-                        ? Notification::make()->title(__('editor.reply_sent'))->success()->send()
-                        : Notification::make()->title(__('editor.reply_failed'))->danger()->persistent()->send();
+                    $senderKey = is_string($data['mail_sender'] ?? null) && trim($data['mail_sender']) !== ''
+                        ? trim($data['mail_sender'])
+                        : null;
+                    $reply = ContactReplies::send($this->getRecord(), $data['subject'], $data['body'], $senderKey);
+                    if ($reply->delivered) {
+                        Notification::make()->title(__('editor.reply_sent'))->success()->send();
+                    } elseif (config('queue.default') !== 'sync' && (bool) app(SiteSettings::class)->get('queue_async_mail', true)) {
+                        Notification::make()->title(__('editor.reply_queued'))->info()->send();
+                    } else {
+                        Notification::make()->title(__('editor.reply_failed'))->danger()->persistent()->send();
+                    }
                 });
         }
         if ($this->getRecord() instanceof Page) {

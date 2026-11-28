@@ -6,6 +6,7 @@ use App\Filament\Resources\BuyerProfileResource;
 use App\Filament\Resources\ClientInvitationResource;
 use App\Models\User;
 use App\Services\ClientInvitationService;
+use App\Services\MailSenderResolver;
 use App\Support\Locales;
 use Filament\Actions\Action;
 use Filament\Forms\Components\Select;
@@ -64,6 +65,16 @@ class ListRecords extends \App\Filament\Shared\ListRecords
                     ->options(config('gavreka.locales'))
                     ->default(Locales::default())
                     ->required(),
+                Select::make('mail_sender')
+                    ->label(__('fields.mail_sender'))
+                    ->options(fn (): array => app(MailSenderResolver::class)->selectOptions('invitation'))
+                    ->default('')
+                    ->searchable()
+                    ->selectablePlaceholder(false)
+                    ->disabled(fn (): bool => app(MailSenderResolver::class)->isLockedFor('invitation'))
+                    ->helperText(fn (): string => app(MailSenderResolver::class)->isLockedFor('invitation')
+                        ? __('mail_senders.helpers.locked_by_routing')
+                        : __('mail_senders.helpers.select_sender')),
                 Select::make('assigned_handler_ids')
                     ->label(__('client.handlers'))
                     ->options(fn (): array => BuyerProfileResource::internalStaffOptions())

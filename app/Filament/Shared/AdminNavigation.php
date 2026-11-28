@@ -18,6 +18,7 @@ use App\Filament\Resources\ClientProjectStatusResource;
 use App\Filament\Resources\ClientProjectStatusTransitionResource;
 use App\Filament\Resources\ContactMessageResource;
 use App\Filament\Resources\ContactStatusResource;
+use App\Filament\Resources\MailSenderAccountResource;
 use App\Filament\Resources\MediaResource;
 use App\Filament\Resources\NavigationItemResource;
 use App\Filament\Resources\PageResource;
@@ -103,6 +104,7 @@ final class AdminNavigation
 
         // Sistem: konfigurasi lebih dulu, lalu pemantauan dan jejak audit.
         SiteSettings::class => [self::SYSTEM, 10],
+        MailSenderAccountResource::class => [self::SYSTEM, 15],
         PaymentGatewayResource::class => [self::SYSTEM, 20],
         Operations::class => [self::SYSTEM, 30],
         QueueJobRunResource::class => [self::SYSTEM, 35],

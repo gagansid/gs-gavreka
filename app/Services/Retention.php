@@ -31,6 +31,7 @@ use App\Models\ContactReply;
 use App\Models\ContactStatus;
 use App\Models\ErrorSeverity;
 use App\Models\ErrorStatus;
+use App\Models\MailSenderAccount;
 use App\Models\Media;
 use App\Models\NavigationItem;
 use App\Models\Page;
@@ -72,6 +73,7 @@ class Retention
         Post::class, Project::class, Page::class, NavigationItem::class, ContactReply::class, ContactMessage::class, Media::class, SystemErrorLog::class, QueueJobRun::class,
         Tag::class, Category::class, PublicationStatus::class, ProjectStatus::class, ContactStatus::class, ErrorStatus::class, ErrorSeverity::class, QueueStatus::class, QueueChannel::class,
         ClientInvitationStatus::class, ClientProjectStatus::class, ClientMilestoneStatus::class, ClientPaymentStatus::class,
+        MailSenderAccount::class,
         User::class, Role::class,
     ];
 

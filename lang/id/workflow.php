@@ -49,6 +49,7 @@ return [
         'client_project_reviews' => 'review dan penilaian proyek klien',
         'error_log_assignments' => 'penugasan atau penyelesaian log error',
         'queue_job_runs' => 'riwayat eksekusi antrean yang dipicu pengguna',
+        'mail_sender_accounts' => 'profil pengirim email',
         'audit' => 'kolom audit pembuat/pengubah/penghapus data',
     ],
 ];

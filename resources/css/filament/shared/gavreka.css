@@ -450,6 +450,26 @@
    border-top: 1px solid var(--border-color)
 }
 
+/* Two-column split layout inside Settings tabs (left: Email & SMTP, right: Per-type sender mapping). */
+.fi-body .gv-settings-form .gv-settings-split>.fi-sc,
+.fi-body .gv-settings-form .gv-settings-split .fi-sc:has(>.fi-grid-col>.fi-sc-component>.fi-sc-section) {
+   gap: 0
+}
+
+@media (min-width:64rem) {
+   .fi-body .gv-settings-form .gv-settings-split>.fi-sc>.fi-grid-col+.fi-grid-col {
+      border-inline-start: 1px solid var(--border-color)
+   }
+
+   .fi-body .gv-settings-form .gv-settings-split>.fi-sc>.fi-grid-col+.fi-grid-col .fi-section:not(.fi-aside) {
+      border-top: 0
+   }
+
+   .fi-body .gv-settings-form .gv-settings-split>.fi-sc>.fi-grid-col .fi-grid-col+.fi-grid-col .fi-section:not(.fi-aside) {
+      border-top: 1px solid var(--border-color)
+   }
+}
+
 /* Plain cards built in Blade (Beranda): same frame as sections. */
 .gv-card {
    display: flex;

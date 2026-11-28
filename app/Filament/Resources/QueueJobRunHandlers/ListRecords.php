@@ -2,17 +2,28 @@
 
 namespace App\Filament\Resources\QueueJobRunHandlers;
 
+use App\Filament\Resources\MailSenderAccountResource;
 use App\Filament\Resources\QueueJobRunResource;
 use App\Models\QueueChannel;
 use App\Models\QueueJobRun;
 use App\Models\QueueStatus;
 use App\Models\User;
+use App\Services\MailSenderResolver;
 use App\Services\Queue\QueueWorkflowService;
+use Filament\Actions\Action;
+use Filament\Actions\ActionGroup;
+use Filament\Forms\Components\Select;
+use Filament\Forms\Components\Textarea;
+use Filament\Forms\Components\TextInput;
 use Filament\Notifications\Notification;
 use Filament\Schemas\Components\Tabs\Tab;
+use Filament\Schemas\Components\Utilities\Get;
+use Filament\Support\Enums\Width;
+use Filament\Support\Icons\Heroicon;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Validation\ValidationException;
 
 class ListRecords extends \App\Filament\Shared\ListRecords
 {
@@ -77,6 +88,164 @@ class ListRecords extends \App\Filament\Shared\ListRecords
             ->send();
     }
 
+    protected function getHeaderActions(): array
+    {
+        if (! Gate::allows('dispatch', QueueJobRun::class)) {
+            return [];
+        }
+
+        return [
+            Action::make('processQueue')
+                ->label(__('queues.actions.process_now'))
+                ->icon(Heroicon::OutlinedPlay)
+                ->color('primary')
+                ->action(fn () => $this->processQueueNow()),
+            ActionGroup::make([
+                Action::make('dispatchEmail')
+                    ->label(__('queues.actions.dispatch_email'))
+                    ->icon(Heroicon::OutlinedEnvelope)
+                    ->modalWidth(Width::Large)
+                    ->modalIcon(Heroicon::OutlinedEnvelope)
+                    ->modalHeading(__('queues.modals.dispatch_email_heading'))
+                    ->modalDescription(__('queues.modals.dispatch_email_desc'))
+                    ->modalSubmitActionLabel(__('queues.actions.dispatch_email'))
+                    ->schema([
+                        Select::make('purpose')
+                            ->label(__('queues.fields.email_purpose'))
+                            ->options(fn (): array => MailSenderAccountResource::purposeOptions())
+                            ->default('general')
+                            ->selectablePlaceholder(false)
+                            ->live(),
+                        Select::make('mail_sender')
+                            ->label(__('fields.mail_sender'))
+                            ->options(fn (Get $get): array => app(MailSenderResolver::class)->selectOptions((string) ($get('purpose') ?: 'general')))
+                            ->default('')
+                            ->searchable()
+                            ->selectablePlaceholder(false)
+                            ->disabled(fn (Get $get): bool => app(MailSenderResolver::class)->isLockedFor((string) ($get('purpose') ?: 'general')))
+                            ->helperText(fn (Get $get): string => app(MailSenderResolver::class)->isLockedFor((string) ($get('purpose') ?: 'general'))
+                                ? __('mail_senders.helpers.locked_by_routing')
+                                : __('mail_senders.helpers.select_sender')),
+                        TextInput::make('recipient_email')
+                            ->label(__('queues.fields.recipient_email'))
+                            ->email()
+                            ->required()
+                            ->maxLength(254)
+                            ->default(fn (): ?string => auth()->user()?->email),
+                        TextInput::make('subject')
+                            ->label(__('queues.fields.subject'))
+                            ->required()
+                            ->maxLength(200),
+                        Textarea::make('body')
+                            ->label(__('queues.fields.message_body'))
+                            ->required()
+                            ->rows(5)
+                            ->maxLength(10000),
+                    ])
+                    ->action(function (array $data): void {
+                        try {
+                            /** @var User $actor */
+                            $actor = auth()->user();
+                            $purpose = is_string($data['purpose'] ?? null) && trim($data['purpose']) !== ''
+                                ? trim($data['purpose'])
+                                : 'general';
+                            $senderKey = is_string($data['mail_sender'] ?? null) && trim($data['mail_sender']) !== ''
+                                ? trim($data['mail_sender'])
+                                : null;
+                            $run = app(QueueWorkflowService::class)->dispatchEmail(
+                                actor: $actor,
+                                recipientEmail: (string) $data['recipient_email'],
+                                subject: (string) $data['subject'],
+                                body: (string) $data['body'],
+                                senderKey: $senderKey,
+                                purpose: $purpose,
+                            );
+
+                            Notification::make()
+                                ->success()
+                                ->title(__('queues.notices.email_dispatched', ['code' => $run->reference_code]))
+                                ->send();
+                        } catch (ValidationException $e) {
+                            Notification::make()
+                                ->warning()
+                                ->title(collect($e->errors())->flatten()->first() ?: __('fields.test_email_smtp_required'))
+                                ->send();
+                        }
+                    }),
+                Action::make('dispatchWhatsApp')
+                    ->label(__('queues.actions.dispatch_whatsapp'))
+                    ->icon(Heroicon::OutlinedChatBubbleLeftRight)
+                    ->modalWidth(Width::Medium)
+                    ->modalIcon(Heroicon::OutlinedChatBubbleLeftRight)
+                    ->modalHeading(__('queues.modals.dispatch_whatsapp_heading'))
+                    ->modalDescription(__('queues.modals.dispatch_whatsapp_desc'))
+                    ->modalSubmitActionLabel(__('queues.actions.dispatch_whatsapp'))
+                    ->schema([
+                        TextInput::make('phone')
+                            ->label(__('admin.fields.phone'))
+                            ->tel()
+                            ->required()
+                            ->maxLength(32)
+                            ->default(fn (): ?string => auth()->user()?->phone)
+                            ->placeholder('+62 812 3456 7890')
+                            ->prefixIcon(Heroicon::OutlinedDevicePhoneMobile)
+                            ->rule(fn () => function (string $attribute, mixed $value, \Closure $fail): void {
+                                if (User::normalizePhone((string) $value) === null) {
+                                    $fail(__('security.phone_invalid'));
+                                }
+                            }),
+                        Textarea::make('message')
+                            ->label(__('queues.fields.whatsapp_message'))
+                            ->required()
+                            ->rows(4)
+                            ->maxLength(4000),
+                    ])
+                    ->action(function (array $data): void {
+                        try {
+                            /** @var User $actor */
+                            $actor = auth()->user();
+                            $run = app(QueueWorkflowService::class)->dispatchWhatsApp(
+                                actor: $actor,
+                                phone: (string) $data['phone'],
+                                message: (string) $data['message'],
+                            );
+
+                            Notification::make()
+                                ->success()
+                                ->title(__('queues.notices.whatsapp_dispatched', ['code' => $run->reference_code]))
+                                ->send();
+                        } catch (ValidationException $e) {
+                            Notification::make()
+                                ->warning()
+                                ->title(collect($e->errors())->flatten()->first() ?: __('security.whatsapp_unavailable'))
+                                ->send();
+                        }
+                    }),
+                Action::make('dispatchBackup')
+                    ->label(__('queues.actions.dispatch_backup'))
+                    ->icon(Heroicon::OutlinedArchiveBoxArrowDown)
+                    ->action(fn () => $this->dispatchBackupNow()),
+                Action::make('dispatchPaymentReconcile')
+                    ->label(__('queues.actions.dispatch_payment_reconcile'))
+                    ->icon(Heroicon::OutlinedCreditCard)
+                    ->action(function (): void {
+                        /** @var User $actor */
+                        $actor = auth()->user();
+                        $run = app(QueueWorkflowService::class)->dispatchPaymentReconcile($actor);
+
+                        Notification::make()
+                            ->success()
+                            ->title(__('queues.notices.payment_reconcile_dispatched', ['code' => $run->reference_code]))
+                            ->send();
+                    }),
+            ])
+                ->label(__('queues.actions.enqueue_menu'))
+                ->icon(Heroicon::OutlinedPlusCircle)
+                ->color('gray')
+                ->button(),
+        ];
+    }
+
     protected function getTableQuery(): ?Builder
     {
         $query = parent::getTableQuery();
@@ -98,6 +267,7 @@ class ListRecords extends \App\Filament\Shared\ListRecords
             'channels' => QueueJobRunResource::channelSummaries(),
             'activeChannel' => $this->activeChannel,
             'canDispatch' => $canDispatch,
+            'actions' => $this->getCachedHeaderActions(),
         ]);
     }
 

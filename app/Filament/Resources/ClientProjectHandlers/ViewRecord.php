@@ -29,6 +29,7 @@ use App\Services\ClientProgressService;
 use App\Services\ClientProjectWorkflow;
 use App\Services\ClientReviewService;
 use App\Services\ContentRenderer;
+use App\Services\MailSenderResolver;
 use App\Services\SiteSettings;
 use App\Support\Locales;
 use App\Support\Money;
@@ -580,6 +581,16 @@ class ViewRecord extends BaseViewRecord
                     ->options(config('gavreka.locales'))
                     ->default(Locales::default())
                     ->required(),
+                Select::make('mail_sender')
+                    ->label(__('fields.mail_sender'))
+                    ->options(fn (): array => app(MailSenderResolver::class)->selectOptions('invitation'))
+                    ->default('')
+                    ->searchable()
+                    ->selectablePlaceholder(false)
+                    ->disabled(fn (): bool => app(MailSenderResolver::class)->isLockedFor('invitation'))
+                    ->helperText(fn (): string => app(MailSenderResolver::class)->isLockedFor('invitation')
+                        ? __('mail_senders.helpers.locked_by_routing')
+                        : __('mail_senders.helpers.select_sender')),
             ])
             ->action(function (array $data): void {
                 try {

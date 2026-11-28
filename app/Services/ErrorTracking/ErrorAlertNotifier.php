@@ -8,6 +8,7 @@ use App\Mail\SystemErrorAlertMail;
 use App\Models\SystemErrorLog;
 use App\Models\User;
 use App\Services\MailRuntimeConfig;
+use App\Services\MailSenderResolver;
 use App\Services\SiteSettings;
 use Filament\Actions\Action;
 use Filament\Notifications\Notification;
@@ -91,11 +92,11 @@ class ErrorAlertNotifier
             return;
         }
 
-        if (! MailRuntimeConfig::apply($settings)) {
+        if (! app(MailSenderResolver::class)->isAvailable(null, 'error_alert')) {
             return;
         }
 
-        $useQueue = (bool) $settings->get('queue_async_mail', false);
+        $useQueue = (bool) $settings->get('queue_async_mail', true);
 
         foreach ($recipients as $user) {
             if (blank($user->email)) {
@@ -114,8 +115,10 @@ class ErrorAlertNotifier
                             'detail_url' => $url,
                             'locale' => $this->userLocale($user),
                         ],
+                        purpose: 'error_alert',
                     );
                 } else {
+                    MailRuntimeConfig::apply($settings);
                     Mail::to($user->email)->send(new SystemErrorAlertMail($log, $user, $isRegression, $url));
                 }
             } catch (\Throwable) {

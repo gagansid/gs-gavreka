@@ -36,6 +36,7 @@ return [
     'reply_help' => 'The reply is sent to :email through the SMTP in Settings and kept in the message history.',
     'reply_unavailable' => 'Reply is unavailable: SMTP is not configured in Settings → Email.',
     'reply_sent' => 'Reply sent.',
+    'reply_queued' => 'Reply queued in the Email Queue for delivery.',
     'reply_failed' => 'The reply could not be sent. It is kept in the history; check the SMTP settings.',
     'replies' => 'Reply history',
     'reply_delivered' => 'Sent',

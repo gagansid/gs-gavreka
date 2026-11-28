@@ -126,15 +126,15 @@ class ClientNotifier
      * Event 1: `buyer.invited` — records honest email delivery outcome in client_notification_logs
      * without storing email addresses, tokens, or SMTP secrets.
      */
-    public function logBuyerInvited(ClientInvitation $invitation, string $status, ?string $errorClass = null): void
+    public function logBuyerInvited(ClientInvitation $invitation, string $status, ?string $errorClass = null): ?ClientNotificationLog
     {
         if (! Schema::hasTable('client_notification_logs')) {
-            return;
+            return null;
         }
 
         $notifiableId = $invitation->buyerProfile?->user_id ?: $invitation->id;
 
-        ClientNotificationLog::create([
+        return ClientNotificationLog::create([
             'event' => self::EVENT_BUYER_INVITED,
             'channel' => ClientNotificationLog::CHANNEL_EMAIL,
             'notifiable_id' => $notifiableId,
@@ -1589,7 +1589,13 @@ class ClientNotifier
                 && ClientNotificationLog::query()->where('dedupe_key', $emailDedupe)->exists();
 
             if (! $alreadyLoggedEmail) {
-                if (! ContactReplies::available()) {
+                $purpose = match (true) {
+                    str_starts_with($eventCode, 'payment.') => 'billing',
+                    str_starts_with($eventCode, 'buyer.'), str_starts_with($eventCode, 'team.') => 'invitation',
+                    default => 'client_project',
+                };
+
+                if (! app(MailSenderResolver::class)->isAvailable(null, $purpose)) {
                     if ($hasLogTable) {
                         ClientNotificationLog::create([
                             'event' => $eventCode,
@@ -1612,7 +1618,7 @@ class ClientNotifier
                         ? '['.$project->code.'] '.$title.' — '.$brand
                         : $title.' — '.$brand;
 
-                    if ((bool) $this->settings->get('queue_async_mail', false)) {
+                    if ((bool) $this->settings->get('queue_async_mail', true)) {
                         $notifLog = null;
                         if ($hasLogTable) {
                             $notifLog = ClientNotificationLog::create([
@@ -1628,27 +1634,38 @@ class ClientNotifier
                             ]);
                         }
 
-                        SendQueuedMailJob::dispatch(
-                            kind: SendQueuedMailJob::KIND_CLIENT_EVENT,
-                            recipientEmail: (string) $recipient->email,
-                            subjectLabel: $subjectLine,
-                            mailData: [
-                                'event_code' => $eventCode,
-                                'locale' => $locale,
-                                'recipient_name' => $recipient->name,
-                                'category_label' => $categoryLabel,
-                                'subject_line' => $subjectLine,
-                                'heading_line' => $title,
-                                'body_text' => $body,
-                                'cta_label' => $ctaLabel,
-                                'cta_url' => $ctaUrl,
-                                'meta' => $meta,
-                                'tone' => $tone,
+                        try {
+                            SendQueuedMailJob::dispatch(
+                                kind: SendQueuedMailJob::KIND_CLIENT_EVENT,
+                                recipientEmail: (string) $recipient->email,
+                                subjectLabel: $subjectLine,
+                                mailData: [
+                                    'event_code' => $eventCode,
+                                    'locale' => $locale,
+                                    'recipient_name' => $recipient->name,
+                                    'category_label' => $categoryLabel,
+                                    'subject_line' => $subjectLine,
+                                    'heading_line' => $title,
+                                    'body_text' => $body,
+                                    'cta_label' => $ctaLabel,
+                                    'cta_url' => $ctaUrl,
+                                    'meta' => $meta,
+                                    'tone' => $tone,
+                                    'client_project_id' => $project?->id,
+                                ],
+                                notificationLogId: $notifLog?->id,
+                                purpose: $purpose,
+                            );
+                            $anyDispatched = true;
+                        } catch (\Throwable $e) {
+                            // On sync queue, SendQueuedMailJob already updated notification log to failed.
+                            Log::channel('operations')->warning('Client notification email failed', [
+                                'event' => $eventCode,
+                                'notifiable_id' => $recipient->id,
                                 'client_project_id' => $project?->id,
-                            ],
-                            notificationLogId: $notifLog?->id,
-                        );
-                        $anyDispatched = true;
+                                'error' => class_basename($e),
+                            ]);
+                        }
                     } else {
                         try {
                             MailRuntimeConfig::apply($this->settings);

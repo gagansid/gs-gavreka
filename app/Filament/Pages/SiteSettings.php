@@ -2,17 +2,24 @@
 
 namespace App\Filament\Pages;
 
+use App\Filament\Resources\MailSenderAccountResource;
 use App\Filament\Shared\Concerns\HasAdminNavigation;
 use App\Filament\Shared\Concerns\HasIconBreadcrumbs;
 use App\Filament\Shared\ResourceFields;
-use App\Mail\TestEmailMail;
+use App\Jobs\Email\SendQueuedMailJob;
+use App\Jobs\WhatsApp\SendWhatsAppMessageJob;
+use App\Models\MailSenderAccount;
+use App\Models\QueueJobRun;
 use App\Models\User;
 use App\Services\AuthSessionConfig;
 use App\Services\MailRuntimeConfig;
+use App\Services\MailSenderResolver;
+use App\Services\Queue\QueueTracker;
 use App\Services\SiteSettings as Settings;
 use App\Services\Turnstile;
 use App\Services\WhatsAppChannel;
 use App\Support\Color;
+use App\Support\Seo;
 use App\Support\UploadLimits;
 use Filament\Actions\Action;
 use Filament\Forms\Components\ColorPicker;
@@ -24,6 +31,8 @@ use Filament\Forms\Concerns\InteractsWithForms;
 use Filament\Forms\Contracts\HasForms;
 use Filament\Notifications\Notification;
 use Filament\Pages\Page;
+use Filament\Schemas\Components\Grid;
+use Filament\Schemas\Components\Group;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Components\Tabs;
 use Filament\Schemas\Components\Tabs\Tab;
@@ -36,7 +45,6 @@ use Filament\Support\Facades\FilamentView;
 use Filament\Support\Icons\Heroicon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Lang;
-use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Number;
 use Illuminate\Validation\ValidationException;
 
@@ -71,7 +79,12 @@ class SiteSettings extends Page implements HasForms
             'client_notify_email_progress', 'client_notify_email_payments', 'client_notify_email_reviews',
         ],
         'security' => ['require_2fa', 'require_email_verification', 'require_phone_verification', 'remember_me_days', 'turnstile_login_enabled', 'turnstile_contact_enabled', 'turnstile_site_key', 'turnstile_secret_key', 'turnstile_hostnames'],
-        'email' => ['mail_from_name', 'mail_from_address', 'smtp_host', 'smtp_port', 'smtp_username', 'smtp_password', 'smtp_scheme', 'queue_async_mail', 'whatsapp_provider', 'whatsapp_meta_phone_id', 'whatsapp_meta_version', 'whatsapp_meta_template', 'whatsapp_gateway_preset', 'whatsapp_gateway_url', 'whatsapp_waha_session', 'whatsapp_token', 'notify_in_review', 'notify_needs_revision', 'notify_scheduled', 'notify_published'],
+        'email' => [
+            'mail_from_name', 'mail_from_address', 'smtp_host', 'smtp_port', 'smtp_username', 'smtp_password', 'smtp_scheme', 'queue_async_mail',
+            'mail_sender_strict', 'mail_sender_general', 'mail_sender_contact_reply', 'mail_sender_invitation', 'mail_sender_client_project', 'mail_sender_billing', 'mail_sender_verification', 'mail_sender_error_alert',
+            'whatsapp_provider', 'whatsapp_meta_phone_id', 'whatsapp_meta_version', 'whatsapp_meta_template', 'whatsapp_gateway_preset', 'whatsapp_gateway_url', 'whatsapp_waha_session', 'whatsapp_token',
+            'notify_in_review', 'notify_needs_revision', 'notify_scheduled', 'notify_published',
+        ],
     ];
 
     public static function canAccess(): bool
@@ -96,7 +109,15 @@ class SiteSettings extends Page implements HasForms
             'analytics_retention_days' => 90,
             'error_log_retention_days' => 90,
             'queue_retention_days' => 30,
-            'queue_async_mail' => false,
+            'queue_async_mail' => true,
+            'mail_sender_strict' => false,
+            'mail_sender_general' => '',
+            'mail_sender_contact_reply' => '',
+            'mail_sender_invitation' => '',
+            'mail_sender_client_project' => '',
+            'mail_sender_billing' => '',
+            'mail_sender_verification' => '',
+            'mail_sender_error_alert' => '',
             'error_log_capture_404' => false,
             'error_log_email_alert' => false,
             'remember_me_days' => AuthSessionConfig::DEFAULT_REMEMBER_DAYS,
@@ -237,14 +258,54 @@ class SiteSettings extends Page implements HasForms
                     ]),
             ]),
             $tab('email', 'heroicon-o-envelope', [
-                $section('sender', [$input('mail_from_name'), $input('mail_from_address')->email()]),
-                $section('smtp', [
-                    $input('smtp_host')->placeholder('smtp.gmail.com'), TextInput::make('smtp_port')->label(__('fields.smtp_port'))->numeric()->minValue(1)->maxValue(65535)->placeholder('587'),
-                    $input('smtp_username'), $input('smtp_password')->password()->revealable()->autocomplete('new-password')->helperText(__('fields.smtp_password_help'))
-                        ->extraInputAttributes(['readonly' => true, 'x-on:focus' => '$el.removeAttribute(\'readonly\')', 'x-on:pointerdown' => '$el.removeAttribute(\'readonly\')', 'data-lpignore' => 'true', 'data-1p-ignore' => 'true']),
-                    Select::make('smtp_scheme')->label(__('fields.smtp_scheme'))->options(['smtp' => 'SMTP / STARTTLS', 'smtps' => 'SMTPS'])->default('smtp')->selectablePlaceholder(false)->helperText(__('fields.smtp_scheme_help')),
-                    Toggle::make('queue_async_mail')->label(__('fields.queue_async_mail'))->helperText(__('fields.queue_async_mail_help'))->default(false)->columnSpanFull(),
-                ]),
+                Grid::make(['default' => 1, 'lg' => 2])
+                    ->extraAttributes(['class' => 'gv-settings-split'])
+                    ->columnSpanFull()
+                    ->schema([
+                        Group::make([
+                            $section('sender', [$input('mail_from_name'), $input('mail_from_address')->email()]),
+                            $section('smtp', [
+                                $input('smtp_host')->placeholder('smtp.gmail.com'), TextInput::make('smtp_port')->label(__('fields.smtp_port'))->numeric()->minValue(1)->maxValue(65535)->placeholder('587'),
+                                $input('smtp_username'), $input('smtp_password')->password()->revealable()->autocomplete('new-password')->helperText(__('fields.smtp_password_help'))
+                                    ->extraInputAttributes(['readonly' => true, 'x-on:focus' => '$el.removeAttribute(\'readonly\')', 'x-on:pointerdown' => '$el.removeAttribute(\'readonly\')', 'data-lpignore' => 'true', 'data-1p-ignore' => 'true']),
+                                Select::make('smtp_scheme')->label(__('fields.smtp_scheme'))->options(['smtp' => 'SMTP / STARTTLS', 'smtps' => 'SMTPS'])->default('smtp')->selectablePlaceholder(false)->helperText(__('fields.smtp_scheme_help'))->columnSpanFull(),
+                                Toggle::make('queue_async_mail')->label(__('fields.queue_async_mail'))->helperText(__('fields.queue_async_mail_help'))->default(true)->columnSpanFull(),
+                            ]),
+                        ])->columnSpan(1),
+                        Group::make([
+                            Section::make(__('fields.sections.mail_routing'))
+                                ->description(__('fields.sections.mail_routing_desc'))
+                                ->icon('heroicon-o-arrows-right-left')
+                                ->headerActions([
+                                    Action::make('manageMailSenders')
+                                        ->label(__('mail_senders.actions.manage_senders'))
+                                        ->icon(Heroicon::OutlinedAtSymbol)
+                                        ->color('gray')
+                                        ->url(fn (): string => MailSenderAccountResource::getUrl('index'))
+                                        ->visible(fn (): bool => MailSenderAccountResource::canViewAny()),
+                                ])
+                                ->schema(array_merge(
+                                    array_map(
+                                        fn (string $purpose): Select => Select::make(MailSenderResolver::settingKeyForPurpose($purpose))
+                                            ->label(__('mail_senders.purposes.'.$purpose))
+                                            ->options(fn (): array => app(MailSenderResolver::class)->routingOptions())
+                                            ->default('')
+                                            ->searchable()
+                                            ->selectablePlaceholder(false)
+                                            ->helperText(__('mail_senders.routing_help.'.$purpose)),
+                                        MailSenderAccount::PURPOSES,
+                                    ),
+                                    [
+                                        Toggle::make('mail_sender_strict')
+                                            ->label(__('fields.mail_sender_strict'))
+                                            ->helperText(__('fields.mail_sender_strict_help'))
+                                            ->default(false),
+                                    ],
+                                ))
+                                ->columns(1)
+                                ->columnSpanFull(),
+                        ])->columnSpan(1),
+                    ]),
                 $section('whatsapp', [
                     Select::make('whatsapp_provider')
                         ->label(__('fields.whatsapp_provider'))
@@ -385,8 +446,11 @@ class SiteSettings extends Page implements HasForms
                 $effectiveSmtp = $user->can('settings.email.update')
                     ? ($data['smtp_host'] ?? null)
                     : $settings->get('smtp_host');
+                $verificationSender = $user->can('settings.email.update')
+                    ? ($data['mail_sender_verification'] ?? null)
+                    : $settings->get('mail_sender_verification');
 
-                if (blank($effectiveSmtp)) {
+                if (blank($effectiveSmtp) && ! app(MailSenderResolver::class)->isAvailable(is_string($verificationSender) ? $verificationSender : null, 'verification')) {
                     $errors['data.require_email_verification'] = __('security.policy_email_requires_smtp');
                 } elseif (! $user instanceof User || ! $user->hasVerifiedEmailAddress()) {
                     $errors['data.require_email_verification'] = __('security.policy_email_requires_self_verified');
@@ -444,9 +508,38 @@ class SiteSettings extends Page implements HasForms
                     $url = static::getUrl();
                     $this->redirect($url, navigate: $beforeTheme === $afterTheme && FilamentView::hasSpaMode($url));
                 }),
-            Action::make('test_email')->label(__('fields.test_email'))->icon(Heroicon::OutlinedPaperAirplane)->color('gray')->visible(fn () => auth()->user()->can('settings.email.update'))->requiresConfirmation()
-                ->modalSubmitAction(fn (Action $action) => $action->icon(Heroicon::OutlinedPaperAirplane))->action(function () {
-                    if (! MailRuntimeConfig::apply()) {
+            Action::make('test_email')
+                ->label(__('fields.test_email'))
+                ->icon(Heroicon::OutlinedPaperAirplane)
+                ->color('gray')
+                ->visible(fn () => auth()->user()->can('settings.email.update'))
+                ->modalWidth(Width::Medium)
+                ->modalIcon(Heroicon::OutlinedPaperAirplane)
+                ->modalHeading(__('fields.test_email'))
+                ->modalSubmitAction(fn (Action $action) => $action->icon(Heroicon::OutlinedPaperAirplane))
+                ->schema([
+                    Select::make('mail_sender')
+                        ->label(__('fields.mail_sender'))
+                        ->options(fn (): array => app(MailSenderResolver::class)->selectOptions('general'))
+                        ->default('')
+                        ->searchable()
+                        ->selectablePlaceholder(false)
+                        ->disabled(fn (): bool => app(MailSenderResolver::class)->isLockedFor('general'))
+                        ->helperText(fn (): string => app(MailSenderResolver::class)->isLockedFor('general')
+                            ? __('mail_senders.helpers.locked_by_routing')
+                            : __('mail_senders.helpers.select_sender')),
+                    TextInput::make('recipient_email')
+                        ->label(__('mail_senders.fields.recipient_email'))
+                        ->email()
+                        ->maxLength(254)
+                        ->default(fn (): ?string => auth()->user()?->email),
+                ])
+                ->action(function (array $data): void {
+                    $senderKey = is_string($data['mail_sender'] ?? null) && trim($data['mail_sender']) !== ''
+                        ? trim($data['mail_sender'])
+                        : null;
+
+                    if (! app(MailSenderResolver::class)->isAvailable($senderKey, 'general')) {
                         Notification::make()
                             ->title(__('fields.test_email_smtp_required'))
                             ->body(__('fields.test_email_smtp_required_body'))
@@ -459,8 +552,35 @@ class SiteSettings extends Page implements HasForms
                     try {
                         /** @var User $user */
                         $user = auth()->user();
-                        Mail::to($user->email)->send(new TestEmailMail($user));
-                        Notification::make()->title(__('fields.test_email_sent'))->success()->send();
+                        $recipient = trim((string) ($data['recipient_email'] ?? '')) ?: (string) $user->email;
+                        $job = new SendQueuedMailJob(
+                            kind: SendQueuedMailJob::KIND_TEST_EMAIL,
+                            recipientEmail: $recipient,
+                            subjectLabel: __('security.mail_test_subject', ['brand' => Seo::siteName()], $user->locale ?: config('app.locale', 'id')),
+                            mailData: [
+                                'user_id' => $user->id,
+                                'recipient_name' => $user->name,
+                                'locale' => $user->locale ?: config('app.locale', 'id'),
+                            ],
+                            senderKey: $senderKey,
+                            purpose: 'general',
+                        );
+                        $job->triggeredById = (string) $user->getKey();
+                        $job->triggeredByName = $user->name;
+                        QueueTracker::rememberManagedJob($job);
+
+                        dispatch($job);
+
+                        $run = QueueJobRun::withTrashed()->with('status')->find($job->queueRunId());
+                        if ($run?->isCompleted()) {
+                            Notification::make()->title(__('fields.test_email_sent'))->success()->send();
+                        } else {
+                            Notification::make()
+                                ->title(__('fields.test_email_queued'))
+                                ->body(__('mail_senders.notices.test_queued_body', ['code' => $run?->reference_code ?? '—']))
+                                ->info()
+                                ->send();
+                        }
                     } catch (\Throwable $e) {
                         report($e);
                         Notification::make()
@@ -496,13 +616,40 @@ class SiteSettings extends Page implements HasForms
                         }),
                 ])
                 ->action(function (array $data): void {
-                    if (app(WhatsAppChannel::class)->sendTest((string) $data['phone'])) {
-                        Notification::make()->title(__('fields.test_whatsapp_sent'))->success()->send();
+                    if (! app(WhatsAppChannel::class)->available()) {
+                        Notification::make()->title(__('fields.test_whatsapp_failed'))->danger()->send();
 
                         return;
                     }
 
-                    Notification::make()->title(__('fields.test_whatsapp_failed'))->danger()->send();
+                    try {
+                        /** @var User $user */
+                        $user = auth()->user();
+                        $job = new SendWhatsAppMessageJob(
+                            phone: (string) $data['phone'],
+                            message: '',
+                            purpose: SendWhatsAppMessageJob::PURPOSE_TEST,
+                            locale: $user->locale ?: config('app.locale', 'id'),
+                        );
+                        $job->triggeredById = (string) $user->getKey();
+                        $job->triggeredByName = $user->name;
+                        QueueTracker::rememberManagedJob($job);
+
+                        dispatch($job);
+
+                        $run = QueueJobRun::withTrashed()->with('status')->find($job->queueRunId());
+                        if ($run?->isCompleted()) {
+                            Notification::make()->title(__('fields.test_whatsapp_sent'))->success()->send();
+                        } else {
+                            Notification::make()
+                                ->title(__('fields.test_whatsapp_queued'))
+                                ->body(__('mail_senders.notices.test_queued_body', ['code' => $run?->reference_code ?? '—']))
+                                ->info()
+                                ->send();
+                        }
+                    } catch (\Throwable) {
+                        Notification::make()->title(__('fields.test_whatsapp_failed'))->danger()->send();
+                    }
                 }),
         ];
     }
