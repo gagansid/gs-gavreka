@@ -171,34 +171,34 @@ class SiteSettings extends Page implements HasForms
                     $input('social_github')->label('GitHub')->url()->prefixIcon('heroicon-o-link'),
                     $input('social_linkedin')->label('LinkedIn')->url()->prefixIcon('heroicon-o-link'),
                     $input('social_instagram')->label('Instagram')->url()->prefixIcon('heroicon-o-link'),
-                ]),
-                $section('home', [$text('hero_title_id', 200), $text('hero_title_en', 200), $text('hero_desc_id', 1000, 3), $text('hero_desc_en', 1000, 3)]),
+                ], 'heroicon-o-building-office-2'),
+                $section('home', [$text('hero_title_id', 200), $text('hero_title_en', 200), $text('hero_desc_id', 1000, 3), $text('hero_desc_en', 1000, 3)], 'heroicon-o-home'),
                 $section('regional', [
                     Select::make('timezone')->label(__('fields.timezone'))->options(array_combine(\DateTimeZone::listIdentifiers(), \DateTimeZone::listIdentifiers()))->searchable()->required(),
                     TextInput::make('posts_per_page')->label(__('fields.items_per_page'))->numeric()->minValue(1)->maxValue(50)->required(),
                     Select::make('date_format')->label(__('fields.date_format'))->options(['d M Y' => '31 Oct 2026', 'd/m/Y' => '31/10/2026', 'Y-m-d' => '2026-10-31'])->default('d M Y'),
                     Select::make('time_format')->label(__('fields.time_format'))->options(['H:i' => __('fields.time_24').' (14:30)', 'h:i A' => __('fields.time_12').' (02:30 PM)'])->default('H:i'),
-                ]),
+                ], 'heroicon-o-clock'),
                 $section('media', [
                     Select::make('media_types')->label(__('fields.image_types'))->options(['image/jpeg' => 'JPEG', 'image/png' => 'PNG', 'image/webp' => 'WebP'])->multiple()->minItems(1)->default(['image/jpeg', 'image/png', 'image/webp']),
                     TextInput::make('image_max_dimension')->label(__('fields.image_size_limit'))->numeric()->minValue(320)->maxValue(4096)->default(1920),
                     TextInput::make('upload_max_kb')->label(__('fields.upload_limit'))->numeric()->minValue(100)->maxValue(10240)->required()
                         ->helperText(fn () => __('fields.upload_limit_server', ['size' => Number::fileSize(min(UploadLimits::serverKb(), 1048576) * 1024)])),
-                ]),
+                ], 'heroicon-o-photo'),
                 $section('seo', [
                     $text('seo_description_id', 500), $text('seo_description_en', 500),
                     ResourceFields::image('share_image')->columnSpanFull(),
                     Toggle::make('search_indexing')->label(__('fields.allow_search_indexing')),
                     Toggle::make('maintenance')->label(__('fields.maintenance_mode')),
                     $text('maintenance_message_id', 500), $text('maintenance_message_en', 500),
-                ]),
+                ], 'heroicon-o-magnifying-glass'),
                 $section('retention', [
                     TextInput::make('analytics_retention_days')->label(__('analytics.retention'))->numeric()->required()->minValue(1)->maxValue(3650)->default(90)->helperText(__('analytics.retention_help')),
                     TextInput::make('trash_retention_days')->label(__('fields.trash_retention_days'))->numeric()->minValue(0)->maxValue(3650)->helperText(__('fields.trash_retention_help')),
                     TextInput::make('audit_retention_days')->label(__('fields.audit_retention_days'))->numeric()->minValue(0)->maxValue(3650)->helperText(__('fields.audit_retention_help')),
                     TextInput::make('error_log_retention_days')->label(__('fields.error_log_retention_days'))->numeric()->minValue(0)->maxValue(3650)->default(90)->helperText(__('fields.error_log_retention_help')),
                     TextInput::make('queue_retention_days')->label(__('fields.queue_retention_days'))->numeric()->minValue(0)->maxValue(3650)->default(30)->helperText(__('fields.queue_retention_help')),
-                ]),
+                ], 'heroicon-o-archive-box'),
                 $section('error_tracking', [
                     Toggle::make('error_log_capture_404')->label(__('fields.error_log_capture_404'))->helperText(__('fields.error_log_capture_404_help'))->default(false),
                     Toggle::make('error_log_email_alert')->label(__('fields.error_log_email_alert'))->helperText(__('fields.error_log_email_alert_help'))->default(false),
@@ -274,6 +274,7 @@ class SiteSettings extends Page implements HasForms
                             Section::make(__('fields.sections.sender'))
                                 ->key('sender_primary', isInheritable: false)
                                 ->description(__('fields.sections.sender_desc'))
+                                ->icon('heroicon-o-at-symbol')
                                 ->headerActions([
                                     Action::make('addMailSender')
                                         ->label(__('mail_senders.actions.add_sender'))
@@ -399,11 +400,12 @@ class SiteSettings extends Page implements HasForms
                                     ->extraInputAttributes(['readonly' => true, 'x-on:focus' => '$el.removeAttribute(\'readonly\')', 'x-on:pointerdown' => '$el.removeAttribute(\'readonly\')', 'data-lpignore' => 'true', 'data-1p-ignore' => 'true']),
                                 Select::make('smtp_scheme')->label(__('fields.smtp_scheme'))->options(['smtp' => 'SMTP / STARTTLS', 'smtps' => 'SMTPS'])->default('smtp')->selectablePlaceholder(false)->helperText(__('fields.smtp_scheme_help'))->columnSpanFull(),
                                 Toggle::make('queue_async_mail')->label(__('fields.queue_async_mail'))->helperText(__('fields.queue_async_mail_help'))->default(true)->columnSpanFull(),
-                            ]),
+                            ], 'heroicon-o-server-stack'),
                         ])->columnSpan(1),
                         Group::make([
                             Section::make(__('fields.sections.mail_routing'))
                                 ->description(__('fields.sections.mail_routing_desc'))
+                                ->icon('heroicon-o-arrows-right-left')
                                 ->headerActions([
                                     Action::make('manageMailSenders')
                                         ->label(fn (): string => __('mail_senders.actions.manage_senders_count', [
@@ -444,6 +446,7 @@ class SiteSettings extends Page implements HasForms
                         Group::make([
                             Section::make(__('fields.sections.whatsapp'))
                                 ->description(__('fields.sections.whatsapp_desc'))
+                                ->icon('heroicon-o-chat-bubble-left-right')
                                 ->schema([
                                     Select::make('whatsapp_provider')
                                         ->label(__('fields.whatsapp_provider'))
@@ -515,6 +518,7 @@ class SiteSettings extends Page implements HasForms
                         Group::make([
                             Section::make(__('fields.sections.notifications'))
                                 ->description(__('fields.sections.notifications_desc'))
+                                ->icon('heroicon-o-bell')
                                 ->schema([
                                     Toggle::make('notify_in_review')->label(__('fields.review_notifications'))->default(true),
                                     Toggle::make('notify_needs_revision')->label(__('fields.revision_notifications'))->default(true),
