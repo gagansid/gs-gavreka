@@ -68,7 +68,7 @@ class ListRecords extends \App\Filament\Shared\ListRecords
                 Select::make('mail_sender')
                     ->label(__('fields.mail_sender'))
                     ->options(fn (): array => app(MailSenderResolver::class)->selectOptions('invitation'))
-                    ->default('')
+                    ->default('default')
                     ->searchable()
                     ->selectablePlaceholder(false)
                     ->disabled(fn (): bool => app(MailSenderResolver::class)->isLockedFor('invitation'))

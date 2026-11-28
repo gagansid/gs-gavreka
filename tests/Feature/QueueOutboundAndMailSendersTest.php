@@ -30,6 +30,7 @@ use App\Services\Queue\QueueTracker;
 use App\Services\Queue\QueueWorkflowService;
 use App\Services\SiteSettings;
 use App\Services\UserReferences;
+use Filament\Actions\Testing\TestAction;
 use Filament\Facades\Filament;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request as HttpRequest;
@@ -507,5 +508,23 @@ class QueueOutboundAndMailSendersTest extends TestCase
         ]);
 
         Mail::assertSent(ClientInvitationMail::class, fn (ClientInvitationMail $m) => collect($m->from)->contains(fn (array $f): bool => ($f['address'] ?? null) === 'onboarding@gavreka.test') && $m->hasReplyTo('onboarding@gavreka.test'));
+
+        // Quick-add MailSenderAccount directly from SiteSettings -> Email section action
+        Livewire::test(SiteSettingsPage::class)
+            ->callAction(TestAction::make('addMailSender')->schemaComponent('sender_primary', 'form'), data: [
+                'name' => 'Support Quick Add',
+                'from_name' => 'Support Gavreka',
+                'from_address' => 'support.quick@gavreka.test',
+                'reply_to_address' => 'support.quick@gavreka.test',
+                'use_custom_smtp' => false,
+            ])
+            ->assertHasNoActionErrors()
+            ->assertNotified(__('mail_senders.notices.sender_added'));
+
+        $this->assertDatabaseHas('mail_sender_accounts', [
+            'name' => 'Support Quick Add',
+            'from_address' => 'support.quick@gavreka.test',
+            'is_active' => 1,
+        ]);
     }
 }

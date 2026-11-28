@@ -67,15 +67,20 @@ return [
 
     'actions' => [
         'send_test' => 'Kirim email uji lewat antrean',
+        'add_sender' => 'Tambah Pengirim',
         'manage_senders' => 'Kelola Pengirim',
+        'manage_senders_count' => 'Kelola (:count)',
     ],
 
     'modals' => [
         'test_heading' => 'Kirim Email Uji — :name',
         'test_desc' => 'Email uji akan dimasukkan ke Antrean Email dan dikirim memakai profil pengirim ini.',
+        'create_heading' => 'Tambah Profil Pengirim Email',
+        'create_desc' => 'Buat nama & alamat pengirim baru (bisa ditautkan ke User dan memakai SMTP global maupun SMTP khusus), lalu langsung pilih pada kolom Pemetaan.',
     ],
 
     'notices' => [
         'test_queued_body' => 'Job telah masuk ke Antrean (:code) dan akan diproses oleh worker.',
+        'sender_added' => 'Profil pengirim email ditambahkan dan siap dipilih di Pemetaan.',
     ],
 ];

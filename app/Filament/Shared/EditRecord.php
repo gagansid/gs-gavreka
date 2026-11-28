@@ -164,14 +164,14 @@ class EditRecord extends \Filament\Resources\Pages\EditRecord
                 ->modalSubmitAction(fn (Action $action) => $action->icon(Heroicon::OutlinedPaperAirplane))
                 ->modalSubmitActionLabel(__('editor.reply_send'))
                 ->fillForm(fn () => [
-                    'mail_sender' => '',
+                    'mail_sender' => 'default',
                     'subject' => Str::limit('Re: '.$this->getRecord()->subject, 200, ''),
                 ])
                 ->schema([
                     Select::make('mail_sender')
                         ->label(__('fields.mail_sender'))
                         ->options(fn (): array => app(MailSenderResolver::class)->selectOptions('contact_reply'))
-                        ->default('')
+                        ->default('default')
                         ->searchable()
                         ->selectablePlaceholder(false)
                         ->disabled(fn (): bool => app(MailSenderResolver::class)->isLockedFor('contact_reply'))

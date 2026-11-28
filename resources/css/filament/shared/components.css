@@ -529,12 +529,22 @@
     color: var(--primary);
 }
 
-.fi-section:not(.fi-section-not-contained):not(.fi-aside) > .fi-section-header > .fi-section-header-text-ctn {
+.fi-section:not(.fi-section-not-contained):not(.fi-aside) > .fi-section-header > .fi-section-header-content {
+    display: flex;
     flex: 1 1 auto;
+    min-width: 0;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+}
+
+.fi-section:not(.fi-section-not-contained):not(.fi-aside) > .fi-section-header :is(.fi-section-header-text-ctn) {
+    flex: 1 1 200px;
     min-width: 0;
 }
 
-.fi-section:not(.fi-section-not-contained):not(.fi-aside) > .fi-section-header > .fi-section-header-after-ctn {
+.fi-section:not(.fi-section-not-contained):not(.fi-aside) > .fi-section-header :is(.fi-section-header-after-ctn) {
     flex: none;
     margin-inline-start: auto;
 }

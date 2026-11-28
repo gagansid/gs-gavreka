@@ -45,6 +45,7 @@ use Filament\Support\Facades\FilamentView;
 use Filament\Support\Icons\Heroicon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Lang;
+use Illuminate\Support\Facades\Schema as DbSchema;
 use Illuminate\Support\Number;
 use Illuminate\Validation\ValidationException;
 
@@ -111,13 +112,13 @@ class SiteSettings extends Page implements HasForms
             'queue_retention_days' => 30,
             'queue_async_mail' => true,
             'mail_sender_strict' => false,
-            'mail_sender_general' => '',
-            'mail_sender_contact_reply' => '',
-            'mail_sender_invitation' => '',
-            'mail_sender_client_project' => '',
-            'mail_sender_billing' => '',
-            'mail_sender_verification' => '',
-            'mail_sender_error_alert' => '',
+            'mail_sender_general' => 'default',
+            'mail_sender_contact_reply' => 'default',
+            'mail_sender_invitation' => 'default',
+            'mail_sender_client_project' => 'default',
+            'mail_sender_billing' => 'default',
+            'mail_sender_verification' => 'default',
+            'mail_sender_error_alert' => 'default',
             'error_log_capture_404' => false,
             'error_log_email_alert' => false,
             'remember_me_days' => AuthSessionConfig::DEFAULT_REMEMBER_DAYS,
@@ -138,7 +139,14 @@ class SiteSettings extends Page implements HasForms
             'client_notify_email_payments' => true,
             'client_notify_email_reviews' => true,
         ];
-        $this->form->fill(array_replace($defaults, app(Settings::class)->all()));
+        $stored = app(Settings::class)->all();
+        foreach (MailSenderAccount::PURPOSES as $purpose) {
+            $routingKey = MailSenderResolver::settingKeyForPurpose($purpose);
+            if (! array_key_exists($routingKey, $stored) || blank($stored[$routingKey])) {
+                $stored[$routingKey] = 'default';
+            }
+        }
+        $this->form->fill(array_replace($defaults, $stored));
         foreach (self::SECRET_FIELDS as $secret) {
             $this->data[$secret] = null;
         }
@@ -263,7 +271,128 @@ class SiteSettings extends Page implements HasForms
                     ->columnSpanFull()
                     ->schema([
                         Group::make([
-                            $section('sender', [$input('mail_from_name'), $input('mail_from_address')->email()]),
+                            Section::make(__('fields.sections.sender'))
+                                ->key('sender_primary', isInheritable: false)
+                                ->description(__('fields.sections.sender_desc'))
+                                ->headerActions([
+                                    Action::make('addMailSender')
+                                        ->label(__('mail_senders.actions.add_sender'))
+                                        ->icon(Heroicon::OutlinedPlus)
+                                        ->color('gray')
+                                        ->visible(fn (): bool => MailSenderAccountResource::canCreate() && DbSchema::hasTable('mail_sender_accounts'))
+                                        ->modalWidth(Width::Large)
+                                        ->modalIcon(Heroicon::OutlinedAtSymbol)
+                                        ->modalHeading(__('mail_senders.modals.create_heading'))
+                                        ->modalDescription(__('mail_senders.modals.create_desc'))
+                                        ->modalSubmitActionLabel(__('admin.save'))
+                                        ->schema([
+                                            TextInput::make('name')
+                                                ->label(__('mail_senders.fields.name'))
+                                                ->required()
+                                                ->maxLength(120)
+                                                ->placeholder(__('mail_senders.placeholders.name')),
+                                            Select::make('user_id')
+                                                ->label(__('mail_senders.fields.user'))
+                                                ->options(fn (): array => MailSenderAccountResource::staffOptions())
+                                                ->searchable()
+                                                ->preload()
+                                                ->live()
+                                                ->afterStateUpdated(function (?string $state, Set $set, Get $get): void {
+                                                    if (blank($state)) {
+                                                        return;
+                                                    }
+                                                    $staff = User::query()->find($state);
+                                                    if (! $staff) {
+                                                        return;
+                                                    }
+                                                    if (blank($get('name'))) {
+                                                        $set('name', $staff->name);
+                                                    }
+                                                    if (blank($get('from_name'))) {
+                                                        $set('from_name', $staff->name);
+                                                    }
+                                                    if (blank($get('from_address')) && filled($staff->email)) {
+                                                        $set('from_address', $staff->email);
+                                                    }
+                                                    if (blank($get('reply_to_address')) && filled($staff->email)) {
+                                                        $set('reply_to_address', $staff->email);
+                                                    }
+                                                }),
+                                            TextInput::make('from_name')
+                                                ->label(__('mail_senders.fields.from_name'))
+                                                ->required()
+                                                ->maxLength(120),
+                                            TextInput::make('from_address')
+                                                ->label(__('mail_senders.fields.from_address'))
+                                                ->email()
+                                                ->required()
+                                                ->maxLength(254),
+                                            TextInput::make('reply_to_address')
+                                                ->label(__('mail_senders.fields.reply_to_address'))
+                                                ->email()
+                                                ->maxLength(254),
+                                            Toggle::make('use_custom_smtp')
+                                                ->label(__('mail_senders.fields.use_custom_smtp'))
+                                                ->default(false)
+                                                ->live(),
+                                            TextInput::make('smtp_host')
+                                                ->label(__('fields.smtp_host'))
+                                                ->maxLength(255)
+                                                ->placeholder('smtp.gmail.com')
+                                                ->required(fn (Get $get): bool => (bool) $get('use_custom_smtp'))
+                                                ->visible(fn (Get $get): bool => (bool) $get('use_custom_smtp')),
+                                            TextInput::make('smtp_port')
+                                                ->label(__('fields.smtp_port'))
+                                                ->numeric()
+                                                ->minValue(1)
+                                                ->maxValue(65535)
+                                                ->placeholder('587')
+                                                ->visible(fn (Get $get): bool => (bool) $get('use_custom_smtp')),
+                                            Select::make('smtp_scheme')
+                                                ->label(__('fields.smtp_scheme'))
+                                                ->options(['smtp' => 'SMTP / STARTTLS', 'smtps' => 'SMTPS'])
+                                                ->default('smtp')
+                                                ->selectablePlaceholder(false)
+                                                ->visible(fn (Get $get): bool => (bool) $get('use_custom_smtp')),
+                                            TextInput::make('smtp_username')
+                                                ->label(__('fields.smtp_username'))
+                                                ->maxLength(255)
+                                                ->visible(fn (Get $get): bool => (bool) $get('use_custom_smtp')),
+                                            TextInput::make('smtp_password')
+                                                ->label(__('fields.smtp_password'))
+                                                ->password()
+                                                ->revealable()
+                                                ->autocomplete('new-password')
+                                                ->maxLength(512)
+                                                ->visible(fn (Get $get): bool => (bool) $get('use_custom_smtp')),
+                                        ])
+                                        ->action(function (array $data): void {
+                                            abort_unless(MailSenderAccountResource::canCreate(), 403);
+                                            $useCustom = (bool) ($data['use_custom_smtp'] ?? false);
+                                            MailSenderAccount::create([
+                                                'name' => trim((string) $data['name']),
+                                                'user_id' => filled($data['user_id'] ?? null) ? (string) $data['user_id'] : null,
+                                                'from_name' => trim((string) $data['from_name']),
+                                                'from_address' => trim((string) $data['from_address']),
+                                                'reply_to_address' => filled($data['reply_to_address'] ?? null) ? trim((string) $data['reply_to_address']) : null,
+                                                'use_custom_smtp' => $useCustom,
+                                                'smtp_host' => $useCustom && filled($data['smtp_host'] ?? null) ? trim((string) $data['smtp_host']) : null,
+                                                'smtp_port' => $useCustom && is_numeric($data['smtp_port'] ?? null) ? (int) $data['smtp_port'] : null,
+                                                'smtp_scheme' => $useCustom ? (string) ($data['smtp_scheme'] ?? 'smtp') : 'smtp',
+                                                'smtp_username' => $useCustom && filled($data['smtp_username'] ?? null) ? trim((string) $data['smtp_username']) : null,
+                                                'smtp_password' => $useCustom && filled($data['smtp_password'] ?? null) ? (string) $data['smtp_password'] : null,
+                                                'is_active' => true,
+                                            ]);
+
+                                            Notification::make()
+                                                ->success()
+                                                ->title(__('mail_senders.notices.sender_added'))
+                                                ->send();
+                                        }),
+                                ])
+                                ->schema([$input('mail_from_name'), $input('mail_from_address')->email()])
+                                ->columns(2)
+                                ->columnSpanFull(),
                             $section('smtp', [
                                 $input('smtp_host')->placeholder('smtp.gmail.com'), TextInput::make('smtp_port')->label(__('fields.smtp_port'))->numeric()->minValue(1)->maxValue(65535)->placeholder('587'),
                                 $input('smtp_username'), $input('smtp_password')->password()->revealable()->autocomplete('new-password')->helperText(__('fields.smtp_password_help'))
@@ -275,10 +404,13 @@ class SiteSettings extends Page implements HasForms
                         Group::make([
                             Section::make(__('fields.sections.mail_routing'))
                                 ->description(__('fields.sections.mail_routing_desc'))
-                                ->icon('heroicon-o-arrows-right-left')
                                 ->headerActions([
                                     Action::make('manageMailSenders')
-                                        ->label(__('mail_senders.actions.manage_senders'))
+                                        ->label(fn (): string => __('mail_senders.actions.manage_senders_count', [
+                                            'count' => DbSchema::hasTable('mail_sender_accounts')
+                                                ? MailSenderAccount::query()->where('is_active', true)->count()
+                                                : 0,
+                                        ]))
                                         ->icon(Heroicon::OutlinedAtSymbol)
                                         ->color('gray')
                                         ->url(fn (): string => MailSenderAccountResource::getUrl('index'))
@@ -289,10 +421,9 @@ class SiteSettings extends Page implements HasForms
                                         fn (string $purpose): Select => Select::make(MailSenderResolver::settingKeyForPurpose($purpose))
                                             ->label(__('mail_senders.purposes.'.$purpose))
                                             ->options(fn (): array => app(MailSenderResolver::class)->routingOptions())
-                                            ->default('')
+                                            ->default('default')
                                             ->searchable()
-                                            ->selectablePlaceholder(false)
-                                            ->helperText(__('mail_senders.routing_help.'.$purpose)),
+                                            ->selectablePlaceholder(false),
                                         MailSenderAccount::PURPOSES,
                                     ),
                                     [
@@ -521,7 +652,7 @@ class SiteSettings extends Page implements HasForms
                     Select::make('mail_sender')
                         ->label(__('fields.mail_sender'))
                         ->options(fn (): array => app(MailSenderResolver::class)->selectOptions('general'))
-                        ->default('')
+                        ->default('default')
                         ->searchable()
                         ->selectablePlaceholder(false)
                         ->disabled(fn (): bool => app(MailSenderResolver::class)->isLockedFor('general'))

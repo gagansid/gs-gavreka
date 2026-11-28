@@ -67,15 +67,20 @@ return [
 
     'actions' => [
         'send_test' => 'Send test email via queue',
+        'add_sender' => 'Add Sender',
         'manage_senders' => 'Manage Senders',
+        'manage_senders_count' => 'Manage (:count)',
     ],
 
     'modals' => [
         'test_heading' => 'Send Test Email — :name',
         'test_desc' => 'The test email will be queued in the Email Queue and delivered using this sender profile.',
+        'create_heading' => 'Add Mail Sender Profile',
+        'create_desc' => 'Create an additional sender name & email (optionally linked to a User with global or dedicated SMTP), then assign it immediately in Email Sender Mapping.',
     ],
 
     'notices' => [
         'test_queued_body' => 'Job queued (:code) and waiting for the queue worker to process.',
+        'sender_added' => 'Mail sender profile added and ready to select in Mapping.',
     ],
 ];

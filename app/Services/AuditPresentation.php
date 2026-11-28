@@ -23,6 +23,7 @@ use App\Models\QueueStatus;
 use App\Models\User;
 use App\Support\Locales;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 
@@ -172,35 +173,42 @@ class AuditPresentation
             $names += User::withTrashed()->whereIn('id', $users)->pluck('name', 'id')->all();
         }
         if ($statuses = $ids(self::STATUS_FIELDS)) {
-            $names += PublicationStatus::withTrashed()->whereIn('id', $statuses)->get()->mapWithKeys(fn ($s) => [$s->id => $s->label])->all();
-            $names += ClientProjectStatus::withTrashed()->whereIn('id', $statuses)->get()->mapWithKeys(fn ($s) => [$s->id => $s->label])->all();
-            $names += ClientInvitationStatus::withTrashed()->whereIn('id', $statuses)->get()->mapWithKeys(fn ($s) => [$s->id => $s->label])->all();
-            $names += ClientMilestoneStatus::withTrashed()->whereIn('id', $statuses)->get()->mapWithKeys(fn ($s) => [$s->id => $s->label])->all();
-            $names += ClientPaymentStatus::withTrashed()->whereIn('id', $statuses)->get()->mapWithKeys(fn ($s) => [$s->id => $s->label])->all();
-            $names += ErrorStatus::withTrashed()->whereIn('id', $statuses)->get()->mapWithKeys(fn ($s) => [$s->id => $s->label])->all();
-            $names += ErrorSeverity::withTrashed()->whereIn('id', $statuses)->get()->mapWithKeys(fn ($s) => [$s->id => $s->label])->all();
-            $names += QueueChannel::withTrashed()->whereIn('id', $statuses)->get()->mapWithKeys(fn ($c) => [$c->id => $c->label])->all();
-            $names += QueueStatus::withTrashed()->whereIn('id', $statuses)->get()->mapWithKeys(fn ($s) => [$s->id => $s->label])->all();
+            $statusModels = [
+                'publication_statuses' => PublicationStatus::class,
+                'client_project_statuses' => ClientProjectStatus::class,
+                'client_invitation_statuses' => ClientInvitationStatus::class,
+                'client_milestone_statuses' => ClientMilestoneStatus::class,
+                'client_payment_statuses' => ClientPaymentStatus::class,
+                'error_statuses' => ErrorStatus::class,
+                'error_severities' => ErrorSeverity::class,
+                'queue_channels' => QueueChannel::class,
+                'queue_statuses' => QueueStatus::class,
+            ];
+            foreach ($statusModels as $table => $modelClass) {
+                if (Schema::hasTable($table)) {
+                    $names += $modelClass::withTrashed()->whereIn('id', $statuses)->get()->mapWithKeys(fn ($s) => [$s->id => $s->label])->all();
+                }
+            }
         }
-        if ($projectStatuses = $ids(['project_status_id'])) {
+        if (($projectStatuses = $ids(['project_status_id'])) && Schema::hasTable('project_statuses')) {
             $names += ProjectStatus::withTrashed()->whereIn('id', $projectStatuses)->get()->mapWithKeys(fn ($s) => [$s->id => $s->label])->all();
         }
-        if ($categories = $ids(['category_id'])) {
+        if (($categories = $ids(['category_id'])) && Schema::hasTable('categories')) {
             $names += Category::withTrashed()->whereIn('id', $categories)->get()->mapWithKeys(fn ($c) => [$c->id => $c->label])->all();
         }
-        if ($buyers = $ids(['buyer_profile_id'])) {
+        if (($buyers = $ids(['buyer_profile_id'])) && Schema::hasTable('buyer_profiles')) {
             $names += BuyerProfile::withTrashed()->with('user')->whereIn('id', $buyers)->get()->mapWithKeys(fn ($b) => [$b->id => $b->display_name])->all();
         }
-        if ($clientProjects = $ids(['client_project_id'])) {
+        if (($clientProjects = $ids(['client_project_id'])) && Schema::hasTable('client_projects')) {
             $names += ClientProject::withTrashed()->whereIn('id', $clientProjects)->get()->mapWithKeys(fn ($p) => [$p->id => $p->code.' — '.$p->title])->all();
         }
-        if ($milestones = $ids(['client_milestone_id'])) {
+        if (($milestones = $ids(['client_milestone_id'])) && Schema::hasTable('client_milestones')) {
             $names += ClientMilestone::withTrashed()->whereIn('id', $milestones)->pluck('title', 'id')->all();
         }
-        if ($gateways = $ids(['payment_gateway_id'])) {
+        if (($gateways = $ids(['payment_gateway_id'])) && Schema::hasTable('payment_gateways')) {
             $names += PaymentGateway::withTrashed()->whereIn('id', $gateways)->get()->mapWithKeys(fn ($g) => [$g->id => $g->label.' ('.$g->code.')'])->all();
         }
-        if ($terms = $ids(['client_payment_term_id'])) {
+        if (($terms = $ids(['client_payment_term_id'])) && Schema::hasTable('client_payment_terms')) {
             $names += ClientPaymentTerm::withTrashed()->whereIn('id', $terms)->get()->mapWithKeys(fn ($t) => [$t->id => $t->invoice_number.' — '.$t->title])->all();
         }
 

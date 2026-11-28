@@ -330,7 +330,7 @@ class MailSenderResolver
         $default = $this->resolve(null, $purpose);
 
         return array_merge(
-            ['' => __('mail_senders.default_option', ['label' => $default['label']])],
+            ['default' => __('mail_senders.default_option', ['label' => $default['label']])],
             $this->selectableEntries(),
         );
     }
@@ -343,7 +343,7 @@ class MailSenderResolver
     public function routingOptions(): array
     {
         return array_merge(
-            ['' => __('mail_senders.routing_auto_option')],
+            ['default' => __('mail_senders.routing_auto_option')],
             $this->selectableEntries(),
         );
     }
