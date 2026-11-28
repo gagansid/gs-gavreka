@@ -7,6 +7,7 @@ use App\Filament\Pages\Auth\Login;
 use App\Filament\Pages\Auth\RecoverAccount;
 use App\Filament\Pages\Dashboard;
 use App\Filament\Shared\AdminNavigation;
+use App\Filament\Shared\NonBlockingFontProvider;
 use App\Filament\Shared\Theme;
 use App\Http\Middleware\EnforceDomainSurface;
 use App\Http\Middleware\RequireConfiguredMfa;
@@ -52,7 +53,7 @@ class AdminPanelProvider extends PanelProvider
             ->multiFactorAuthentication([AppAuthentication::make()->recoverable()->brandName('Gavreka')], isRequired: true)
             ->multiFactorAuthenticationRequiredMiddlewareName(RequireConfiguredMfa::class)
             ->brandName('Gavreka')->brandLogo(fn () => view('filament.brand-logo'))->brandLogoHeight('2rem')->favicon(fn () => Favicon::url())
-            ->font('Plus Jakarta Sans')->colors(fn () => Theme::colors())->darkMode()->themeSwitcher(false)->defaultThemeMode(ThemeMode::Light)->bootUsing(fn (Panel $panel) => $panel->requiresMultiFactorAuthentication((bool) app(SiteSettings::class)->get('require_2fa', false))->defaultThemeMode(match (app(SiteSettings::class)->get('theme_mode', 'light')) {
+            ->font('Plus Jakarta Sans', provider: NonBlockingFontProvider::class)->colors(fn () => Theme::colors())->darkMode()->themeSwitcher(false)->defaultThemeMode(ThemeMode::Light)->bootUsing(fn (Panel $panel) => $panel->requiresMultiFactorAuthentication((bool) app(SiteSettings::class)->get('require_2fa', false))->defaultThemeMode(match (app(SiteSettings::class)->get('theme_mode', 'light')) {
                 'dark' => ThemeMode::Dark,'system' => ThemeMode::System,default => ThemeMode::Light
             }))
             ->sidebarWidth('min(252px, 25vw)')->collapsedSidebarWidth('4rem')->sidebarCollapsibleOnDesktop()->maxContentWidth(Width::Full)

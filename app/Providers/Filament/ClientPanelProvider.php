@@ -7,6 +7,7 @@ use App\Filament\Client\Pages\Auth\ClientRequestPasswordReset;
 use App\Filament\Client\Pages\Auth\ClientResetPassword;
 use App\Filament\Client\Pages\ClientDashboard;
 use App\Filament\Client\Pages\ClientProfile;
+use App\Filament\Shared\NonBlockingFontProvider;
 use App\Filament\Shared\Theme;
 use App\Http\Middleware\EnforceDomainSurface;
 use App\Http\Middleware\WebsiteContext;
@@ -54,7 +55,7 @@ class ClientPanelProvider extends PanelProvider
             ->brandLogo(fn () => view('filament.brand-logo'))
             ->brandLogoHeight('2rem')
             ->favicon(fn () => Favicon::url())
-            ->font('Plus Jakarta Sans')
+            ->font('Plus Jakarta Sans', provider: NonBlockingFontProvider::class)
             ->colors(fn () => Theme::colors())
             ->darkMode()
             ->themeSwitcher(false)

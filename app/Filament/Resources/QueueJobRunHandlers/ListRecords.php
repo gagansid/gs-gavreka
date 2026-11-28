@@ -16,6 +16,7 @@ use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
 use Filament\Notifications\Notification;
+use Filament\Schemas\Components\Grid;
 use Filament\Schemas\Components\Tabs\Tab;
 use Filament\Schemas\Components\Utilities\Get;
 use Filament\Support\Enums\Width;
@@ -104,43 +105,46 @@ class ListRecords extends \App\Filament\Shared\ListRecords
                 Action::make('dispatchEmail')
                     ->label(__('queues.actions.dispatch_email'))
                     ->icon(Heroicon::OutlinedEnvelope)
-                    ->modalWidth(Width::Large)
+                    ->modalWidth(Width::TwoExtraLarge)
                     ->modalIcon(Heroicon::OutlinedEnvelope)
                     ->modalHeading(__('queues.modals.dispatch_email_heading'))
                     ->modalDescription(__('queues.modals.dispatch_email_desc'))
                     ->modalSubmitActionLabel(__('queues.actions.dispatch_email'))
                     ->schema([
-                        Select::make('purpose')
-                            ->label(__('queues.fields.email_purpose'))
-                            ->options(fn (): array => MailSenderAccountResource::purposeOptions())
-                            ->default('general')
-                            ->selectablePlaceholder(false)
-                            ->live(),
-                        Select::make('mail_sender')
-                            ->label(__('fields.mail_sender'))
-                            ->options(fn (Get $get): array => app(MailSenderResolver::class)->selectOptions((string) ($get('purpose') ?: 'general')))
-                            ->default('default')
-                            ->searchable()
-                            ->selectablePlaceholder(false)
-                            ->disabled(fn (Get $get): bool => app(MailSenderResolver::class)->isLockedFor((string) ($get('purpose') ?: 'general')))
-                            ->helperText(fn (Get $get): string => app(MailSenderResolver::class)->isLockedFor((string) ($get('purpose') ?: 'general'))
-                                ? __('mail_senders.helpers.locked_by_routing')
-                                : __('mail_senders.helpers.select_sender')),
-                        TextInput::make('recipient_email')
-                            ->label(__('queues.fields.recipient_email'))
-                            ->email()
-                            ->required()
-                            ->maxLength(254)
-                            ->default(fn (): ?string => auth()->user()?->email),
-                        TextInput::make('subject')
-                            ->label(__('queues.fields.subject'))
-                            ->required()
-                            ->maxLength(200),
-                        Textarea::make('body')
-                            ->label(__('queues.fields.message_body'))
-                            ->required()
-                            ->rows(5)
-                            ->maxLength(10000),
+                        Grid::make(['default' => 1, 'md' => 2])->schema([
+                            Select::make('purpose')
+                                ->label(__('queues.fields.email_purpose'))
+                                ->options(fn (): array => MailSenderAccountResource::purposeOptions())
+                                ->default('general')
+                                ->selectablePlaceholder(false)
+                                ->live(),
+                            Select::make('mail_sender')
+                                ->label(__('fields.mail_sender'))
+                                ->options(fn (Get $get): array => app(MailSenderResolver::class)->selectOptions((string) ($get('purpose') ?: 'general')))
+                                ->default('default')
+                                ->searchable()
+                                ->selectablePlaceholder(false)
+                                ->disabled(fn (Get $get): bool => app(MailSenderResolver::class)->isLockedFor((string) ($get('purpose') ?: 'general')))
+                                ->helperText(fn (Get $get): string => app(MailSenderResolver::class)->isLockedFor((string) ($get('purpose') ?: 'general'))
+                                    ? __('mail_senders.helpers.locked_by_routing')
+                                    : __('mail_senders.helpers.select_sender')),
+                            TextInput::make('recipient_email')
+                                ->label(__('queues.fields.recipient_email'))
+                                ->email()
+                                ->required()
+                                ->maxLength(254)
+                                ->default(fn (): ?string => auth()->user()?->email),
+                            TextInput::make('subject')
+                                ->label(__('queues.fields.subject'))
+                                ->required()
+                                ->maxLength(200),
+                            Textarea::make('body')
+                                ->label(__('queues.fields.message_body'))
+                                ->required()
+                                ->rows(5)
+                                ->maxLength(10000)
+                                ->columnSpanFull(),
+                        ]),
                     ])
                     ->action(function (array $data): void {
                         try {

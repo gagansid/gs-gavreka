@@ -281,91 +281,96 @@ class SiteSettings extends Page implements HasForms
                                         ->icon(Heroicon::OutlinedPlus)
                                         ->color('gray')
                                         ->visible(fn (): bool => MailSenderAccountResource::canCreate() && DbSchema::hasTable('mail_sender_accounts'))
-                                        ->modalWidth(Width::Large)
+                                        ->modalWidth(Width::ThreeExtraLarge)
                                         ->modalIcon(Heroicon::OutlinedAtSymbol)
                                         ->modalHeading(__('mail_senders.modals.create_heading'))
                                         ->modalDescription(__('mail_senders.modals.create_desc'))
                                         ->modalSubmitActionLabel(__('admin.save'))
                                         ->schema([
-                                            TextInput::make('name')
-                                                ->label(__('mail_senders.fields.name'))
-                                                ->required()
-                                                ->maxLength(120)
-                                                ->placeholder(__('mail_senders.placeholders.name')),
-                                            Select::make('user_id')
-                                                ->label(__('mail_senders.fields.user'))
-                                                ->options(fn (): array => MailSenderAccountResource::staffOptions())
-                                                ->searchable()
-                                                ->preload()
-                                                ->live()
-                                                ->afterStateUpdated(function (?string $state, Set $set, Get $get): void {
-                                                    if (blank($state)) {
-                                                        return;
-                                                    }
-                                                    $staff = User::query()->find($state);
-                                                    if (! $staff) {
-                                                        return;
-                                                    }
-                                                    if (blank($get('name'))) {
-                                                        $set('name', $staff->name);
-                                                    }
-                                                    if (blank($get('from_name'))) {
-                                                        $set('from_name', $staff->name);
-                                                    }
-                                                    if (blank($get('from_address')) && filled($staff->email)) {
-                                                        $set('from_address', $staff->email);
-                                                    }
-                                                    if (blank($get('reply_to_address')) && filled($staff->email)) {
-                                                        $set('reply_to_address', $staff->email);
-                                                    }
-                                                }),
-                                            TextInput::make('from_name')
-                                                ->label(__('mail_senders.fields.from_name'))
-                                                ->required()
-                                                ->maxLength(120),
-                                            TextInput::make('from_address')
-                                                ->label(__('mail_senders.fields.from_address'))
-                                                ->email()
-                                                ->required()
-                                                ->maxLength(254),
-                                            TextInput::make('reply_to_address')
-                                                ->label(__('mail_senders.fields.reply_to_address'))
-                                                ->email()
-                                                ->maxLength(254),
-                                            Toggle::make('use_custom_smtp')
-                                                ->label(__('mail_senders.fields.use_custom_smtp'))
-                                                ->default(false)
-                                                ->live(),
-                                            TextInput::make('smtp_host')
-                                                ->label(__('fields.smtp_host'))
-                                                ->maxLength(255)
-                                                ->placeholder('smtp.gmail.com')
-                                                ->required(fn (Get $get): bool => (bool) $get('use_custom_smtp'))
-                                                ->visible(fn (Get $get): bool => (bool) $get('use_custom_smtp')),
-                                            TextInput::make('smtp_port')
-                                                ->label(__('fields.smtp_port'))
-                                                ->numeric()
-                                                ->minValue(1)
-                                                ->maxValue(65535)
-                                                ->placeholder('587')
-                                                ->visible(fn (Get $get): bool => (bool) $get('use_custom_smtp')),
-                                            Select::make('smtp_scheme')
-                                                ->label(__('fields.smtp_scheme'))
-                                                ->options(['smtp' => 'SMTP / STARTTLS', 'smtps' => 'SMTPS'])
-                                                ->default('smtp')
-                                                ->selectablePlaceholder(false)
-                                                ->visible(fn (Get $get): bool => (bool) $get('use_custom_smtp')),
-                                            TextInput::make('smtp_username')
-                                                ->label(__('fields.smtp_username'))
-                                                ->maxLength(255)
-                                                ->visible(fn (Get $get): bool => (bool) $get('use_custom_smtp')),
-                                            TextInput::make('smtp_password')
-                                                ->label(__('fields.smtp_password'))
-                                                ->password()
-                                                ->revealable()
-                                                ->autocomplete('new-password')
-                                                ->maxLength(512)
-                                                ->visible(fn (Get $get): bool => (bool) $get('use_custom_smtp')),
+                                            Grid::make(['default' => 1, 'md' => 2])->schema([
+                                                TextInput::make('name')
+                                                    ->label(__('mail_senders.fields.name'))
+                                                    ->required()
+                                                    ->maxLength(120)
+                                                    ->placeholder(__('mail_senders.placeholders.name')),
+                                                Select::make('user_id')
+                                                    ->label(__('mail_senders.fields.user'))
+                                                    ->options(fn (): array => MailSenderAccountResource::staffOptions())
+                                                    ->searchable()
+                                                    ->preload()
+                                                    ->live()
+                                                    ->afterStateUpdated(function (?string $state, Set $set, Get $get): void {
+                                                        if (blank($state)) {
+                                                            return;
+                                                        }
+                                                        $staff = User::query()->find($state);
+                                                        if (! $staff) {
+                                                            return;
+                                                        }
+                                                        if (blank($get('name'))) {
+                                                            $set('name', $staff->name);
+                                                        }
+                                                        if (blank($get('from_name'))) {
+                                                            $set('from_name', $staff->name);
+                                                        }
+                                                        if (blank($get('from_address')) && filled($staff->email)) {
+                                                            $set('from_address', $staff->email);
+                                                        }
+                                                        if (blank($get('reply_to_address')) && filled($staff->email)) {
+                                                            $set('reply_to_address', $staff->email);
+                                                        }
+                                                    }),
+                                                TextInput::make('from_name')
+                                                    ->label(__('mail_senders.fields.from_name'))
+                                                    ->required()
+                                                    ->maxLength(120),
+                                                TextInput::make('from_address')
+                                                    ->label(__('mail_senders.fields.from_address'))
+                                                    ->email()
+                                                    ->required()
+                                                    ->maxLength(254),
+                                                TextInput::make('reply_to_address')
+                                                    ->label(__('mail_senders.fields.reply_to_address'))
+                                                    ->email()
+                                                    ->maxLength(254)
+                                                    ->columnSpanFull(),
+                                                Toggle::make('use_custom_smtp')
+                                                    ->label(__('mail_senders.fields.use_custom_smtp'))
+                                                    ->default(false)
+                                                    ->live()
+                                                    ->columnSpanFull(),
+                                                TextInput::make('smtp_host')
+                                                    ->label(__('fields.smtp_host'))
+                                                    ->maxLength(255)
+                                                    ->placeholder('smtp.gmail.com')
+                                                    ->required(fn (Get $get): bool => (bool) $get('use_custom_smtp'))
+                                                    ->visible(fn (Get $get): bool => (bool) $get('use_custom_smtp')),
+                                                TextInput::make('smtp_port')
+                                                    ->label(__('fields.smtp_port'))
+                                                    ->numeric()
+                                                    ->minValue(1)
+                                                    ->maxValue(65535)
+                                                    ->placeholder('587')
+                                                    ->visible(fn (Get $get): bool => (bool) $get('use_custom_smtp')),
+                                                TextInput::make('smtp_username')
+                                                    ->label(__('fields.smtp_username'))
+                                                    ->maxLength(255)
+                                                    ->visible(fn (Get $get): bool => (bool) $get('use_custom_smtp')),
+                                                TextInput::make('smtp_password')
+                                                    ->label(__('fields.smtp_password'))
+                                                    ->password()
+                                                    ->revealable()
+                                                    ->autocomplete('new-password')
+                                                    ->maxLength(512)
+                                                    ->visible(fn (Get $get): bool => (bool) $get('use_custom_smtp')),
+                                                Select::make('smtp_scheme')
+                                                    ->label(__('fields.smtp_scheme'))
+                                                    ->options(['smtp' => 'SMTP / STARTTLS', 'smtps' => 'SMTPS'])
+                                                    ->default('smtp')
+                                                    ->selectablePlaceholder(false)
+                                                    ->visible(fn (Get $get): bool => (bool) $get('use_custom_smtp'))
+                                                    ->columnSpanFull(),
+                                            ]),
                                         ])
                                         ->action(function (array $data): void {
                                             abort_unless(MailSenderAccountResource::canCreate(), 403);

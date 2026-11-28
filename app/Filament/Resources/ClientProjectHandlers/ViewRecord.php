@@ -48,6 +48,7 @@ use Filament\Forms\Components\Toggle;
 use Filament\Notifications\Notification;
 use Filament\Resources\Pages\ViewRecord as BaseViewRecord;
 use Filament\Schemas\Components\Component;
+use Filament\Schemas\Components\Grid;
 use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Components\Utilities\Set;
 use Filament\Support\Enums\Alignment;
@@ -246,49 +247,66 @@ class ViewRecord extends BaseViewRecord
             $this->activeTab = 'overview';
         }
 
-        $items = $canViewFinancials ? $record->items()->get() : collect();
-        $addendums = $canViewFinancials ? $record->addendums()->with('decider')->get() : collect();
-        $estimationNotes = $canViewFinancials ? $record->estimationNotes()->with('author')->get() : collect();
-        $subtotalItems = $canViewFinancials ? (int) $items->sum('subtotal') : 0;
-        $discount = $canViewFinancials ? max(0, (int) $record->discount_amount) : 0;
-        $afterDiscount = $canViewFinancials && $items->isNotEmpty() ? max(0, $subtotalItems - $discount) : 0;
-        $taxAmount = $canViewFinancials && $items->isNotEmpty()
+        $tab = $this->activeTab;
+        $isOverview = $tab === 'overview';
+        $isProgress = $tab === 'progress';
+        $isDiscussion = $tab === 'discussion';
+        $isPayments = $tab === 'payments';
+        $isTeam = $tab === 'team';
+        $isReviews = $tab === 'reviews';
+
+        $items = $isOverview && $canViewFinancials ? $record->items()->get() : collect();
+        $addendums = $isOverview && $canViewFinancials ? $record->addendums()->with('decider')->get() : collect();
+        $estimationNotes = $isOverview && $canViewFinancials ? $record->estimationNotes()->with('author')->get() : collect();
+        $subtotalItems = $isOverview && $canViewFinancials ? (int) $items->sum('subtotal') : 0;
+        $discount = $isOverview && $canViewFinancials ? max(0, (int) $record->discount_amount) : 0;
+        $afterDiscount = $isOverview && $canViewFinancials && $items->isNotEmpty() ? max(0, $subtotalItems - $discount) : 0;
+        $taxAmount = $isOverview && $canViewFinancials && $items->isNotEmpty()
             ? (int) round($afterDiscount * max(0.0, (float) $record->tax_percent) / 100)
             : 0;
-        $approvedAddendums = $canViewFinancials
+        $approvedAddendums = $isOverview && $canViewFinancials
             ? (int) $addendums->where('status', ClientProjectAddendum::STATUS_APPROVED)->sum('amount_delta')
             : 0;
 
-        $milestones = $record->milestones()
-            ->with([
-                'status',
-                'assignee',
-                'checklistItems.assignee',
-                'checklistItems.completer',
-                'checklistItems.buyerChecker',
-            ])
-            ->get();
-        $allChecklistItems = $record->checklistItems()
-            ->with(['assignee', 'completer', 'buyerChecker'])
-            ->get();
+        if ($isProgress) {
+            $milestones = $record->milestones()
+                ->with([
+                    'status',
+                    'assignee',
+                    'checklistItems.assignee',
+                    'checklistItems.completer',
+                    'checklistItems.buyerChecker',
+                ])
+                ->get();
+            $allChecklistItems = $record->checklistItems()
+                ->with(['assignee', 'completer', 'buyerChecker'])
+                ->get();
+        } else {
+            $milestones = $record->milestones()->with('status')->get(['id', 'client_project_id', 'milestone_status_id', 'weight_percent']);
+            $allChecklistItems = $record->checklistItems()->get(['id', 'client_project_id', 'client_milestone_id', 'is_completed', 'buyer_check_status']);
+        }
         $unassignedChecklistItems = $allChecklistItems->whereNull('client_milestone_id')->values();
         $record->setRelation('milestones', $milestones);
         $record->setRelation('checklistItems', $allChecklistItems);
 
         $progressSummary = app(ClientProgressCalculator::class)->summary($record);
 
-        $progressUpdates = $record->progressUpdates()
-            ->with(['author', 'milestone', 'attachments'])
-            ->withCount(['comments as buyer_comments_count' => fn ($q) => $q->visibleToBuyer()])
-            ->get();
+        $progressUpdates = $isProgress
+            ? $record->progressUpdates()
+                ->with(['author', 'milestone', 'attachments'])
+                ->withCount(['comments as buyer_comments_count' => fn ($q) => $q->visibleToBuyer()])
+                ->get()
+            : collect();
 
-        $publicComments = $record->progressComments()
-            ->visibleToBuyer()
-            ->with(['author', 'resolver', 'attachments', 'commentable', 'revision'])
-            ->latest('created_at')
-            ->get();
+        $publicComments = $isDiscussion
+            ? $record->progressComments()
+                ->visibleToBuyer()
+                ->with(['author', 'resolver', 'attachments', 'commentable', 'revision'])
+                ->latest('created_at')
+                ->get()
+            : collect();
 
-        $internalNotes = $canViewInternalNotes
+        $internalNotes = $isDiscussion && $canViewInternalNotes
             ? $record->progressComments()
                 ->internalOnly()
                 ->with(['author', 'resolver', 'attachments', 'commentable'])
@@ -296,24 +314,28 @@ class ViewRecord extends BaseViewRecord
                 ->get()
             : collect();
 
-        $revisions = $record->revisions()
-            ->with(['milestone', 'requester', 'resolver', 'sourceComment'])
-            ->get();
+        $revisions = $isDiscussion
+            ? $record->revisions()
+                ->with(['milestone', 'requester', 'resolver', 'sourceComment'])
+                ->get()
+            : collect();
 
-        $progressService = app(ClientProgressService::class);
         $authorRoleBadges = [];
-        $authors = collect()
-            ->merge($progressUpdates->pluck('author'))
-            ->merge($publicComments->pluck('author'))
-            ->merge($internalNotes->pluck('author'))
-            ->merge($estimationNotes->pluck('author'))
-            ->filter(fn (mixed $u): bool => $u instanceof User)
-            ->unique('id');
-        foreach ($authors as $author) {
-            $authorRoleBadges[$author->id] = $progressService->authorRoleBadge($author, $record);
+        if ($isOverview || $isProgress || $isDiscussion) {
+            $progressService = app(ClientProgressService::class);
+            $authors = collect()
+                ->merge($progressUpdates->pluck('author'))
+                ->merge($publicComments->pluck('author'))
+                ->merge($internalNotes->pluck('author'))
+                ->merge($estimationNotes->pluck('author'))
+                ->filter(fn (mixed $u): bool => $u instanceof User)
+                ->unique('id');
+            foreach ($authors as $author) {
+                $authorRoleBadges[$author->id] = $progressService->authorRoleBadge($author, $record);
+            }
         }
 
-        $paymentTerms = $canSeePaymentsTab
+        $paymentTerms = $isPayments && $canSeePaymentsTab
             ? $record->paymentTerms()
                 ->with([
                     'status',
@@ -329,16 +351,16 @@ class ViewRecord extends BaseViewRecord
                 ->get()
             : collect();
 
-        if ($canSeePaymentsTab) {
+        if ($isPayments && $canSeePaymentsTab) {
             $record->setRelation('paymentTerms', $paymentTerms);
         }
 
-        $paymentSummary = $canSeePaymentsTab ? $record->paymentSummary() : null;
+        $paymentSummary = $isPayments && $canSeePaymentsTab ? $record->paymentSummary() : null;
         $canCreatePaymentTerm = $canSeePaymentsTab && ! $record->trashed() && Gate::forUser($user)->allows('createForProject', [ClientPaymentTerm::class, $record]);
         $canVerifyPayments = $canSeePaymentsTab && ! $record->trashed() && $user->can('client_payments.verify');
         $canRefundPayments = $canSeePaymentsTab && ! $record->trashed() && $user->can('client_payments.refund');
 
-        $reviews = $canSeeReviewsTab
+        $reviews = $isReviews && $canSeeReviewsTab
             ? $record->reviews()
                 ->with(['buyer', 'approver', 'adminReplier'])
                 ->get()
@@ -357,7 +379,7 @@ class ViewRecord extends BaseViewRecord
         return [
             'record' => $record,
             'currentUser' => $user,
-            'scopeHtml' => filled($record->scope_markdown) ? ContentRenderer::render($record->scope_markdown) : null,
+            'scopeHtml' => $isOverview && filled($record->scope_markdown) ? ContentRenderer::render($record->scope_markdown) : null,
             'canViewFinancials' => $canViewFinancials,
             'canManageFinancials' => $canManageFinancials && ! $record->trashed() && ! in_array($record->status?->code, ['cancelled', 'completed'], true),
             'canEditProject' => ! $record->trashed() && ClientProjectResource::canEdit($record),
@@ -392,8 +414,8 @@ class ViewRecord extends BaseViewRecord
             'revisions' => $revisions,
             'authorRoleBadges' => $authorRoleBadges,
             'assignees' => $assignees,
-            'buyerAccesses' => $record->buyerAccesses()->with(['user', 'inviter', 'revoker'])->latest('created_at')->get(),
-            'invitations' => $record->invitations()->with('status')->latest('created_at')->get(),
+            'buyerAccesses' => $isTeam ? $record->buyerAccesses()->with(['user', 'inviter', 'revoker'])->latest('created_at')->get() : collect(),
+            'invitations' => $isTeam ? $record->invitations()->with('status')->latest('created_at')->get() : collect(),
             'items' => $items,
             'addendums' => $addendums,
             'estimationNotes' => $estimationNotes,
@@ -517,7 +539,7 @@ class ViewRecord extends BaseViewRecord
                     && $record->status?->code !== 'cancelled'
                     && Gate::forUser($actor)->allows('inviteBuyer', $record);
             })
-            ->modalWidth(Width::Large)
+            ->modalWidth(Width::TwoExtraLarge)
             ->modalIcon(Heroicon::OutlinedEnvelopeOpen)
             ->modalHeading(__('client.invite_project_buyer_modal_heading'))
             ->modalDescription(__('client.invite_project_buyer_modal_desc'))
@@ -560,37 +582,39 @@ class ViewRecord extends BaseViewRecord
                 ];
             })
             ->schema([
-                TextInput::make('email')
-                    ->label(__('admin.email_address'))
-                    ->email()
-                    ->required()
-                    ->maxLength(254)
-                    ->prefixIcon(Heroicon::OutlinedEnvelope),
-                TextInput::make('buyer_name')
-                    ->label(__('client.buyer_name'))
-                    ->required()
-                    ->maxLength(150),
-                TextInput::make('company_name')
-                    ->label(__('client.company_name'))
-                    ->maxLength(180),
-                TextInput::make('job_title')
-                    ->label(__('client.job_title'))
-                    ->maxLength(120),
-                Select::make('locale')
-                    ->label(__('admin.language'))
-                    ->options(config('gavreka.locales'))
-                    ->default(Locales::default())
-                    ->required(),
-                Select::make('mail_sender')
-                    ->label(__('fields.mail_sender'))
-                    ->options(fn (): array => app(MailSenderResolver::class)->selectOptions('invitation'))
-                    ->default('default')
-                    ->searchable()
-                    ->selectablePlaceholder(false)
-                    ->disabled(fn (): bool => app(MailSenderResolver::class)->isLockedFor('invitation'))
-                    ->helperText(fn (): string => app(MailSenderResolver::class)->isLockedFor('invitation')
-                        ? __('mail_senders.helpers.locked_by_routing')
-                        : __('mail_senders.helpers.select_sender')),
+                Grid::make(['default' => 1, 'md' => 2])->schema([
+                    TextInput::make('email')
+                        ->label(__('admin.email_address'))
+                        ->email()
+                        ->required()
+                        ->maxLength(254)
+                        ->prefixIcon(Heroicon::OutlinedEnvelope),
+                    TextInput::make('buyer_name')
+                        ->label(__('client.buyer_name'))
+                        ->required()
+                        ->maxLength(150),
+                    TextInput::make('company_name')
+                        ->label(__('client.company_name'))
+                        ->maxLength(180),
+                    TextInput::make('job_title')
+                        ->label(__('client.job_title'))
+                        ->maxLength(120),
+                    Select::make('locale')
+                        ->label(__('admin.language'))
+                        ->options(config('gavreka.locales'))
+                        ->default(Locales::default())
+                        ->required(),
+                    Select::make('mail_sender')
+                        ->label(__('fields.mail_sender'))
+                        ->options(fn (): array => app(MailSenderResolver::class)->selectOptions('invitation'))
+                        ->default('default')
+                        ->searchable()
+                        ->selectablePlaceholder(false)
+                        ->disabled(fn (): bool => app(MailSenderResolver::class)->isLockedFor('invitation'))
+                        ->helperText(fn (): string => app(MailSenderResolver::class)->isLockedFor('invitation')
+                            ? __('mail_senders.helpers.locked_by_routing')
+                            : __('mail_senders.helpers.select_sender')),
+                ]),
             ])
             ->action(function (array $data): void {
                 try {
@@ -685,7 +709,7 @@ class ViewRecord extends BaseViewRecord
                     && ! in_array($record->status?->code, ['cancelled', 'completed'], true)
                     && Gate::allows('manageFinancials', $record);
             })
-            ->modalWidth(Width::Large)
+            ->modalWidth(Width::TwoExtraLarge)
             ->modalIcon(Heroicon::OutlinedDocumentPlus)
             ->modalHeading(__('client.propose_addendum_heading'))
             ->modalDescription(__('client.propose_addendum_desc'))
@@ -711,7 +735,7 @@ class ViewRecord extends BaseViewRecord
         return Action::make('editAddendum')
             ->label(__('admin.edit'))
             ->icon(Heroicon::OutlinedPencilSquare)
-            ->modalWidth(Width::Large)
+            ->modalWidth(Width::TwoExtraLarge)
             ->modalHeading(__('client.edit_addendum_heading'))
             ->modalSubmitActionLabel(__('admin.save'))
             ->fillForm(function (array $arguments): array {
@@ -938,7 +962,7 @@ class ViewRecord extends BaseViewRecord
             ->label(__('client.add_milestone'))
             ->icon(Heroicon::OutlinedFlag)
             ->color('primary')
-            ->modalWidth(Width::Large)
+            ->modalWidth(Width::ThreeExtraLarge)
             ->modalIcon(Heroicon::OutlinedFlag)
             ->modalHeading(__('client.add_milestone_heading'))
             ->modalDescription(__('client.add_milestone_desc'))
@@ -963,7 +987,7 @@ class ViewRecord extends BaseViewRecord
         return Action::make('editMilestone')
             ->label(__('admin.edit'))
             ->icon(Heroicon::OutlinedPencilSquare)
-            ->modalWidth(Width::Large)
+            ->modalWidth(Width::ThreeExtraLarge)
             ->modalHeading(__('client.edit_milestone_heading'))
             ->modalSubmitActionLabel(__('admin.save'))
             ->fillForm(function (array $arguments): array {
@@ -1020,7 +1044,7 @@ class ViewRecord extends BaseViewRecord
             ->label(__('client.add_checklist_item'))
             ->icon(Heroicon::OutlinedClipboardDocumentCheck)
             ->color('primary')
-            ->modalWidth(Width::Large)
+            ->modalWidth(Width::TwoExtraLarge)
             ->modalIcon(Heroicon::OutlinedClipboardDocumentCheck)
             ->modalHeading(__('client.add_checklist_item_heading'))
             ->modalSubmitActionLabel(__('admin.save'))
@@ -1047,7 +1071,7 @@ class ViewRecord extends BaseViewRecord
         return Action::make('editChecklistItem')
             ->label(__('admin.edit'))
             ->icon(Heroicon::OutlinedPencilSquare)
-            ->modalWidth(Width::Large)
+            ->modalWidth(Width::TwoExtraLarge)
             ->modalHeading(__('client.edit_checklist_item_heading'))
             ->modalSubmitActionLabel(__('admin.save'))
             ->fillForm(function (array $arguments): array {
@@ -1379,7 +1403,7 @@ class ViewRecord extends BaseViewRecord
             ->label(__('client.add_payment_term'))
             ->icon(Heroicon::OutlinedPlus)
             ->color('primary')
-            ->modalWidth(Width::Large)
+            ->modalWidth(Width::ThreeExtraLarge)
             ->modalIcon(Heroicon::OutlinedReceiptPercent)
             ->modalHeading(__('client.add_payment_term_heading'))
             ->modalSubmitActionLabel(__('admin.save'))
@@ -1404,7 +1428,7 @@ class ViewRecord extends BaseViewRecord
             ->label(__('admin.edit'))
             ->icon(Heroicon::OutlinedPencilSquare)
             ->color('gray')
-            ->modalWidth(Width::Large)
+            ->modalWidth(Width::ThreeExtraLarge)
             ->modalIcon(Heroicon::OutlinedPencilSquare)
             ->modalHeading(__('client.edit_payment_term_heading'))
             ->modalSubmitActionLabel(__('admin.save'))
@@ -1539,60 +1563,63 @@ class ViewRecord extends BaseViewRecord
         $summary = $record->paymentSummary();
 
         return [
-            TextInput::make('title')
-                ->label(__('client.term_title'))
-                ->required()
-                ->maxLength(255)
-                ->placeholder(__('client.term_title_placeholder')),
-            Select::make('client_milestone_id')
-                ->label(__('client.milestone'))
-                ->placeholder(__('client.optional_placeholder'))
-                ->options(fn (): array => $this->milestoneOptions())
-                ->searchable(),
-            TextInput::make('percentage')
-                ->label(__('client.term_percentage'))
-                ->numeric()
-                ->minValue(0.01)
-                ->maxValue(100)
-                ->step('0.01')
-                ->suffix('%')
-                ->live(onBlur: true)
-                ->extraInputAttributes(['class' => 'gv-num-input'])
-                ->afterStateUpdated(function (?string $state, Set $set) use ($record): void {
-                    if (! is_numeric($state) || (int) $record->active_total_amount <= 0) {
-                        return;
-                    }
-                    $calculated = (int) round((int) $record->active_total_amount * (float) $state / 100);
-                    if ($calculated > 0) {
-                        $set('amount', Money::formatInput($calculated));
-                    }
-                })
-                ->helperText(__('client.term_percentage_help')),
-            ResourceFields::money(
-                TextInput::make('amount')
-                    ->label(__('client.term_amount'))
-                    ->minValue(1)
+            Grid::make(['default' => 1, 'md' => 2])->schema([
+                TextInput::make('title')
+                    ->label(__('client.term_title'))
                     ->required()
-                    ->prefix(Money::prefix($record->currency))
-                    ->helperText(__('client.term_unbilled_remaining_help', [
-                        'remaining' => Money::format($summary['unbilled_total'], $record->currency),
-                        'total' => Money::format((int) $record->active_total_amount, $record->currency),
-                    ])),
-                nullable: true,
-            ),
-            DatePicker::make('due_date')
-                ->label(__('client.due_date'))
-                ->displayFormat($dateFormat),
-            TextInput::make('sort_order')
-                ->label(__('admin.sort_order'))
-                ->integer()
-                ->minValue(0)
-                ->maxValue(999)
-                ->default(fn (): int => $record->paymentTerms()->count() + 1),
-            Textarea::make('description')
-                ->label(__('admin.description'))
-                ->rows(3)
-                ->maxLength(2000),
+                    ->maxLength(255)
+                    ->placeholder(__('client.term_title_placeholder')),
+                Select::make('client_milestone_id')
+                    ->label(__('client.milestone'))
+                    ->placeholder(__('client.optional_placeholder'))
+                    ->options(fn (): array => $this->milestoneOptions())
+                    ->searchable(),
+                TextInput::make('percentage')
+                    ->label(__('client.term_percentage'))
+                    ->numeric()
+                    ->minValue(0.01)
+                    ->maxValue(100)
+                    ->step('0.01')
+                    ->suffix('%')
+                    ->live(onBlur: true)
+                    ->extraInputAttributes(['class' => 'gv-num-input'])
+                    ->afterStateUpdated(function (?string $state, Set $set) use ($record): void {
+                        if (! is_numeric($state) || (int) $record->active_total_amount <= 0) {
+                            return;
+                        }
+                        $calculated = (int) round((int) $record->active_total_amount * (float) $state / 100);
+                        if ($calculated > 0) {
+                            $set('amount', Money::formatInput($calculated));
+                        }
+                    })
+                    ->helperText(__('client.term_percentage_help')),
+                ResourceFields::money(
+                    TextInput::make('amount')
+                        ->label(__('client.term_amount'))
+                        ->minValue(1)
+                        ->required()
+                        ->prefix(Money::prefix($record->currency))
+                        ->helperText(__('client.term_unbilled_remaining_help', [
+                            'remaining' => Money::format($summary['unbilled_total'], $record->currency),
+                            'total' => Money::format((int) $record->active_total_amount, $record->currency),
+                        ])),
+                    nullable: true,
+                ),
+                DatePicker::make('due_date')
+                    ->label(__('client.due_date'))
+                    ->displayFormat($dateFormat),
+                TextInput::make('sort_order')
+                    ->label(__('admin.sort_order'))
+                    ->integer()
+                    ->minValue(0)
+                    ->maxValue(999)
+                    ->default(fn (): int => $record->paymentTerms()->count() + 1),
+                Textarea::make('description')
+                    ->label(__('admin.description'))
+                    ->rows(2)
+                    ->maxLength(2000)
+                    ->columnSpanFull(),
+            ]),
         ];
     }
 
@@ -1613,39 +1640,42 @@ class ViewRecord extends BaseViewRecord
         $dateFormat = (string) app(SiteSettings::class)->get('date_format', 'd M Y');
 
         return [
-            TextInput::make('title')
-                ->label(__('client.milestone_title'))
-                ->required()
-                ->maxLength(255),
-            Select::make('milestone_status_id')
-                ->label(__('admin.status'))
-                ->options(fn (): array => ClientMilestoneStatus::query()->where('is_active', true)->orderBy('sort_order')->get()->pluck('label', 'id')->all())
-                ->default(fn (): ?string => ClientMilestoneStatus::query()->where('code', 'pending')->value('id'))
-                ->required(),
-            Select::make('assignee_id')
-                ->label(__('client.assignee_label'))
-                ->placeholder(__('client.optional_placeholder'))
-                ->options(fn (): array => $this->projectAssigneeOptions())
-                ->searchable(),
-            TextInput::make('weight_percent')
-                ->label(__('client.weight_percent'))
-                ->integer()
-                ->minValue(0)
-                ->maxValue(100)
-                ->suffix('%')
-                ->helperText(__('client.weight_percent_help')),
-            DatePicker::make('due_date')
-                ->label(__('client.due_date'))
-                ->displayFormat($dateFormat),
-            TextInput::make('sort_order')
-                ->label(__('admin.sort_order'))
-                ->integer()
-                ->minValue(0)
-                ->default(0),
-            Textarea::make('description')
-                ->label(__('admin.description'))
-                ->rows(3)
-                ->maxLength(5000),
+            Grid::make(['default' => 1, 'md' => 2])->schema([
+                TextInput::make('title')
+                    ->label(__('client.milestone_title'))
+                    ->required()
+                    ->maxLength(255),
+                Select::make('milestone_status_id')
+                    ->label(__('admin.status'))
+                    ->options(fn (): array => ClientMilestoneStatus::query()->where('is_active', true)->orderBy('sort_order')->get()->pluck('label', 'id')->all())
+                    ->default(fn (): ?string => ClientMilestoneStatus::query()->where('code', 'pending')->value('id'))
+                    ->required(),
+                Select::make('assignee_id')
+                    ->label(__('client.assignee_label'))
+                    ->placeholder(__('client.optional_placeholder'))
+                    ->options(fn (): array => $this->projectAssigneeOptions())
+                    ->searchable(),
+                DatePicker::make('due_date')
+                    ->label(__('client.due_date'))
+                    ->displayFormat($dateFormat),
+                TextInput::make('weight_percent')
+                    ->label(__('client.weight_percent'))
+                    ->integer()
+                    ->minValue(0)
+                    ->maxValue(100)
+                    ->suffix('%')
+                    ->helperText(__('client.weight_percent_help')),
+                TextInput::make('sort_order')
+                    ->label(__('admin.sort_order'))
+                    ->integer()
+                    ->minValue(0)
+                    ->default(0),
+                Textarea::make('description')
+                    ->label(__('admin.description'))
+                    ->rows(2)
+                    ->maxLength(5000)
+                    ->columnSpanFull(),
+            ]),
         ];
     }
 
@@ -1653,29 +1683,32 @@ class ViewRecord extends BaseViewRecord
     private function checklistFormSchema(): array
     {
         return [
-            TextInput::make('title')
-                ->label(__('client.checklist_title'))
-                ->required()
-                ->maxLength(255),
-            Select::make('client_milestone_id')
-                ->label(__('client.milestone'))
-                ->placeholder(__('client.checklist_no_milestone'))
-                ->options(fn (): array => $this->milestoneOptions())
-                ->searchable(),
-            Select::make('assignee_id')
-                ->label(__('client.assignee_label'))
-                ->placeholder(__('client.optional_placeholder'))
-                ->options(fn (): array => $this->projectAssigneeOptions())
-                ->searchable(),
-            TextInput::make('sort_order')
-                ->label(__('admin.sort_order'))
-                ->integer()
-                ->minValue(0)
-                ->default(0),
-            Textarea::make('description')
-                ->label(__('admin.description'))
-                ->rows(3)
-                ->maxLength(2000),
+            Grid::make(['default' => 1, 'md' => 2])->schema([
+                TextInput::make('title')
+                    ->label(__('client.checklist_title'))
+                    ->required()
+                    ->maxLength(255),
+                Select::make('client_milestone_id')
+                    ->label(__('client.milestone'))
+                    ->placeholder(__('client.checklist_no_milestone'))
+                    ->options(fn (): array => $this->milestoneOptions())
+                    ->searchable(),
+                Select::make('assignee_id')
+                    ->label(__('client.assignee_label'))
+                    ->placeholder(__('client.optional_placeholder'))
+                    ->options(fn (): array => $this->projectAssigneeOptions())
+                    ->searchable(),
+                TextInput::make('sort_order')
+                    ->label(__('admin.sort_order'))
+                    ->integer()
+                    ->minValue(0)
+                    ->default(0),
+                Textarea::make('description')
+                    ->label(__('admin.description'))
+                    ->rows(2)
+                    ->maxLength(2000)
+                    ->columnSpanFull(),
+            ]),
         ];
     }
 
@@ -1798,32 +1831,36 @@ class ViewRecord extends BaseViewRecord
         $record = $this->getRecord();
 
         return [
-            TextInput::make('title')
-                ->label(__('client.addendum_title'))
-                ->required()
-                ->maxLength(255),
-            Textarea::make('description')
-                ->label(__('client.addendum_description'))
-                ->required()
-                ->rows(4)
-                ->maxLength(5000),
-            ResourceFields::money(
-                TextInput::make('amount_delta')
-                    ->label(__('client.amount_delta'))
+            Grid::make(['default' => 1, 'md' => 2])->schema([
+                TextInput::make('title')
+                    ->label(__('client.addendum_title'))
                     ->required()
+                    ->maxLength(255)
+                    ->columnSpanFull(),
+                ResourceFields::money(
+                    TextInput::make('amount_delta')
+                        ->label(__('client.amount_delta'))
+                        ->required()
+                        ->default(0)
+                        ->prefix(Money::prefix($record->currency))
+                        ->helperText(__('client.amount_delta_help')),
+                    allowNegative: true,
+                ),
+                TextInput::make('days_delta')
+                    ->label(__('client.days_delta'))
+                    ->integer()
                     ->default(0)
-                    ->prefix(Money::prefix($record->currency))
-                    ->helperText(__('client.amount_delta_help')),
-                allowNegative: true,
-            ),
-            TextInput::make('days_delta')
-                ->label(__('client.days_delta'))
-                ->integer()
-                ->default(0)
-                ->minValue(-365)
-                ->maxValue(3650)
-                ->suffix(__('client.days_unit'))
-                ->helperText(__('client.days_delta_help')),
+                    ->minValue(-365)
+                    ->maxValue(3650)
+                    ->suffix(__('client.days_unit'))
+                    ->helperText(__('client.days_delta_help')),
+                Textarea::make('description')
+                    ->label(__('client.addendum_description'))
+                    ->required()
+                    ->rows(3)
+                    ->maxLength(5000)
+                    ->columnSpanFull(),
+            ]),
         ];
     }
 
