@@ -10,6 +10,9 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  */
 class MailSenderAccount extends BusinessModel
 {
+    /** @var list<string> */
+    protected $hidden = ['smtp_password'];
+
     public const PURPOSES = [
         'general',
         'contact_reply',

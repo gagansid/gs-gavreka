@@ -111,7 +111,8 @@ class WhatsAppChannel
     private function sendViaMeta(SiteSettings $settings, string $token, string $phone, string $message, ?string $otpCode, ?string $locale): bool
     {
         $phoneId = preg_replace('/[^0-9]/', '', (string) $settings->get('whatsapp_meta_phone_id', ''));
-        $version = preg_replace('/[^a-zA-Z0-9.]/', '', (string) $settings->get('whatsapp_meta_version', 'v21.0')) ?: 'v21.0';
+        $rawVersion = trim((string) $settings->get('whatsapp_meta_version', 'v21.0'));
+        $version = preg_match('/^v\d+\.\d+$/', $rawVersion) === 1 ? $rawVersion : 'v21.0';
         $template = trim((string) $settings->get('whatsapp_meta_template', ''));
         $recipient = ltrim($phone, '+');
 
@@ -150,6 +151,7 @@ class WhatsAppChannel
 
         $response = Http::withToken($token)
             ->acceptJson()
+            ->withoutRedirecting()
             ->connectTimeout(5)
             ->timeout(10)
             ->post("https://graph.facebook.com/{$version}/{$phoneId}/messages", $payload);
@@ -167,7 +169,7 @@ class WhatsAppChannel
         $preset = (string) $settings->get('whatsapp_gateway_preset', 'fonnte');
         $digits = ltrim($phone, '+');
 
-        $request = Http::acceptJson()->connectTimeout(5)->timeout(10);
+        $request = Http::acceptJson()->withoutRedirecting()->connectTimeout(5)->timeout(10);
 
         $response = match ($preset) {
             'fonnte' => $request->withHeaders(['Authorization' => $token])->post($url, [
@@ -193,12 +195,75 @@ class WhatsAppChannel
         return $response->successful();
     }
 
-    private function isValidEndpoint(string $url): bool
+    public function isValidEndpoint(string $url): bool
     {
         if ($url === '' || ! filter_var($url, FILTER_VALIDATE_URL)) {
             return false;
         }
 
-        return in_array(strtolower((string) parse_url($url, PHP_URL_SCHEME)), ['http', 'https'], true);
+        $parts = parse_url($url);
+        if (! is_array($parts)) {
+            return false;
+        }
+
+        // Reject embedded credentials in gateway URLs.
+        if (isset($parts['user']) || isset($parts['pass'])) {
+            return false;
+        }
+
+        $scheme = strtolower((string) ($parts['scheme'] ?? ''));
+        $host = strtolower(trim((string) ($parts['host'] ?? ''), " \t\n\r\0\x0B[]"));
+        if ($host === '' || ! in_array($scheme, ['http', 'https'], true)) {
+            return false;
+        }
+
+        $allowedHosts = (array) config('gavreka.whatsapp_allowed_hosts', []);
+        $explicitlyAllowed = in_array($host, $allowedHosts, true);
+
+        if (app()->isProduction() && $scheme !== 'https' && ! $explicitlyAllowed) {
+            return false;
+        }
+
+        if ($explicitlyAllowed) {
+            return true;
+        }
+
+        // Reject loopback, link-local, metadata, and private/internal hostnames (SSRF defense).
+        if (
+            $host === 'localhost'
+            || $host === 'metadata'
+            || $host === 'metadata.google.internal'
+            || str_ends_with($host, '.localhost')
+            || str_ends_with($host, '.local')
+            || str_ends_with($host, '.internal')
+            || str_ends_with($host, '.home.arpa')
+        ) {
+            return false;
+        }
+
+        if (filter_var($host, FILTER_VALIDATE_IP) !== false) {
+            return filter_var($host, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE) !== false;
+        }
+
+        $ipv4s = @gethostbynamel($host);
+        if (is_array($ipv4s)) {
+            foreach ($ipv4s as $ip) {
+                if (filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE) === false) {
+                    return false;
+                }
+            }
+        }
+
+        $aaaaRecords = @dns_get_record($host, DNS_AAAA);
+        if (is_array($aaaaRecords)) {
+            foreach ($aaaaRecords as $record) {
+                $ipv6 = (string) ($record['ipv6'] ?? '');
+                if ($ipv6 !== '' && filter_var($ipv6, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE) === false) {
+                    return false;
+                }
+            }
+        }
+
+        return true;
     }
 }

@@ -123,16 +123,19 @@ class AccountSecurity extends EditProfile
                     TextInput::make('website')
                         ->label(__('admin.fields.website'))
                         ->url()
+                        ->rules(['url:http,https'])
                         ->maxLength(255)
                         ->prefixIcon(Heroicon::OutlinedGlobeAlt),
                     TextInput::make('github')
                         ->label('GitHub')
                         ->url()
+                        ->rules(['url:http,https'])
                         ->maxLength(255)
                         ->prefixIcon(Heroicon::OutlinedLink),
                     TextInput::make('linkedin')
                         ->label('LinkedIn')
                         ->url()
+                        ->rules(['url:http,https'])
                         ->maxLength(255)
                         ->prefixIcon(Heroicon::OutlinedLink),
                 ]),

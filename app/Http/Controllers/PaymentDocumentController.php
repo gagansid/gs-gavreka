@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Filament\Shared\Theme;
 use App\Models\ClientPaymentTerm;
 use App\Models\PaymentGateway;
 use App\Models\User;
@@ -99,7 +100,7 @@ class PaymentDocumentController extends Controller
                 'manualGateways' => $manualGateways,
                 'siteName' => (string) $settings->get('site_name', 'Gavreka'),
                 'contactEmail' => (string) $settings->get('contact_email', ''),
-                'primaryColor' => (string) $settings->get('primary_color', '#2d4282'),
+                'primaryColor' => Theme::hex('primary_color', '#2d4282'),
                 'zone' => $zone,
                 'dateFormat' => $dateFormat,
                 'dateTimeFormat' => $dateTimeFormat,

@@ -41,6 +41,7 @@ use App\Services\Queue\QueueTracker;
 use App\Services\SiteSettings;
 use Filament\Support\Facades\FilamentIcon;
 use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Http\Middleware\TrustProxies;
 use Illuminate\Http\Request;
 use Illuminate\Log\Events\MessageLogged;
 use Illuminate\Queue\Events\JobExceptionOccurred;
@@ -51,7 +52,9 @@ use Illuminate\Queue\Events\JobQueued;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Support\Facades\URL;
 use Illuminate\Support\ServiceProvider;
+use Illuminate\Validation\Rules\Password;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -65,6 +68,17 @@ class AppServiceProvider extends ServiceProvider
 
     public function boot(): void
     {
+        $trustedProxies = config('gavreka.trusted_proxies');
+        if ($trustedProxies !== null && $trustedProxies !== []) {
+            TrustProxies::at($trustedProxies);
+        }
+
+        if (! $this->app->runningUnitTests() && ($this->app->isProduction() || str_starts_with((string) config('app.url'), 'https://'))) {
+            URL::forceScheme('https');
+        }
+
+        Password::defaults(fn (): Password => Password::min(12)->letters()->numbers());
+
         FilamentIcon::register(Icons::aliases());
         AdminDefaults::apply();
         RateLimiter::for('search', fn (Request $request) => Limit::perMinute(30)->by('search:'.VisitRecorder::hash((string) $request->ip())));

@@ -19,6 +19,7 @@ use App\Models\User;
 use App\Services\MailSenderResolver;
 use App\Services\Queue\QueuePayloadSanitizer;
 use App\Services\SiteSettings;
+use Illuminate\Contracts\Queue\ShouldBeEncrypted;
 use Illuminate\Mail\Mailable;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Schema;
@@ -29,7 +30,7 @@ use RuntimeException;
  * Supports selectable sender accounts / staff users via MailSenderResolver.
  * SMTP credentials are always resolved at runtime and never stored inside payloads or retry specs.
  */
-class SendQueuedMailJob extends ManagedJob
+class SendQueuedMailJob extends ManagedJob implements ShouldBeEncrypted
 {
     public const KIND_CLIENT_EVENT = 'client_event';
 

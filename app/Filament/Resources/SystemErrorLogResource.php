@@ -164,8 +164,10 @@ class SystemErrorLogResource extends Resource
     {
         return User::query()
             ->where('is_active', true)
-            ->whereHas('roles.permissions', fn (Builder $q) => $q->where('name', 'dashboard.access'))
-            ->orWhere(fn (Builder $q) => $q->where('is_active', true)->whereHas('permissions', fn (Builder $p) => $p->where('name', 'dashboard.access')))
+            ->where(function (Builder $query): void {
+                $query->whereHas('roles.permissions', fn (Builder $q) => $q->where('name', 'dashboard.access'))
+                    ->orWhereHas('permissions', fn (Builder $p) => $p->where('name', 'dashboard.access'));
+            })
             ->orderBy('name')
             ->pluck('name', 'id')
             ->all();

@@ -2,7 +2,7 @@
 
 namespace App\Filament\Client\Pages\Auth;
 
-use Filament\Auth\Pages\PasswordReset\RequestPasswordReset;
+use App\Filament\Pages\Auth\RequestPasswordReset;
 
 class ClientRequestPasswordReset extends RequestPasswordReset
 {

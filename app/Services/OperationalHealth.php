@@ -138,7 +138,7 @@ class OperationalHealth
         $check('assets', is_file(public_path('build/manifest.json')) ? 'ok' : 'fail');
         $check('storage_link', is_link(public_path('storage')) ? 'ok' : 'warn');
         $check('app_key', filled(config('app.key')) ? 'ok' : 'fail');
-        $check('debug', config('app.debug') ? 'warn' : 'ok');
+        $check('debug', config('app.debug') ? (app()->isProduction() ? 'fail' : 'warn') : 'ok');
         $heartbeat = storage_path('app/operations/scheduler-heartbeat.json');
         $age = is_file($heartbeat) ? max(0, time() - filemtime($heartbeat)) : null;
         $check('scheduler', $age !== null && $age <= 180 ? 'ok' : 'warn', ['age_seconds' => $age]);

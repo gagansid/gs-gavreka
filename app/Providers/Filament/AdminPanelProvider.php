@@ -5,6 +5,7 @@ namespace App\Providers\Filament;
 use App\Filament\Pages\Auth\AccountSecurity;
 use App\Filament\Pages\Auth\Login;
 use App\Filament\Pages\Auth\RecoverAccount;
+use App\Filament\Pages\Auth\RequestPasswordReset;
 use App\Filament\Pages\Dashboard;
 use App\Filament\Shared\AdminNavigation;
 use App\Filament\Shared\NonBlockingFontProvider;
@@ -49,7 +50,7 @@ class AdminPanelProvider extends PanelProvider
             $panel->path('admin');
         }
 
-        return $panel->login(Login::class)->passwordReset()->profile(AccountSecurity::class, isSimple: false)
+        return $panel->login(Login::class)->passwordReset(RequestPasswordReset::class)->profile(AccountSecurity::class, isSimple: false)
             ->multiFactorAuthentication([AppAuthentication::make()->recoverable()->brandName('Gavreka')], isRequired: true)
             ->multiFactorAuthenticationRequiredMiddlewareName(RequireConfiguredMfa::class)
             ->brandName('Gavreka')->brandLogo(fn () => view('filament.brand-logo'))->brandLogoHeight('2rem')->favicon(fn () => Favicon::url())

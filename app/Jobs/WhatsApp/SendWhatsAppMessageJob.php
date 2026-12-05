@@ -8,6 +8,7 @@ use App\Models\User;
 use App\Services\Queue\QueuePayloadSanitizer;
 use App\Services\SiteSettings;
 use App\Services\WhatsAppChannel;
+use Illuminate\Contracts\Queue\ShouldBeEncrypted;
 use RuntimeException;
 
 /**
@@ -15,7 +16,7 @@ use RuntimeException;
  * Uses the configured WhatsAppChannel provider (Meta Cloud API or Fonnte/Wablas/WAHA HTTP gateway).
  * Tokens and OTP codes are never stored in payload summaries or retry specs; phone numbers are masked.
  */
-class SendWhatsAppMessageJob extends ManagedJob
+class SendWhatsAppMessageJob extends ManagedJob implements ShouldBeEncrypted
 {
     public const PURPOSE_TEST = 'test';
 

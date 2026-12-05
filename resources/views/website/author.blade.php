@@ -3,7 +3,7 @@
 @section('content')
 @php
     $locale = app()->getLocale();
-    $links = collect(['website' => ['globe', __('site.website')], 'github' => ['github', 'GitHub'], 'linkedin' => ['linkedin', 'LinkedIn']])->filter(fn ($meta, $field) => filled($author->$field));
+    $links = collect(['website' => ['globe', __('site.website')], 'github' => ['github', 'GitHub'], 'linkedin' => ['linkedin', 'LinkedIn']])->filter(fn ($meta, $field) => filled($author->$field) && preg_match('#^https?://#i', trim((string) $author->$field)));
 @endphp
 <header class="page-header">
     <div class="site-container">

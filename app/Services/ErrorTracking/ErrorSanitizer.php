@@ -126,7 +126,7 @@ final class ErrorSanitizer
         }
         $path = (string) ($parts['path'] ?? '');
         if ($path !== '') {
-            $path = preg_replace('#(/(?:client/invite|admin/verify-email|password-reset/reset)/)[^/?\#]+#i', '$1[REDACTED]', $path) ?? $path;
+            $path = preg_replace('#(/(?:(?:client/)?invite|(?:admin/)?verify-email|password-reset/reset)/)[^/?\#]+#i', '$1[REDACTED]', $path) ?? $path;
         }
         $rebuilt .= $path;
 

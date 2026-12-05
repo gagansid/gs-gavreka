@@ -21,7 +21,20 @@ class DiscoveryController extends Controller
             return $this->disallowRobots();
         }
 
-        return response(app(SiteSettings::class)->get('search_indexing', false) ? "User-agent: *\nDisallow: /admin\nSitemap: ".url('/sitemap.xml')."\n" : "User-agent: *\nDisallow: /\n", 200, ['Content-Type' => 'text/plain']);
+        if (! app(SiteSettings::class)->get('search_indexing', false)) {
+            return response("User-agent: *\nDisallow: /\n", 200, ['Content-Type' => 'text/plain']);
+        }
+
+        $lines = ['User-agent: *'];
+        if (SurfaceDomains::adminDomain() === null) {
+            $lines[] = 'Disallow: /admin';
+        }
+        if (SurfaceDomains::clientDomain() === null) {
+            $lines[] = 'Disallow: /client';
+        }
+        $lines[] = 'Sitemap: '.url('/sitemap.xml');
+
+        return response(implode("\n", $lines)."\n", 200, ['Content-Type' => 'text/plain']);
     }
 
     public function disallowRobots()

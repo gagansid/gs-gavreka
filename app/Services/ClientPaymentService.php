@@ -19,6 +19,7 @@ use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
@@ -221,17 +222,64 @@ class ClientPaymentService
             strtoupper(Str::random(6)),
         );
 
-        $tx = DB::transaction(fn (): ClientPaymentTransaction => ClientPaymentTransaction::create([
-            'client_payment_term_id' => $term->id,
-            'payment_gateway_id' => $gateway->id,
-            'initiated_by' => $buyer->id,
-            'order_id' => $orderId,
-            'driver' => $gateway->driver,
-            'mode' => $mode,
-            'amount' => (int) $term->amount,
-            'currency' => Money::normalizeCurrency($term->currency),
-            'status' => ClientPaymentTransaction::STATUS_PENDING,
-        ]));
+        $reusedTx = null;
+        $tx = DB::transaction(function () use ($term, $gateway, $buyer, $mode, $orderId, &$reusedTx): ClientPaymentTransaction {
+            $lockedTerm = ClientPaymentTerm::query()
+                ->whereKey($term->id)
+                ->lockForUpdate()
+                ->with('status')
+                ->firstOrFail();
+
+            if (! $lockedTerm->isPayable()) {
+                throw ValidationException::withMessages([
+                    'payment_gateway_id' => __('client.payment_term_not_payable'),
+                ]);
+            }
+
+            $currency = Money::normalizeCurrency($lockedTerm->currency);
+            $amount = (int) $lockedTerm->amount;
+
+            // Reuse an existing unexpired pending checkout for the same term/gateway/mode/amount to prevent duplicate charges.
+            $existingPending = ClientPaymentTransaction::query()
+                ->where('client_payment_term_id', $lockedTerm->id)
+                ->where('payment_gateway_id', $gateway->id)
+                ->where('mode', $mode)
+                ->where('amount', $amount)
+                ->where('currency', $currency)
+                ->where('status', ClientPaymentTransaction::STATUS_PENDING)
+                ->whereNotNull('checkout_url')
+                ->where(fn ($q) => $q->whereNull('expires_at')->orWhere('expires_at', '>', now('UTC')->addMinute()))
+                ->latest('created_at')
+                ->first();
+
+            if ($existingPending && $this->isTrustedCheckoutUrl($existingPending->checkout_url, $gateway->driver)) {
+                $reusedTx = $existingPending;
+
+                return $existingPending;
+            }
+
+            return ClientPaymentTransaction::create([
+                'client_payment_term_id' => $lockedTerm->id,
+                'payment_gateway_id' => $gateway->id,
+                'initiated_by' => $buyer->id,
+                'order_id' => $orderId,
+                'driver' => $gateway->driver,
+                'mode' => $mode,
+                'amount' => $amount,
+                'currency' => $currency,
+                'status' => ClientPaymentTransaction::STATUS_PENDING,
+            ]);
+        });
+
+        if ($reusedTx instanceof ClientPaymentTransaction) {
+            return [
+                'transaction' => $reusedTx,
+                'is_manual' => false,
+                'checkout_url' => $reusedTx->checkout_url,
+                'snap_token' => $reusedTx->snap_token,
+                'manual_details' => null,
+            ];
+        }
 
         $driver = $this->registry->driver($gateway->driver);
         $urls = [
@@ -241,6 +289,10 @@ class ClientPaymentService
 
         try {
             $result = $driver->createCheckout($gateway, $term, $tx, $urls);
+
+            if (filled($result['checkout_url']) && ! $this->isTrustedCheckoutUrl((string) $result['checkout_url'], $gateway->driver)) {
+                throw new \RuntimeException('Untrusted checkout URL returned by gateway.');
+            }
         } catch (\Throwable $e) {
             $tx->update([
                 'status' => ClientPaymentTransaction::STATUS_FAILED,
@@ -303,8 +355,10 @@ class ClientPaymentService
         }
 
         $notifyPaidTerm = null;
+        $notifyRefundedTerm = null;
+        $refundReason = null;
 
-        $outcome = DB::transaction(function () use ($gateway, $parsed, &$notifyPaidTerm): array {
+        $outcome = DB::transaction(function () use ($gateway, $parsed, &$notifyPaidTerm, &$notifyRefundedTerm, &$refundReason): array {
             $orderId = $parsed['order_id'];
             $tx = filled($orderId)
                 ? ClientPaymentTransaction::query()
@@ -403,8 +457,27 @@ class ClientPaymentService
                 ];
             }
 
-            // Idempotency: duplicate paid callbacks return 200 OK without duplicating receipts or alerts.
+            // Idempotency: duplicate paid callbacks for the SAME transaction return 200 OK;
+            // if a DIFFERENT transaction settles an already-paid term, record it explicitly for finance review.
             if ($parsed['status'] === ClientPaymentTransaction::STATUS_PAID && ($tx->isPaid() || $term->isPaid())) {
+                $isSecondarySettlement = ! $tx->isPaid() && $term->isPaid();
+                if ($isSecondarySettlement) {
+                    $tx->update([
+                        'status' => ClientPaymentTransaction::STATUS_PAID,
+                        'payment_channel' => $parsed['channel'] ?: $tx->payment_channel,
+                        'provider_reference' => $parsed['provider_reference'] ?: $tx->provider_reference,
+                        'paid_at' => now('UTC'),
+                    ]);
+
+                    Log::channel('operations')->warning('Secondary payment gateway transaction settled an already paid term', [
+                        'term_id' => $term->id,
+                        'invoice_number' => $term->invoice_number,
+                        'transaction_id' => $tx->id,
+                        'order_id' => $tx->order_id,
+                        'gateway_code' => $gateway->code,
+                    ]);
+                }
+
                 $log = $this->recordWebhookLog([
                     'payment_gateway_id' => $gateway->id,
                     'client_payment_transaction_id' => $tx->id,
@@ -416,7 +489,9 @@ class ClientPaymentService
                     'processing_status' => ClientPaymentWebhookLog::STATUS_IGNORED_DUPLICATE,
                     'http_status' => 200,
                     'sanitized_payload' => $parsed['sanitized_payload'],
-                    'error_message' => null,
+                    'error_message' => $isSecondarySettlement
+                        ? 'Secondary transaction settled an already paid term; manual finance reconciliation required.'
+                        : null,
                 ]);
 
                 return [
@@ -427,7 +502,31 @@ class ClientPaymentService
                 ];
             }
 
-            if ($parsed['status'] === ClientPaymentTransaction::STATUS_PAID) {
+            if ($parsed['status'] === ClientPaymentTransaction::STATUS_REFUNDED) {
+                $now = now('UTC');
+                $tx->update([
+                    'status' => ClientPaymentTransaction::STATUS_REFUNDED,
+                    'payment_channel' => $parsed['channel'] ?: $tx->payment_channel,
+                    'provider_reference' => $parsed['provider_reference'] ?: $tx->provider_reference,
+                ]);
+
+                if ($term->isPaid()) {
+                    $refundedStatusId = ClientPaymentStatus::query()->where('code', 'refunded')->firstOrFail()->id;
+                    $reason = 'Gateway webhook: '.($parsed['event_type'] ?: 'refund');
+                    $term->allowProtectedMutation = true;
+                    try {
+                        $term->update([
+                            'payment_status_id' => $refundedStatusId,
+                            'refunded_at' => $now,
+                            'refund_reason' => $reason,
+                        ]);
+                    } finally {
+                        $term->allowProtectedMutation = false;
+                    }
+                    $refundReason = $reason;
+                    $notifyRefundedTerm = $term->fresh(['project.status', 'project.assignees', 'project.buyerAccesses.user', 'paymentGateway']);
+                }
+            } elseif ($parsed['status'] === ClientPaymentTransaction::STATUS_PAID) {
                 if ($term->isCancelled() || $term->isRefunded()) {
                     $log = $this->recordWebhookLog([
                         'payment_gateway_id' => $gateway->id,
@@ -525,7 +624,48 @@ class ClientPaymentService
             app(ClientNotifier::class)->notifyPaymentOutcome($notifyPaidTerm, 'settled');
         }
 
+        if ($notifyRefundedTerm instanceof ClientPaymentTerm && $notifyRefundedTerm->project instanceof ClientProject) {
+            app(ClientNotifier::class)->notifyPaymentOutcome($notifyRefundedTerm, 'refunded', null, $refundReason);
+        }
+
         return $outcome;
+    }
+
+    public function isTrustedCheckoutUrl(?string $url, string $driver): bool
+    {
+        if ($url === null || trim($url) === '') {
+            return false;
+        }
+
+        $parts = parse_url(trim($url));
+        if (! is_array($parts) || isset($parts['user']) || isset($parts['pass'])) {
+            return false;
+        }
+
+        if (strtolower((string) ($parts['scheme'] ?? '')) !== 'https') {
+            return false;
+        }
+
+        $host = strtolower((string) ($parts['host'] ?? ''));
+        if ($host === '') {
+            return false;
+        }
+
+        $allowedSuffixes = match ($driver) {
+            PaymentGateway::DRIVER_MIDTRANS => ['midtrans.com', 'veritrans.co.id'],
+            PaymentGateway::DRIVER_XENDIT => ['xendit.co'],
+            PaymentGateway::DRIVER_TRIPAY => ['tripay.co.id'],
+            PaymentGateway::DRIVER_DUITKU => ['duitku.com'],
+            default => [],
+        };
+
+        foreach ($allowedSuffixes as $suffix) {
+            if ($host === $suffix || str_ends_with($host, '.'.$suffix)) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**

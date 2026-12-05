@@ -171,9 +171,9 @@ class SiteSettings extends Page implements HasForms
                 $section('identity', [
                     $input('site_name')->required(), $input('contact_email')->email()->prefixIcon('heroicon-o-envelope'),
                     $input('tagline_id'), $input('tagline_en'),
-                    $input('social_github')->label('GitHub')->url()->prefixIcon('heroicon-o-link'),
-                    $input('social_linkedin')->label('LinkedIn')->url()->prefixIcon('heroicon-o-link'),
-                    $input('social_instagram')->label('Instagram')->url()->prefixIcon('heroicon-o-link'),
+                    $input('social_github')->label('GitHub')->url()->rules(['url:http,https'])->prefixIcon('heroicon-o-link'),
+                    $input('social_linkedin')->label('LinkedIn')->url()->rules(['url:http,https'])->prefixIcon('heroicon-o-link'),
+                    $input('social_instagram')->label('Instagram')->url()->rules(['url:http,https'])->prefixIcon('heroicon-o-link'),
                 ], 'heroicon-o-building-office-2'),
                 $section('home', [$text('hero_title_id', 200), $text('hero_title_en', 200), $text('hero_desc_id', 1000, 3), $text('hero_desc_en', 1000, 3)], 'heroicon-o-home'),
                 $section('regional', [
@@ -616,7 +616,7 @@ class SiteSettings extends Page implements HasForms
                 }
             } elseif ($waProvider === 'http') {
                 $url = trim((string) ($data['whatsapp_gateway_url'] ?? ''));
-                if ($url === '' || ! filter_var($url, FILTER_VALIDATE_URL)) {
+                if ($url === '' || ! app(WhatsAppChannel::class)->isValidEndpoint($url)) {
                     $errors['data.whatsapp_gateway_url'] = __('security.whatsapp_config_required');
                 }
                 if ($waToken === '') {
@@ -860,7 +860,7 @@ class SiteSettings extends Page implements HasForms
         if ($provider === 'http') {
             $url = trim((string) ($data['whatsapp_gateway_url'] ?? $settings->get('whatsapp_gateway_url', '')));
 
-            return $url !== '' && (bool) filter_var($url, FILTER_VALIDATE_URL);
+            return $url !== '' && app(WhatsAppChannel::class)->isValidEndpoint($url);
         }
 
         return false;

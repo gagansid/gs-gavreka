@@ -14,6 +14,7 @@ use Illuminate\Queue\Events\JobFailed;
 use Illuminate\Queue\Events\JobProcessed;
 use Illuminate\Queue\Events\JobProcessing;
 use Illuminate\Queue\Events\JobQueued;
+use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
@@ -749,13 +750,36 @@ class QueueTracker
     /**
      * @param  array<string, mixed>  $payload
      */
+    private function serializedCommand(array $payload): ?string
+    {
+        $serialized = $payload['data']['command'] ?? null;
+        if (! is_string($serialized) || $serialized === '') {
+            return null;
+        }
+
+        if (str_starts_with($serialized, 'O:')) {
+            return $serialized;
+        }
+
+        try {
+            $decrypted = Crypt::decrypt($serialized);
+
+            return is_string($decrypted) ? $decrypted : null;
+        } catch (\Throwable) {
+            return null;
+        }
+    }
+
+    /**
+     * @param  array<string, mixed>  $payload
+     */
     private function extractRunUuid(?object $jobObject, array $payload): ?string
     {
         if ($jobObject !== null && property_exists($jobObject, 'queueRunUuid') && is_string($jobObject->queueRunUuid) && Str::isUuid($jobObject->queueRunUuid)) {
             return $jobObject->queueRunUuid;
         }
 
-        $serialized = $payload['data']['command'] ?? null;
+        $serialized = $this->serializedCommand($payload);
         if (is_string($serialized) && preg_match('/"queueRunUuid";s:\d+:"([0-9a-f\-]{36})"/i', $serialized, $m) === 1) {
             return $m[1];
         }
@@ -772,7 +796,7 @@ class QueueTracker
             return $jobObject->batchId;
         }
 
-        $serialized = $payload['data']['command'] ?? null;
+        $serialized = $this->serializedCommand($payload);
         if (is_string($serialized) && preg_match('/"batchId";s:\d+:"([0-9a-f\-]{36})"/i', $serialized, $m) === 1) {
             return $m[1];
         }
@@ -789,7 +813,7 @@ class QueueTracker
             return trim($jobObject->queue);
         }
 
-        $serialized = $payload['data']['command'] ?? null;
+        $serialized = $this->serializedCommand($payload);
         if (is_string($serialized) && preg_match('/"queue";s:\d+:"([a-z0-9_\-]+)"/i', $serialized, $m) === 1) {
             return strtolower($m[1]);
         }

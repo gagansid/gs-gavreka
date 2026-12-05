@@ -8,30 +8,38 @@ use App\Http\Controllers\PaymentWebhookController;
 use App\Http\Controllers\Website\DiscoveryController;
 use App\Http\Controllers\Website\PreviewController;
 use App\Http\Controllers\Website\SiteController;
+use App\Http\Middleware\RequireConfiguredMfa;
+use App\Http\Middleware\RequireVerifiedChannels;
 use App\Support\Locales;
 use App\Support\SurfaceDomains;
+use Filament\Http\Middleware\AuthenticateSession;
 use Illuminate\Support\Facades\Route;
 
 $publicDomain = SurfaceDomains::publicDomain();
 $adminDomain = SurfaceDomains::adminDomain();
 $clientDomain = SurfaceDomains::clientDomain();
+$adminAuthSecurityMiddleware = [AuthenticateSession::class, RequireConfiguredMfa::class, RequireVerifiedChannels::class];
 
-$registerAdminRoutes = function () use ($adminDomain): void {
+$registerAdminRoutes = function () use ($adminDomain, $adminAuthSecurityMiddleware): void {
     Route::get($adminDomain !== null ? '/verify-email/{token}' : '/admin/verify-email/{token}', VerifyEmailLinkController::class)
         ->middleware('throttle:20,1')
         ->name('admin.verify-email-link');
 
     Route::get($adminDomain !== null ? '/client-attachments/{attachment}' : '/admin/client-attachments/{attachment}', [ClientAttachmentController::class, 'show'])
+        ->middleware($adminAuthSecurityMiddleware)
         ->name('admin.client-attachments.show');
 
     Route::get($adminDomain !== null ? '/client-payments/{term}/invoice' : '/admin/client-payments/{term}/invoice', [PaymentDocumentController::class, 'invoice'])
+        ->middleware($adminAuthSecurityMiddleware)
         ->name('admin.client-payments.invoice');
 
     Route::get($adminDomain !== null ? '/client-payments/{term}/receipt' : '/admin/client-payments/{term}/receipt', [PaymentDocumentController::class, 'receipt'])
+        ->middleware($adminAuthSecurityMiddleware)
         ->name('admin.client-payments.receipt');
 
     Route::get('/{locale}/preview/{kind}/{translation}', PreviewController::class)
         ->where(['locale' => Locales::pattern(), 'kind' => 'blog|projects|pages'])
+        ->middleware($adminAuthSecurityMiddleware)
         ->name('editor.preview');
 
     if ($adminDomain !== null) {
@@ -61,15 +69,19 @@ $registerClientRoutes = function () use ($clientDomain): void {
         ->name('client.invite.switch');
 
     Route::get($clientDomain !== null ? '/attachments/{attachment}' : '/client/attachments/{attachment}', [ClientAttachmentController::class, 'show'])
+        ->middleware(AuthenticateSession::class)
         ->name('client.attachments.show');
 
     Route::get($clientDomain !== null ? '/payments/{term}/invoice' : '/client/payments/{term}/invoice', [PaymentDocumentController::class, 'invoice'])
+        ->middleware(AuthenticateSession::class)
         ->name('client.payments.invoice');
 
     Route::get($clientDomain !== null ? '/payments/{term}/receipt' : '/client/payments/{term}/receipt', [PaymentDocumentController::class, 'receipt'])
+        ->middleware(AuthenticateSession::class)
         ->name('client.payments.receipt');
 
     Route::get('/payments/return/{transaction}', [PaymentWebhookController::class, 'return'])
+        ->middleware(AuthenticateSession::class)
         ->name('payments.return');
 
     Route::post('/webhooks/payments/{gateway:code}', [PaymentWebhookController::class, 'handle'])

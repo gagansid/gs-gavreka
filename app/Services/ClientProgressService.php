@@ -358,7 +358,18 @@ class ClientProgressService
             $isRevisionRequest = false;
         }
 
-        $comment = DB::transaction(function () use ($target, $project, $milestoneId, $actor, $cleanBody, $isInternal, $isRevisionRequest, $isBuyer, $files): ClientProgressComment {
+        $uploadedFiles = array_values(array_filter(
+            $files,
+            static fn (mixed $file): bool => $file instanceof UploadedFile,
+        ));
+
+        if (count($uploadedFiles) > 8) {
+            throw ValidationException::withMessages([
+                'attachments' => __('validation.max.array', ['attribute' => __('client.attachments'), 'max' => 8]),
+            ]);
+        }
+
+        $comment = DB::transaction(function () use ($target, $project, $milestoneId, $actor, $cleanBody, $isInternal, $isRevisionRequest, $isBuyer, $uploadedFiles): ClientProgressComment {
             $created = ClientProgressComment::create([
                 'client_project_id' => $project->id,
                 'commentable_type' => $target->getMorphClass(),
@@ -369,10 +380,8 @@ class ClientProgressService
                 'is_revision_request' => $isBuyer && $isRevisionRequest,
             ]);
 
-            foreach ($files as $file) {
-                if ($file instanceof UploadedFile) {
-                    $this->attachments->store($file, $project, $created, $actor, isInternal: $isInternal);
-                }
+            foreach ($uploadedFiles as $file) {
+                $this->attachments->store($file, $project, $created, $actor, isInternal: $isInternal);
             }
 
             if ($isBuyer && $isRevisionRequest) {

@@ -198,6 +198,7 @@ class ClientProjectResource extends RecordResource
                         ->columnSpanFull(),
                     MarkdownEditor::make('scope_markdown')
                         ->label(__('client.scope_markdown'))
+                        ->fileAttachments(false)
                         ->disableToolbarButtons(['attachFiles'])
                         ->helperText(__('client.scope_markdown_help'))
                         ->columnSpanFull(),

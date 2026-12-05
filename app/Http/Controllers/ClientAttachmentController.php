@@ -32,7 +32,8 @@ class ClientAttachmentController extends Controller
             abort(404);
         }
 
-        $disposition = (! $request->boolean('download') && $record->isInlinePreviewable())
+        // Serve untrusted PDFs as attachment (never inline on the authenticated origin); sandbox inline images.
+        $disposition = (! $request->boolean('download') && $record->isImage())
             ? 'inline'
             : 'attachment';
 
@@ -43,6 +44,7 @@ class ClientAttachmentController extends Controller
         $response->headers->set('Content-Type', $record->mime_type);
         $response->headers->set('Content-Disposition', $disposition.'; filename="'.$safeAscii.'"; filename*=UTF-8\'\''.$safeUtf8);
         $response->headers->set('X-Content-Type-Options', 'nosniff');
+        $response->headers->set('Content-Security-Policy', "default-src 'none'; sandbox");
         $response->headers->set('Cache-Control', 'private, no-store, max-age=0');
         $response->headers->set('X-Robots-Tag', 'noindex, nofollow');
 

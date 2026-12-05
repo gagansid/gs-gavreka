@@ -28,8 +28,7 @@ class RequireVerifiedChannels
 
         if (
             $request->routeIs('filament.admin.auth.profile', 'filament.admin.auth.logout', 'filament.admin.auth.multi-factor-authentication.*', 'admin.verify-email-link')
-            || $request->is('livewire/*')
-            || str_contains((string) $request->path(), 'livewire-')
+            || preg_match('#^livewire(?:-[a-zA-Z0-9]+)?/#', $request->path()) === 1
         ) {
             return $next($request);
         }

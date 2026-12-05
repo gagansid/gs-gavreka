@@ -6,6 +6,7 @@ use App\Models\User;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
@@ -102,15 +103,24 @@ class AccountRecoveryCodes
 
     public function recoverPassword(string $email, string $code, #[\SensitiveParameter] string $newPassword, string $ip): void
     {
-        $key = 'gavreka:account-recovery:'.hash('sha256', strtolower(trim($email)).'|'.$ip);
-        if (RateLimiter::tooManyAttempts($key, 5)) {
+        $normalizedEmail = strtolower(trim($email));
+        $ipKey = 'gavreka:account-recovery:'.hash('sha256', $normalizedEmail.'|'.$ip);
+        $emailKey = 'gavreka:account-recovery-email:'.hash('sha256', $normalizedEmail);
+
+        if (RateLimiter::tooManyAttempts($ipKey, 5)) {
             throw ValidationException::withMessages([
-                'data.recovery_code' => __('security.recovery_throttled', ['seconds' => RateLimiter::availableIn($key)]),
+                'data.recovery_code' => __('security.recovery_throttled', ['seconds' => RateLimiter::availableIn($ipKey)]),
             ]);
         }
-        RateLimiter::hit($key, 600);
+        if (RateLimiter::tooManyAttempts($emailKey, 10)) {
+            throw ValidationException::withMessages([
+                'data.recovery_code' => __('security.recovery_throttled', ['seconds' => RateLimiter::availableIn($emailKey)]),
+            ]);
+        }
+        RateLimiter::hit($ipKey, 600);
+        RateLimiter::hit($emailKey, 900);
 
-        $user = User::whereRaw('LOWER(email) = ?', [strtolower(trim($email))])
+        $user = User::whereRaw('LOWER(email) = ?', [$normalizedEmail])
             ->where('is_active', true)
             ->first();
 
@@ -127,6 +137,12 @@ class AccountRecoveryCodes
                 'remember_token' => Str::random(60),
             ])->saveQuietly();
 
+            // Evict all active database sessions so stolen sessions cannot remain valid after recovery.
+            $sessionTable = (string) config('session.table', 'sessions');
+            if (config('session.driver') === 'database' && $sessionTable !== '' && Schema::hasTable($sessionTable)) {
+                DB::table($sessionTable)->where('user_id', $locked->getKey())->delete();
+            }
+
             activity('gavreka')
                 ->performedOn($locked)
                 ->causedBy($locked)
@@ -135,7 +151,8 @@ class AccountRecoveryCodes
                 ->log('User: account_recovered');
         });
 
-        RateLimiter::clear($key);
+        RateLimiter::clear($ipKey);
+        RateLimiter::clear($emailKey);
     }
 
     public function normalize(string $code): ?string

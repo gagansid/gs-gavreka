@@ -92,7 +92,10 @@
             <ul class="footer-links">
                 <li><a href="{{ route('site.contact', $locale) }}"><x-site.icon name="message" />{{ __('site.contact') }}</a></li>
                 @if($site->get('contact_email'))<li><a href="mailto:{{ $site->get('contact_email') }}"><x-site.icon name="mail" />{{ $site->get('contact_email') }}</a></li>@endif
-                @foreach($socials as $key => $label)<li><a href="{{ $site->get('social_'.$key) }}" rel="noopener noreferrer"><x-site.icon :name="$key" />{{ $label }}</a></li>@endforeach
+                @foreach($socials as $key => $label)
+                    @php($socialHref = trim((string) $site->get('social_'.$key)))
+                    @if(preg_match('#^https?://#i', $socialHref))<li><a href="{{ $socialHref }}" rel="noopener noreferrer"><x-site.icon :name="$key" />{{ $label }}</a></li>@endif
+                @endforeach
             </ul>
         </div>
     </div>

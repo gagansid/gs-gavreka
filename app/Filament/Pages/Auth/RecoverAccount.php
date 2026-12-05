@@ -3,6 +3,7 @@
 namespace App\Filament\Pages\Auth;
 
 use App\Services\AccountRecoveryCodes;
+use App\Services\Turnstile;
 use Filament\Actions\Action;
 use Filament\Facades\Filament;
 use Filament\Forms\Components\TextInput;
@@ -12,6 +13,7 @@ use Filament\Schemas\Components\Actions;
 use Filament\Schemas\Components\Component;
 use Filament\Schemas\Components\EmbeddedSchema;
 use Filament\Schemas\Components\Form;
+use Filament\Schemas\Components\View;
 use Filament\Schemas\Schema;
 use Filament\Support\Components\Attributes\Exposed;
 use Filament\Support\Icons\Heroicon;
@@ -22,6 +24,8 @@ class RecoverAccount extends SimplePage
     protected static string $layout = 'filament.auth-layout';
 
     public ?array $data = [];
+
+    public ?string $turnstileToken = null;
 
     public function mount(): void
     {
@@ -76,20 +80,29 @@ class RecoverAccount extends SimplePage
                 ->autocomplete('new-password')
                 ->prefixIcon(Heroicon::OutlinedLockClosed)
                 ->dehydrated(false),
+            View::make('filament.auth-turnstile')
+                ->visible(fn (): bool => app(Turnstile::class)->enabled('login')),
         ]);
     }
 
     #[Exposed]
     public function recover(): void
     {
-        $data = $this->form->getState();
+        try {
+            app(Turnstile::class)->verify('login', $this->turnstileToken, 'turnstileToken');
 
-        app(AccountRecoveryCodes::class)->recoverPassword(
-            (string) $data['email'],
-            (string) $data['recovery_code'],
-            (string) $data['password'],
-            (string) request()->ip(),
-        );
+            $data = $this->form->getState();
+
+            app(AccountRecoveryCodes::class)->recoverPassword(
+                (string) $data['email'],
+                (string) $data['recovery_code'],
+                (string) $data['password'],
+                (string) request()->ip(),
+            );
+        } finally {
+            $this->turnstileToken = null;
+            $this->dispatch('turnstile-reset');
+        }
 
         Notification::make()
             ->success()

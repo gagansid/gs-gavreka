@@ -26,7 +26,12 @@ class ContentRenderer
     /** @return array{html: string, toc: list<array{id: string, text: string}>, minutes: int} */
     public static function document(?string $text): array
     {
-        $html = Str::markdown($text ?? '', ['html_input' => 'strip', 'allow_unsafe_links' => false]);
+        $html = Str::markdown($text ?? '', [
+            'html_input' => 'strip',
+            'allow_unsafe_links' => false,
+            'max_nesting_level' => 25,
+            'max_delimiters_per_line' => 50,
+        ]);
         if (trim($html) === '') {
             return ['html' => '', 'toc' => [], 'minutes' => 0];
         }

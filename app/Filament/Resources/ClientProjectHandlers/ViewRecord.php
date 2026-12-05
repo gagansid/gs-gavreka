@@ -1185,6 +1185,7 @@ class ViewRecord extends BaseViewRecord
                 MarkdownEditor::make('body_markdown')
                     ->label(__('client.progress_update_body'))
                     ->required()
+                    ->fileAttachments(false)
                     ->disableToolbarButtons(['attachFiles'])
                     ->helperText(__('client.scope_markdown_help')),
                 TextInput::make('preview_url')
