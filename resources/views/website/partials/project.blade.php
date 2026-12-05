@@ -67,6 +67,16 @@
             @endif
             <x-site.toc :items="$doc['toc']" variant="details" />
             <div class="prose" data-media-scope>{!! $doc['html'] !!}</div>
+            @if(($testimonials ?? collect())->isNotEmpty())
+                <section class="project-testimonials" aria-labelledby="project-testimonials-title">
+                    <h2 class="project-testimonials-title" id="project-testimonials-title">{{ __('site.project_testimonials_title') }}</h2>
+                    <div class="testimonial-grid" data-count="{{ min(2, $testimonials->count()) }}">
+                        @foreach($testimonials as $testimonial)
+                            <x-site.testimonial-card :testimonial="$testimonial" :show-project-link="false" />
+                        @endforeach
+                    </div>
+                </section>
+            @endif
             <footer class="content-footer">
                 <div class="content-footer-row">
                     @if($project->tags->isNotEmpty())

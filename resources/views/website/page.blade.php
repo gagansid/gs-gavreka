@@ -8,9 +8,11 @@
     $siteName = $site->get('site_name', 'Gavreka');
     $doc = \App\Services\ContentRenderer::document($page->body);
     $turnstile = app(\App\Services\Turnstile::class);
+    $isLegalPage = in_array($code, \App\Models\Page::LEGAL_CODES, true);
+    $legalLinks = $isLegalPage ? \App\Support\LegalPages::links($locale) : [];
 @endphp
 @if($preview ?? false)<x-site.preview-banner />@endif
-<x-site.page-header :breadcrumbs="[[$siteName, route('site.home', $locale)], [$page->title, null]]" :eyebrow="$code === 'about' ? $siteName.' / '.__('site.about') : $siteName" :title="$page->title" :lead="$code === 'about' ? $site->get('tagline_'.$locale, __('site.tagline')) : null" />
+<x-site.page-header :breadcrumbs="[[$siteName, route('site.home', $locale)], [$page->title, null]]" :eyebrow="$code === 'about' ? $siteName.' / '.__('site.about') : ($isLegalPage ? $siteName.' / '.__('site.legal') : $siteName)" :title="$page->title" :lead="$code === 'about' ? $site->get('tagline_'.$locale, __('site.tagline')) : null" />
 <section class="section section-tight">
     <div class="site-container">
         <div class="split">
@@ -50,6 +52,16 @@
                         </div>
                     @else
                         <x-site.toc :items="$doc['toc']" />
+                        @if($isLegalPage && count($legalLinks) > 1)
+                            <nav class="aside-card" aria-labelledby="aside-legal-title">
+                                <h2 class="aside-card-title" id="aside-legal-title">{{ __('site.legal_docs') }}</h2>
+                                <ul class="aside-links">
+                                    @foreach($legalLinks as $legalLink)
+                                        <li><a class="aside-link" href="{{ $legalLink['url'] }}" @if($legalLink['code'] === $code) aria-current="page" @endif><x-site.icon name="book" />{{ $legalLink['title'] }}<x-site.icon name="chevron-right" /></a></li>
+                                    @endforeach
+                                </ul>
+                            </nav>
+                        @endif
                         <nav class="aside-card" aria-labelledby="aside-explore-title">
                             <h2 class="aside-card-title" id="aside-explore-title">{{ __('site.explore_label') }}</h2>
                             <ul class="aside-links">

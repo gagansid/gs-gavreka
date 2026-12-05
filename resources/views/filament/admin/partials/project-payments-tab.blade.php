@@ -85,6 +85,7 @@
                                 $canDeleteTerm = ! $record->trashed() && auth()->user()?->can('delete', $term);
                                 $canVerifyTerm = $pendingSubmission !== null && $d['canVerifyPayments'] && auth()->user()?->can('verify', $term);
                                 $canRefundTerm = $d['canRefundPayments'] && auth()->user()?->can('refund', $term);
+                                $canRemindTerm = ! $record->trashed() && auth()->user()?->can('remind', $term);
                             @endphp
                             <tr>
                                 <td>
@@ -137,6 +138,14 @@
                                                 :label="__('client.review_manual_proof')"
                                                 tone="warning"
                                                 wire:click="mountAction('reviewPaymentProof', { term: '{{ $term->id }}' })"
+                                            />
+                                        @endif
+                                        @if ($canRemindTerm)
+                                            <x-ui.row-action
+                                                icon="heroicon-o-bell-alert"
+                                                :label="__('client.send_payment_reminder')"
+                                                tone="warning"
+                                                wire:click="mountAction('sendPaymentReminder', { term: '{{ $term->id }}' })"
                                             />
                                         @endif
                                         <x-ui.row-action

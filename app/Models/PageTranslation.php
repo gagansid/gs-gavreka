@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Services\Publishing;
 use App\Services\TrashedSlugs;
+use App\Support\LegalPages;
 use App\Support\Locales;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
@@ -72,7 +73,9 @@ class PageTranslation extends BusinessModel
             TrashedSlugs::reclaim($m);
         });
         static::restored(fn ($m) => TrashedSlugs::audit($m));
+        static::saved(fn () => LegalPages::flush());
         static::deleted(function ($m) {
+            LegalPages::flush();
             if (! $m->isForceDeleting()) {
                 TrashedSlugs::release($m);
             }

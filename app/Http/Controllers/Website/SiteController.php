@@ -16,6 +16,7 @@ use App\Models\Tag;
 use App\Models\User;
 use App\Services\ContactProtection;
 use App\Services\PublicProfiles;
+use App\Services\PublicTestimonials;
 use App\Services\SiteSettings;
 use App\Support\Locales;
 use Illuminate\Http\Request;
@@ -59,7 +60,11 @@ class SiteController extends Controller
 
     public function home(string $locale)
     {
-        return view('website.home', ['posts' => self::homeItems('blog', $locale), 'projects' => self::homeItems('projects', $locale)]);
+        return view('website.home', [
+            'posts' => self::homeItems('blog', $locale),
+            'projects' => self::homeItems('projects', $locale),
+            'testimonials' => app(PublicTestimonials::class)->featured($locale),
+        ]);
     }
 
     /** Featured items published in this locale, in manual order; the latest items when none are featured. */
@@ -144,8 +149,11 @@ class SiteController extends Controller
             : collect();
 
         $relatedPosts = $kind === 'blog' ? self::relatedPosts($item, $locale) : collect();
+        $testimonials = $kind === 'projects'
+            ? app(PublicTestimonials::class)->forPortfolioProject($item->content, $locale)
+            : collect();
 
-        return view('website.show', compact('item', 'kind', 'translations', 'relatedProjects', 'relatedPosts'));
+        return view('website.show', compact('item', 'kind', 'translations', 'relatedProjects', 'relatedPosts', 'testimonials'));
     }
 
     /** Published articles in the same locale, same category first, then the latest; never the article itself. */

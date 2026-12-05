@@ -76,6 +76,8 @@ class SiteSettings extends Page implements HasForms
             'error_log_capture_404', 'error_log_email_alert',
             'client_project_code_prefix', 'client_invoice_prefix', 'client_receipt_prefix',
             'client_default_currency', 'client_default_tax_mode', 'client_default_tax_percent', 'client_invitation_ttl_days',
+            'client_billing_company_name', 'client_billing_address', 'client_billing_phone', 'client_billing_tax_id',
+            'client_billing_footer_note_id', 'client_billing_footer_note_en',
             'client_payment_reminder_enabled', 'client_payment_reminder_days_before',
             'client_notify_email_invitations', 'client_notify_email_estimation',
             'client_notify_email_progress', 'client_notify_email_payments', 'client_notify_email_reviews',
@@ -568,6 +570,14 @@ class SiteSettings extends Page implements HasForms
                             ->helperText(__('fields.client_default_tax_percent_help')),
                         TextInput::make('client_invitation_ttl_days')->label(__('fields.client_invitation_ttl_days'))->integer()->minValue(1)->maxValue(30)->required()->default(7)->helperText(__('fields.client_invitation_ttl_days_help')),
                     ], 'heroicon-o-document-currency-dollar'),
+                    $section('client_billing_identity', [
+                        TextInput::make('client_billing_company_name')->label(__('fields.client_billing_company_name'))->maxLength(180)->helperText(__('fields.client_billing_company_name_help')),
+                        TextInput::make('client_billing_tax_id')->label(__('fields.client_billing_tax_id'))->maxLength(64),
+                        TextInput::make('client_billing_phone')->label(__('fields.client_billing_phone'))->maxLength(40),
+                        Textarea::make('client_billing_address')->label(__('fields.client_billing_address'))->rows(2)->maxLength(500)->columnSpanFull(),
+                        Textarea::make('client_billing_footer_note_id')->label(__('fields.client_billing_footer_note_id'))->rows(2)->maxLength(600),
+                        Textarea::make('client_billing_footer_note_en')->label(__('fields.client_billing_footer_note_en'))->rows(2)->maxLength(600),
+                    ], 'heroicon-o-building-office'),
                     $section('client_reminders', [
                         Toggle::make('client_payment_reminder_enabled')->label(__('fields.client_payment_reminder_enabled'))->default(true)->columnSpanFull(),
                         TextInput::make('client_payment_reminder_days_before')->label(__('fields.client_payment_reminder_days_before'))->integer()->minValue(1)->maxValue(14)->required()->default(3)->helperText(__('fields.client_payment_reminder_days_before_help')),

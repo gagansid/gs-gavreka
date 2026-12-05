@@ -6,6 +6,7 @@
     $docNumber = $isReceipt ? (string) $term->receipt_number : (string) $term->invoice_number;
     $statusCode = $term->statusCode();
     $isSandbox = $term->isSandboxPaid();
+    $currency = Money::normalizeCurrency($term->currency);
 @endphp
 <!DOCTYPE html>
 <html lang="{{ $locale }}">
@@ -13,8 +14,12 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="robots" content="noindex, nofollow">
-    <title>{{ $docTitle }} {{ $docNumber }} — {{ $siteName }}</title>
+    <title>{{ $docTitle }} {{ $docNumber }} — {{ $billingCompanyName }}</title>
     <style>
+        @page {
+            size: A4;
+            margin: 14mm;
+        }
         :root {
             --ink: #172033;
             --muted: #5a6578;
@@ -94,8 +99,10 @@
             padding-bottom: 22px;
             border-bottom: 2px solid var(--primary);
         }
-        .brand-name { font-size: 22px; font-weight: 800; color: var(--primary); letter-spacing: -0.02em; }
-        .brand-sub { color: var(--muted); font-size: 12.5px; margin-top: 2px; }
+        .brand-block { max-width: 440px; }
+        .brand-logo { display: block; height: 34px; width: auto; max-width: 180px; object-fit: contain; margin-bottom: 8px; }
+        .brand-name { font-size: 20px; font-weight: 800; color: var(--primary); letter-spacing: -0.02em; }
+        .brand-sub { color: var(--muted); font-size: 12.5px; margin-top: 2px; white-space: pre-line; }
         .doc-title-box { text-align: right; }
         .doc-title {
             margin: 0;
@@ -169,7 +176,12 @@
             border-bottom: 1px solid var(--border);
             vertical-align: top;
         }
+        tfoot td {
+            padding: 8px 12px;
+            border-bottom: 1px solid var(--border);
+        }
         .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+        .sub-row td { color: var(--muted); font-size: 12.5px; }
         .total-row td {
             background: var(--subtle);
             font-weight: 800;
@@ -177,33 +189,80 @@
             color: var(--primary);
             border-top: 1.5px solid var(--primary);
             border-bottom: 1.5px solid var(--primary);
+            padding: 12px;
+        }
+        .summary-strip {
+            display: grid;
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+            gap: 12px;
+            margin-top: 16px;
+        }
+        .summary-cell {
+            padding: 10px 12px;
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            background: var(--surface);
+        }
+        .summary-cell small {
+            display: block;
+            font-size: 11px;
+            text-transform: uppercase;
+            letter-spacing: 0.04em;
+            color: var(--muted);
+        }
+        .summary-cell strong {
+            display: block;
+            margin-top: 2px;
+            font-size: 14px;
+            font-variant-numeric: tabular-nums;
+            color: var(--ink);
         }
         .info-panel {
-            margin-top: 20px;
+            margin-top: 18px;
             padding: 14px 16px;
             border: 1px solid var(--border);
             border-radius: 8px;
             background: var(--subtle);
         }
         .info-panel h3 { margin: 0 0 8px; font-size: 13px; color: var(--ink); }
+        .info-grid {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 6px 16px;
+        }
+        .info-grid p { margin: 0; font-size: 13px; }
+        .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12.5px; }
         .bank-list { display: grid; gap: 10px; }
         .bank-item { padding-top: 8px; border-top: 1px solid var(--border); }
         .bank-item:first-child { padding-top: 0; border-top: 0; }
+        .footer-note {
+            margin-top: 18px;
+            padding: 12px 14px;
+            border-left: 3px solid var(--primary);
+            background: var(--subtle);
+            font-size: 12.5px;
+            color: var(--muted);
+            white-space: pre-line;
+        }
         .doc-foot {
-            margin-top: 28px;
+            margin-top: 24px;
             padding-top: 14px;
             border-top: 1px solid var(--border);
             display: flex;
             flex-wrap: wrap;
             justify-content: space-between;
+            align-items: center;
             gap: 10px;
             font-size: 12px;
             color: var(--muted);
         }
+        .doc-policy-links { display: flex; flex-wrap: wrap; gap: 12px; }
+        .doc-policy-links a { color: var(--primary); text-decoration: none; font-weight: 600; }
+        .doc-policy-links a:hover { text-decoration: underline; }
         @media (max-width: 640px) {
             .sheet { padding: 22px 18px; }
             .doc-title-box { text-align: left; }
-            .meta-grid { grid-template-columns: 1fr; }
+            .meta-grid, .summary-strip, .info-grid { grid-template-columns: 1fr; }
         }
         @media print {
             body { background: #ffffff; padding: 0; }
@@ -215,6 +274,7 @@
                 padding: 0;
                 max-width: none;
             }
+            .info-panel, .meta-box, .summary-strip, .footer-note { break-inside: avoid; }
         }
     </style>
 </head>
@@ -239,10 +299,17 @@
         @endif
 
         <header class="doc-head">
-            <div>
-                <div class="brand-name">{{ $siteName }}</div>
-                @if (filled($contactEmail))
-                    <div class="brand-sub">{{ $contactEmail }}</div>
+            <div class="brand-block">
+                <img src="{{ $logoUrl }}" alt="{{ $siteName }}" class="brand-logo">
+                <div class="brand-name">{{ $billingCompanyName }}</div>
+                @if (filled($billingAddress))
+                    <div class="brand-sub">{{ $billingAddress }}</div>
+                @endif
+                @if (filled($contactEmail) || filled($billingPhone))
+                    <div class="brand-sub">{{ implode(' · ', array_filter([$contactEmail, $billingPhone])) }}</div>
+                @endif
+                @if (filled($billingTaxId))
+                    <div class="brand-sub">{{ __('client.doc_merchant_tax_id') }}: <span class="mono">{{ $billingTaxId }}</span></div>
                 @endif
             </div>
             <div class="doc-title-box">
@@ -274,17 +341,17 @@
                     <p style="white-space: pre-line;">{{ $buyerProfile->billing_address }}</p>
                 @endif
                 @if (filled($buyerProfile?->tax_id))
-                    <p>{{ __('admin.fields.tax_id') }}: {{ $buyerProfile->tax_id }}</p>
+                    <p>{{ __('admin.fields.tax_id') }}: <span class="mono">{{ $buyerProfile->tax_id }}</span></p>
                 @endif
             </div>
 
             <div class="meta-box">
                 <h2>{{ __('client.doc_details') }}</h2>
-                <p><strong>{{ __('client.project_code') }}:</strong> {{ $project->code }}</p>
+                <p><strong>{{ __('client.project_code') }}:</strong> <span class="mono">{{ $project->code }}</span></p>
                 <p><strong>{{ __('client.project_title') }}:</strong> {{ $project->title }}</p>
-                <p><strong>{{ __('client.invoice_number') }}:</strong> {{ $term->invoice_number }}</p>
+                <p><strong>{{ __('client.invoice_number') }}:</strong> <span class="mono">{{ $term->invoice_number }}</span></p>
                 @if (filled($term->receipt_number))
-                    <p><strong>{{ __('client.receipt_number') }}:</strong> {{ $term->receipt_number }}</p>
+                    <p><strong>{{ __('client.receipt_number') }}:</strong> <span class="mono">{{ $term->receipt_number }}</span></p>
                 @endif
                 <p><strong>{{ __('client.issued_at') }}:</strong> {{ $term->issued_at?->timezone($zone)->translatedFormat($dateFormat) ?? '—' }}</p>
                 @if ($term->due_date)
@@ -320,35 +387,105 @@
                     <td class="num">
                         {{ $term->percentage !== null ? number_format((float) $term->percentage, 2).'%' : '—' }}
                     </td>
-                    <td class="num">{{ Money::format((int) $term->amount, $term->currency) }}</td>
+                    <td class="num">{{ Money::format((int) $term->amount, $currency) }}</td>
                 </tr>
             </tbody>
             <tfoot>
+                @if ($termTaxBreakdown !== null && $termTaxBreakdown['tax_amount'] > 0)
+                    <tr class="sub-row">
+                        <td colspan="2">{{ __('client.doc_taxable_base') }}</td>
+                        <td class="num">{{ Money::format($termTaxBreakdown['taxable_base'], $currency) }}</td>
+                    </tr>
+                    <tr class="sub-row">
+                        <td colspan="2">
+                            {{ __('client.doc_tax_line', [
+                                'rate' => rtrim(rtrim(number_format($taxPercent, 2, '.', ''), '0'), '.'),
+                                'mode' => __('client.tax_mode_'.$taxMode),
+                            ]) }}
+                        </td>
+                        <td class="num">{{ Money::format($termTaxBreakdown['tax_amount'], $currency) }}</td>
+                    </tr>
+                @endif
                 <tr class="total-row">
                     <td colspan="2">{{ $isReceipt ? __('client.doc_total_paid') : __('client.doc_total_due') }}</td>
-                    <td class="num">{{ Money::format((int) $term->amount, $term->currency) }}</td>
+                    <td class="num">{{ Money::format((int) $term->amount, $currency) }}</td>
                 </tr>
             </tfoot>
         </table>
 
+        <section class="summary-strip" aria-label="{{ __('client.doc_contract_summary') }}">
+            <div class="summary-cell">
+                <small>{{ __('client.kpi_project_active_value') }}</small>
+                <strong>{{ Money::format($projectSummary['active_total'], $currency) }}</strong>
+            </div>
+            <div class="summary-cell">
+                <small>{{ __('client.kpi_paid_total') }}</small>
+                <strong>{{ Money::format($projectSummary['production_paid_total'], $currency) }}</strong>
+            </div>
+            <div class="summary-cell">
+                <small>{{ __('client.kpi_remaining_balance') }}</small>
+                <strong>{{ Money::format($projectSummary['remaining_total'], $currency) }}</strong>
+            </div>
+        </section>
+
         @if ($term->isPaid() || $term->isRefunded())
             <section class="info-panel">
                 <h3>{{ __('client.doc_payment_record') }}</h3>
-                <p style="margin: 2px 0;">
-                    <strong>{{ __('client.payment_method_label') }}:</strong>
-                    {{ $term->paymentGateway?->label ?? __('client.paid_mode_'.($term->paid_mode ?: 'manual')) }}
-                </p>
-                <p style="margin: 2px 0;">
-                    <strong>{{ __('client.payment_mode_label') }}:</strong>
-                    {{ __('client.paid_mode_'.($term->paid_mode ?: 'manual')) }}
-                </p>
-                @if ($term->verifier)
-                    <p style="margin: 2px 0;">
-                        <strong>{{ __('client.verified_by') }}:</strong> {{ $term->verifier->name }}
+                <div class="info-grid">
+                    <p>
+                        <strong>{{ __('client.payment_method_label') }}:</strong>
+                        {{ $term->paymentGateway?->label ?? __('client.paid_mode_'.($term->paid_mode ?: 'manual')) }}
                     </p>
-                @endif
+                    <p>
+                        <strong>{{ __('client.payment_mode_label') }}:</strong>
+                        {{ __('client.paid_mode_'.($term->paid_mode ?: 'manual')) }}
+                    </p>
+                    @if ($settledTransaction)
+                        <p>
+                            <strong>{{ __('client.order_id') }}:</strong>
+                            <span class="mono">{{ $settledTransaction->order_id }}</span>
+                        </p>
+                        @if (filled($settledTransaction->provider_reference))
+                            <p>
+                                <strong>{{ __('client.doc_gateway_ref') }}:</strong>
+                                <span class="mono">{{ $settledTransaction->provider_reference }}</span>
+                            </p>
+                        @endif
+                        @if (filled($settledTransaction->payment_channel))
+                            <p>
+                                <strong>{{ __('client.doc_payment_channel') }}:</strong>
+                                {{ strtoupper((string) $settledTransaction->payment_channel) }}
+                            </p>
+                        @endif
+                    @endif
+                    @if ($approvedSubmission)
+                        @if (filled($approvedSubmission->sender_bank_name))
+                            <p>
+                                <strong>{{ __('client.sender_bank_name') }}:</strong>
+                                {{ $approvedSubmission->sender_bank_name }}
+                            </p>
+                        @endif
+                        @if (filled($approvedSubmission->sender_account_name))
+                            <p>
+                                <strong>{{ __('client.sender_account_name') }}:</strong>
+                                {{ $approvedSubmission->sender_account_name }}
+                            </p>
+                        @endif
+                        @if ($approvedSubmission->transfer_date)
+                            <p>
+                                <strong>{{ __('client.transfer_date') }}:</strong>
+                                {{ $approvedSubmission->transfer_date->translatedFormat($dateFormat) }}
+                            </p>
+                        @endif
+                    @endif
+                    @if ($term->verifier)
+                        <p>
+                            <strong>{{ __('client.verified_by') }}:</strong> {{ $term->verifier->name }}
+                        </p>
+                    @endif
+                </div>
                 @if ($term->isRefunded() && filled($term->refund_reason))
-                    <p style="margin: 6px 0 0; color: var(--danger);">
+                    <p style="margin: 8px 0 0; color: var(--danger);">
                         <strong>{{ __('client.refund_reason') }}:</strong> {{ $term->refund_reason }}
                     </p>
                 @endif
@@ -362,7 +499,7 @@
                         <div class="bank-item">
                             <strong>{{ $gw->label }}</strong>
                             @if (filled($details['bank_name']))
-                                <div>{{ $details['bank_name'] }} — <span style="font-family: ui-monospace, monospace; font-weight: 700;">{{ $details['account_number'] }}</span> ({{ $details['account_holder'] }})</div>
+                                <div>{{ $details['bank_name'] }} — <span class="mono" style="font-weight: 700;">{{ $details['account_number'] }}</span> ({{ $details['account_holder'] }})</div>
                             @endif
                             @if (filled($details['instructions']))
                                 <div style="color: var(--muted); font-size: 12.5px; margin-top: 2px; white-space: pre-line;">{{ $details['instructions'] }}</div>
@@ -373,8 +510,20 @@
             </section>
         @endif
 
+        @if (filled($billingFooterNote))
+            <aside class="footer-note">{{ $billingFooterNote }}</aside>
+        @endif
+
         <footer class="doc-foot">
-            <span>{{ __('client.doc_generated_notice', ['site' => $siteName]) }}</span>
+            <div>
+                <div>{{ __('client.doc_generated_notice', ['site' => $billingCompanyName]) }}</div>
+                @if ($termsUrl || $refundUrl)
+                    <div class="doc-policy-links" style="margin-top: 4px;">
+                        @if ($termsUrl)<a href="{{ $termsUrl }}" target="_blank" rel="noopener">{{ __('site.terms') }}</a>@endif
+                        @if ($refundUrl)<a href="{{ $refundUrl }}" target="_blank" rel="noopener">{{ __('site.refund') }}</a>@endif
+                    </div>
+                @endif
+            </div>
             <span>{{ now()->timezone($zone)->translatedFormat($dateTimeFormat) }} ({{ $zone }})</span>
         </footer>
     </article>

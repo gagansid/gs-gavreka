@@ -117,6 +117,29 @@ class ClientPaymentTermPolicy
             && ($user->can('client_payments.view_all') || $user->can('client_projects.collaborate_all') || $this->isProjectAssignee($user, $term));
     }
 
+    public function remind(User $user, ClientPaymentTerm $term): bool
+    {
+        if ($term->trashed() || ! $term->isPayable()) {
+            return false;
+        }
+
+        $project = $term->project;
+        if (! $project instanceof ClientProject || $project->trashed()) {
+            return false;
+        }
+
+        $project->loadMissing('status');
+        if (! (bool) $project->status?->is_visible_to_buyer) {
+            return false;
+        }
+
+        return $user->is_active
+            && ! $user->trashed()
+            && $user->can('dashboard.access')
+            && ($user->can('client_payments.update') || $user->can('client_payments.verify') || $user->can('client_payments.create'))
+            && ($user->can('client_payments.view_all') || $user->can('client_projects.collaborate_all') || $this->isProjectAssignee($user, $term));
+    }
+
     public function accessAsBuyer(User $user, ClientPaymentTerm $term): bool
     {
         if ($term->trashed()) {

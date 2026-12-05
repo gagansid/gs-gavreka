@@ -51,6 +51,8 @@ class ActivityResource extends Resource
         'queue_job_cancelled',
         'queues_pruned',
         'technical_logs_pruned',
+        'payment_reminder_sent',
+        'finance_report_exported',
     ];
 
     public static function getModelLabel(): string

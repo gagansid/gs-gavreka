@@ -58,7 +58,20 @@
 </section>
 @endif
 
-<section @class(['section', 'section-tight' => $posts->isNotEmpty()]) aria-labelledby="home-cta">
+@if(($testimonials ?? collect())->isNotEmpty())
+<section @class(['section', 'section-tinted' => $posts->isNotEmpty()]) aria-labelledby="home-testimonials">
+    <div class="site-container">
+        <x-site.section-heading id="home-testimonials" :eyebrow="__('site.testimonials_eyebrow')" :title="__('site.testimonials_title')" :description="__('site.testimonials_desc')" />
+        <div class="testimonial-grid" data-count="{{ min(3, $testimonials->count()) }}">
+            @foreach($testimonials as $testimonial)
+                <x-site.testimonial-card :testimonial="$testimonial" />
+            @endforeach
+        </div>
+    </div>
+</section>
+@endif
+
+<section @class(['section', 'section-tight' => $posts->isNotEmpty() || ($testimonials ?? collect())->isNotEmpty()]) aria-labelledby="home-cta">
     <div class="site-container">
         <div class="cta-band on-dark">
             <div>

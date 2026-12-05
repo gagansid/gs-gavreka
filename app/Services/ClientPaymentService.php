@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\ClientMilestone;
+use App\Models\ClientNotificationLog;
 use App\Models\ClientPaymentStatus;
 use App\Models\ClientPaymentSubmission;
 use App\Models\ClientPaymentTerm;
@@ -30,6 +31,8 @@ use Illuminate\Validation\ValidationException;
  */
 class ClientPaymentService
 {
+    public const MANUAL_REMINDER_COOLDOWN_MINUTES = 60;
+
     public function __construct(
         private SiteSettings $settings,
         private PaymentGatewayRegistry $registry,
@@ -938,6 +941,87 @@ class ClientPaymentService
         }
 
         return $refunded;
+    }
+
+    /**
+     * Dispatches an authorized manual payment reminder to active project buyers with server-side
+     * anti-spam cooldown enforcement (60 minutes per term) and explicit audit logging.
+     */
+    public function sendManualReminder(
+        ClientPaymentTerm $term,
+        User $actor,
+        ?string $customNote = null,
+        ?string $senderKey = null,
+    ): int {
+        $term->loadMissing(['status', 'project.status', 'project.assignees', 'project.buyerAccesses.user']);
+
+        if (! $term->isPayable()) {
+            throw ValidationException::withMessages([
+                'term' => __('client.payment_reminder_not_payable'),
+            ]);
+        }
+
+        abort_unless(Gate::forUser($actor)->allows('remind', $term), 403);
+
+        $project = $term->project;
+        if (! $project instanceof ClientProject || ! (bool) $project->status?->is_visible_to_buyer) {
+            throw ValidationException::withMessages([
+                'term' => __('client.payment_reminder_project_hidden'),
+            ]);
+        }
+
+        $activeBuyerCount = $project->buyerAccesses
+            ->filter(fn ($access): bool => $access->isActiveAccess() && $access->user instanceof User && $access->user->is_active && ! $access->user->trashed())
+            ->count();
+
+        if ($activeBuyerCount === 0) {
+            throw ValidationException::withMessages([
+                'term' => __('client.payment_reminder_no_active_buyer'),
+            ]);
+        }
+
+        $cleanNote = filled($customNote) ? trim((string) $customNote) : null;
+        if ($cleanNote !== null && mb_strlen($cleanNote) > 1000) {
+            throw ValidationException::withMessages([
+                'note' => __('validation.max.string', ['attribute' => __('client.reminder_custom_note'), 'max' => 1000]),
+            ]);
+        }
+
+        $cutoff = now('UTC')->subMinutes(self::MANUAL_REMINDER_COOLDOWN_MINUTES);
+        $recentLog = ClientNotificationLog::query()
+            ->where('event', ClientNotifier::EVENT_PAYMENT_DUE_REMINDER)
+            ->where('dedupe_key', 'like', 'manual_reminder:'.$term->id.':%')
+            ->where('created_at', '>=', $cutoff)
+            ->latest('created_at')
+            ->first();
+
+        if ($recentLog instanceof ClientNotificationLog && $recentLog->created_at !== null) {
+            $elapsed = (int) $recentLog->created_at->diffInMinutes(now('UTC'));
+            $remaining = max(1, self::MANUAL_REMINDER_COOLDOWN_MINUTES - $elapsed);
+
+            throw ValidationException::withMessages([
+                'term' => __('client.payment_reminder_cooldown', ['minutes' => $remaining]),
+            ]);
+        }
+
+        $dispatched = app(ClientNotifier::class)->notifyPaymentManualReminder($term, $actor, $cleanNote, $senderKey);
+
+        activity('gavreka')
+            ->causedBy($actor)
+            ->performedOn($term)
+            ->event('payment_reminder_sent')
+            ->withProperties([
+                'actor_name' => $actor->name,
+                'attributes' => [
+                    'invoice_number' => $term->invoice_number,
+                    'project_code' => $project->code,
+                    'recipients_dispatched' => $dispatched,
+                    'has_custom_note' => $cleanNote !== null,
+                ],
+            ])
+            ->log('payment_reminder_sent');
+
+        return $dispatched;
     }
 
     /**

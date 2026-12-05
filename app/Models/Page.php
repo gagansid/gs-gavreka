@@ -8,7 +8,10 @@ use Illuminate\Validation\ValidationException;
 class Page extends BusinessModel
 {
     /** Pages whose layout and links are built into the site; they cannot be deleted. */
-    public const SYSTEM_CODES = ['about', 'privacy'];
+    public const SYSTEM_CODES = ['about', 'privacy', 'terms', 'refund'];
+
+    /** Legal pages displayed in the site footer and invoice/payment policy links for gateway KYC readiness. */
+    public const LEGAL_CODES = ['privacy', 'terms', 'refund'];
 
     protected static function booted(): void
     {

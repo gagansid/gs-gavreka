@@ -250,6 +250,8 @@ return [
         'queue_job_dispatched' => 'Antrean dipicu manual',
         'queues_pruned' => 'Retensi antrean diterapkan',
         'technical_logs_pruned' => 'Retensi log teknis diterapkan',
+        'payment_reminder_sent' => 'Pengingat pembayaran dikirim manual',
+        'finance_report_exported' => 'Laporan keuangan diekspor (CSV)',
     ],
     'fields' => [
         'id' => 'ID',

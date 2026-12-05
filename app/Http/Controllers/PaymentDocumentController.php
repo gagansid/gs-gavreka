@@ -3,11 +3,15 @@
 namespace App\Http\Controllers;
 
 use App\Filament\Shared\Theme;
+use App\Models\ClientPaymentSubmission;
 use App\Models\ClientPaymentTerm;
+use App\Models\ClientPaymentTransaction;
 use App\Models\PaymentGateway;
 use App\Models\User;
 use App\Services\SiteSettings;
+use App\Support\LegalPages;
 use App\Support\Locales;
+use App\Support\Money;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Gate;
@@ -37,9 +41,14 @@ class PaymentDocumentController extends Controller
             ->with([
                 'status',
                 'project.buyerProfile.user',
+                'project.items',
+                'project.addendums',
+                'project.paymentTerms.status',
                 'milestone',
                 'paymentGateway',
                 'verifier',
+                'transactions.gateway',
+                'submissions.gateway',
             ])
             ->find($termId);
 
@@ -89,17 +98,52 @@ class PaymentDocumentController extends Controller
             ? ($type === 'receipt' ? 'client.payments.receipt' : 'client.payments.invoice')
             : ($type === 'receipt' ? 'admin.client-payments.receipt' : 'admin.client-payments.invoice');
 
+        $project = $term->project;
+        $projectSummary = $project->paymentSummary();
+        $taxPercent = (float) ($project->tax_percent ?? 0);
+        $taxMode = Money::normalizeTaxMode($project->tax_mode);
+        $termTaxBreakdown = $taxPercent > 0.0
+            ? Money::calculateTax((int) $term->amount, $taxPercent, Money::TAX_MODE_INCLUDE)
+            : null;
+
+        $settledTransaction = $term->transactions
+            ->first(fn (ClientPaymentTransaction $tx): bool => in_array($tx->status, [
+                ClientPaymentTransaction::STATUS_PAID,
+                ClientPaymentTransaction::STATUS_REFUNDED,
+            ], true));
+
+        $approvedSubmission = $term->submissions
+            ->first(fn (ClientPaymentSubmission $sub): bool => $sub->review_status === ClientPaymentSubmission::STATUS_APPROVED);
+
+        $siteName = (string) $settings->get('site_name', 'Gavreka');
+        $billingCompanyName = trim((string) ($settings->get('client_billing_company_name') ?? ''));
+        $logoPath = trim((string) ($settings->get('logo') ?? ''));
+
         return response()
             ->view('payments.document', [
                 'type' => $type,
                 'locale' => $locale,
                 'term' => $term,
-                'project' => $term->project,
-                'buyerProfile' => $term->project->buyerProfile,
-                'buyerUser' => $term->project->buyerProfile?->user,
+                'project' => $project,
+                'projectSummary' => $projectSummary,
+                'taxPercent' => $taxPercent,
+                'taxMode' => $taxMode,
+                'termTaxBreakdown' => $termTaxBreakdown,
+                'settledTransaction' => $settledTransaction,
+                'approvedSubmission' => $approvedSubmission,
+                'buyerProfile' => $project->buyerProfile,
+                'buyerUser' => $project->buyerProfile?->user,
                 'manualGateways' => $manualGateways,
-                'siteName' => (string) $settings->get('site_name', 'Gavreka'),
+                'siteName' => $siteName,
+                'billingCompanyName' => $billingCompanyName !== '' ? $billingCompanyName : $siteName,
+                'billingAddress' => trim((string) ($settings->get('client_billing_address') ?? '')),
+                'billingPhone' => trim((string) ($settings->get('client_billing_phone') ?? '')),
+                'billingTaxId' => trim((string) ($settings->get('client_billing_tax_id') ?? '')),
+                'billingFooterNote' => trim((string) ($settings->get('client_billing_footer_note_'.$locale) ?? '')),
+                'logoUrl' => $logoPath !== '' ? asset('storage/'.$logoPath) : asset('brand/logo.svg'),
                 'contactEmail' => (string) $settings->get('contact_email', ''),
+                'termsUrl' => LegalPages::url('terms', $locale),
+                'refundUrl' => LegalPages::url('refund', $locale),
                 'primaryColor' => Theme::hex('primary_color', '#2d4282'),
                 'zone' => $zone,
                 'dateFormat' => $dateFormat,

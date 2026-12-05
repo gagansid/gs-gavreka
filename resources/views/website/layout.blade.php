@@ -99,9 +99,16 @@
             </ul>
         </div>
     </div>
+    @php($legalLinks = \App\Support\LegalPages::links($locale))
     <div class="site-container footer-bottom">
         <p>© {{ date('Y') }} {{ $siteName }}. {{ __('site.rights') }}</p>
-        <div class="footer-legal"><a href="{{ route('site.page', [$locale, 'privacy']) }}">{{ __('site.privacy') }}</a></div>
+        <div class="footer-legal">
+            @forelse($legalLinks as $legalLink)
+                <a href="{{ $legalLink['url'] }}">{{ $legalLink['title'] }}</a>
+            @empty
+                <a href="{{ route('site.page', [$locale, 'privacy']) }}">{{ __('site.privacy') }}</a>
+            @endforelse
+        </div>
     </div>
 </footer>
 <button class="back-to-top" type="button" data-back-to-top aria-label="{{ __('site.back_to_top') }}" title="{{ __('site.back_to_top') }}"><x-site.icon name="arrow-up" /></button>

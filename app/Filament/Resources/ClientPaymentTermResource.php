@@ -14,6 +14,7 @@ use App\Models\ClientProject;
 use App\Models\PaymentGateway;
 use App\Models\User;
 use App\Services\ClientPaymentService;
+use App\Services\MailSenderResolver;
 use App\Services\SiteSettings;
 use App\Support\Money;
 use Filament\Actions\Action;
@@ -428,6 +429,21 @@ class ClientPaymentTermResource extends RecordResource
                     ->action(function (ClientPaymentTerm $record, array $data): void {
                         self::handleReviewProofAction($record, $data);
                     })),
+                $icon(Action::make('sendReminder')
+                    ->label(__('client.send_payment_reminder'))
+                    ->icon(Heroicon::OutlinedBellAlert)
+                    ->color('warning')
+                    ->visible(fn (ClientPaymentTerm $record): bool => ! $record->trashed() && Gate::allows('remind', $record))
+                    ->modalHeading(fn (ClientPaymentTerm $record): string => __('client.send_payment_reminder_heading', ['invoice' => $record->invoice_number]))
+                    ->modalDescription(__('client.send_payment_reminder_desc'))
+                    ->modalWidth(Width::Medium)
+                    ->modalIcon(Heroicon::OutlinedBellAlert)
+                    ->modalIconColor('warning')
+                    ->modalSubmitActionLabel(__('client.send_payment_reminder_btn'))
+                    ->schema(fn (): array => self::sendReminderSchema())
+                    ->action(function (ClientPaymentTerm $record, array $data): void {
+                        self::handleSendReminderAction($record, $data);
+                    })),
                 $icon(Action::make('printInvoice')
                     ->label(__('client.print_invoice'))
                     ->icon(Heroicon::OutlinedPrinter)
@@ -559,6 +575,59 @@ class ClientPaymentTermResource extends RecordResource
             Notification::make()
                 ->danger()
                 ->title(collect($e->errors())->flatten()->first() ?: __('client.submission_already_reviewed'))
+                ->send();
+        }
+    }
+
+    /** @return array<int, Component> */
+    public static function sendReminderSchema(): array
+    {
+        $resolver = app(MailSenderResolver::class);
+        $lockedSender = $resolver->isLockedFor('billing');
+
+        return [
+            Select::make('mail_sender')
+                ->label(__('fields.mail_sender'))
+                ->options(fn (): array => $resolver->selectOptions('billing'))
+                ->default('default')
+                ->searchable()
+                ->selectablePlaceholder(false)
+                ->disabled($lockedSender)
+                ->helperText($lockedSender
+                    ? __('mail_senders.helpers.locked_by_routing')
+                    : __('mail_senders.helpers.select_sender')),
+            Textarea::make('note')
+                ->label(__('client.reminder_custom_note'))
+                ->placeholder(__('client.reminder_custom_note_placeholder'))
+                ->rows(3)
+                ->maxLength(1000),
+        ];
+    }
+
+    /** @param  array<string, mixed>  $data */
+    public static function handleSendReminderAction(ClientPaymentTerm $term, array $data): void
+    {
+        /** @var User $actor */
+        $actor = auth()->user();
+        $senderKey = filled($data['mail_sender'] ?? null) && $data['mail_sender'] !== 'default'
+            ? (string) $data['mail_sender']
+            : null;
+
+        try {
+            $sent = app(ClientPaymentService::class)->sendManualReminder(
+                $term,
+                $actor,
+                filled($data['note'] ?? null) ? (string) $data['note'] : null,
+                $senderKey,
+            );
+            Notification::make()
+                ->success()
+                ->title(__('client.payment_reminder_sent_notice', ['count' => $sent]))
+                ->send();
+        } catch (ValidationException $e) {
+            Notification::make()
+                ->danger()
+                ->title(collect($e->errors())->flatten()->first() ?: __('client.payment_reminder_not_payable'))
                 ->send();
         }
     }
