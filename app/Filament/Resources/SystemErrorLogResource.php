@@ -74,6 +74,23 @@ class SystemErrorLogResource extends Resource
         return false;
     }
 
+    private static bool $tablesVerified = false;
+
+    private static function errorTablesReady(): bool
+    {
+        if (self::$tablesVerified) {
+            return true;
+        }
+
+        if (Schema::hasTable('system_error_logs') && Schema::hasTable('error_statuses')) {
+            self::$tablesVerified = true;
+
+            return true;
+        }
+
+        return false;
+    }
+
     public static function getNavigationBadge(): ?string
     {
         if (! static::canViewAny()) {
@@ -81,7 +98,7 @@ class SystemErrorLogResource extends Resource
         }
 
         try {
-            if (! Schema::hasTable('system_error_logs') || ! Schema::hasTable('error_statuses')) {
+            if (! self::errorTablesReady()) {
                 return null;
             }
             $count = SystemErrorLog::query()->withoutTrashed()->unresolved()->count();
@@ -95,7 +112,7 @@ class SystemErrorLogResource extends Resource
     public static function getNavigationBadgeColor(): string|array|null
     {
         try {
-            if (! Schema::hasTable('system_error_logs') || ! Schema::hasTable('error_statuses')) {
+            if (! self::errorTablesReady()) {
                 return null;
             }
             $hasSevere = SystemErrorLog::query()

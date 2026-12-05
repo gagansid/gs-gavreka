@@ -3,7 +3,6 @@
 namespace App\Http\Middleware;
 
 use App\Services\AuthSessionConfig;
-use App\Services\MailRuntimeConfig;
 use App\Services\SiteSettings;
 use App\Support\SurfaceDomains;
 use Closure;
@@ -31,7 +30,6 @@ class WebsiteContext
             abort(503, $message);
         }
         View::share('site', $settings);
-        MailRuntimeConfig::apply($settings);
         AuthSessionConfig::apply($settings);
         $response = $next($request);
         if ((! $settings->get('search_indexing', false) || SurfaceDomains::isPrivateSurface($request)) && ! $response->headers->has('X-Robots-Tag')) {

@@ -201,7 +201,7 @@ class ProcessPaymentFollowUpJob extends ManagedJob
                 $terms = ClientPaymentTerm::query()
                     ->where('payment_status_id', $unpaidId)
                     ->whereNotNull('due_date')
-                    ->whereDate('due_date', '<', $todaySite)
+                    ->where('due_date', '<', $todaySite)
                     ->whereHas('project', function ($query) use ($excludedProjectStatusIds): void {
                         $query->whereNull('deleted_at');
                         if ($excludedProjectStatusIds !== []) {
@@ -218,7 +218,7 @@ class ProcessPaymentFollowUpJob extends ManagedJob
                         $locked = ClientPaymentTerm::query()
                             ->whereKey($term->getKey())
                             ->where('payment_status_id', $unpaidId)
-                            ->whereDate('due_date', '<', $todaySite)
+                            ->where('due_date', '<', $todaySite)
                             ->lockForUpdate()
                             ->first();
                         if ($locked) {

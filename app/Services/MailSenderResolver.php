@@ -35,8 +35,9 @@ class MailSenderResolver
      */
     public static function restoreGlobal(): void
     {
-        $hadCustom = self::$lastCustomSignature !== null;
+        $hadCustom = self::$lastCustomSignature !== null || MailRuntimeConfig::isCustomOverride();
         self::$lastCustomSignature = null;
+        MailRuntimeConfig::setCustomOverride(false);
         if ($hadCustom) {
             MailRuntimeConfig::resetMemo();
         }
@@ -312,18 +313,23 @@ class MailSenderResolver
             ], JSON_THROW_ON_ERROR));
 
             if (self::$lastCustomSignature !== $signature) {
-                $mailerRoot = Mail::getFacadeRoot();
-                if ($mailerRoot instanceof MailManager) {
-                    $mailerRoot->purge('smtp');
+                if (app()->resolved('mail.manager')) {
+                    $mailerRoot = Mail::getFacadeRoot();
+                    if ($mailerRoot instanceof MailManager) {
+                        $mailerRoot->purge('smtp');
+                    }
                 }
                 self::$lastCustomSignature = $signature;
                 MailRuntimeConfig::resetMemo();
             }
 
+            MailRuntimeConfig::setCustomOverride(true);
+
             return $resolved;
         }
 
         // Global SMTP from SiteSettings, with optional sender From Name / Address override.
+        MailRuntimeConfig::setCustomOverride(false);
         if (! MailRuntimeConfig::apply($settings)) {
             return null;
         }
@@ -341,15 +347,19 @@ class MailSenderResolver
         if ($overrideFrom) {
             $overrideSig = hash('sha256', json_encode(['global-override', $resolved['from_name'], $resolved['from_address']], JSON_THROW_ON_ERROR));
             if (self::$lastCustomSignature !== $overrideSig) {
-                $mailerRoot = Mail::getFacadeRoot();
-                if ($mailerRoot instanceof MailManager) {
-                    $mailerRoot->purge('smtp');
+                if (app()->resolved('mail.manager')) {
+                    $mailerRoot = Mail::getFacadeRoot();
+                    if ($mailerRoot instanceof MailManager) {
+                        $mailerRoot->purge('smtp');
+                    }
                 }
                 self::$lastCustomSignature = $overrideSig;
                 MailRuntimeConfig::resetMemo();
             }
+            MailRuntimeConfig::setCustomOverride(true);
         } else {
             self::$lastCustomSignature = null;
+            MailRuntimeConfig::setCustomOverride(false);
         }
 
         return $resolved;

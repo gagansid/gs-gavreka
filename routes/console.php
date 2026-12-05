@@ -7,7 +7,7 @@ Schedule::command('gavreka:publish-scheduled')->everyMinute()->withoutOverlappin
 
 Schedule::command('gavreka:heartbeat')->everyMinute()->withoutOverlapping(5);
 
-Schedule::command('gavreka:health --store')->everyFiveMinutes()->withoutOverlapping(10);
-Schedule::command('gavreka:client-project-tick')->everyFiveMinutes()->withoutOverlapping(10);
-Schedule::command('gavreka:queue-tick')->everyMinute()->withoutOverlapping(5);
-Schedule::command('gavreka:backup')->dailyAt('02:00')->withoutOverlapping(120);
+Schedule::command('gavreka:health --store')->everyFiveMinutes()->withoutOverlapping(10)->runInBackground();
+Schedule::command('gavreka:client-project-tick')->everyFiveMinutes()->withoutOverlapping(10)->runInBackground();
+Schedule::command('gavreka:queue-tick')->everyMinute()->withoutOverlapping(5)->runInBackground();
+Schedule::command('gavreka:backup')->dailyAt('02:00')->withoutOverlapping(120)->runInBackground();

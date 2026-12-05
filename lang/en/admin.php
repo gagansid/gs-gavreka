@@ -249,6 +249,7 @@ return [
         'queue_job_cancel_requested' => 'Queue cancellation requested',
         'queue_job_dispatched' => 'Queue job dispatched manually',
         'queues_pruned' => 'Queue retention applied',
+        'technical_logs_pruned' => 'Technical log retention applied',
     ],
     'fields' => [
         'id' => 'ID',

@@ -249,6 +249,7 @@ return [
         'queue_job_cancel_requested' => 'Pembatalan antrean diminta',
         'queue_job_dispatched' => 'Antrean dipicu manual',
         'queues_pruned' => 'Retensi antrean diterapkan',
+        'technical_logs_pruned' => 'Retensi log teknis diterapkan',
     ],
     'fields' => [
         'id' => 'ID',

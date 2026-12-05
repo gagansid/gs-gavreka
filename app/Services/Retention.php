@@ -254,4 +254,62 @@ class Retention
     {
         return $this->pruneQueues(false)['candidates'];
     }
+
+    public static function technicalLogRetentionDays(): int
+    {
+        $raw = app(SiteSettings::class)->get('technical_log_retention_days', 90);
+
+        return max(0, min(3650, (int) $raw));
+    }
+
+    /**
+     * Manual retention for unbounded technical append-only tables:
+     * client_notification_logs, client_payment_webhook_logs, account_verifications, failed_jobs, and read notifications.
+     *
+     * @return array{days: int, candidates: int, deleted: int, tables: array<string, int>}
+     */
+    public function pruneTechnicalLogs(bool $execute, ?int $daysOverride = null): array
+    {
+        $days = $daysOverride !== null
+            ? max(0, min(3650, $daysOverride))
+            : self::technicalLogRetentionDays();
+
+        $result = ['days' => $days, 'candidates' => 0, 'deleted' => 0, 'tables' => []];
+        if ($days === 0) {
+            return $result;
+        }
+
+        $cutoff = now('UTC')->subDays($days);
+
+        $targets = [
+            'client_notification_logs' => fn () => DB::table('client_notification_logs')->where('created_at', '<', $cutoff),
+            'client_payment_webhook_logs' => fn () => DB::table('client_payment_webhook_logs')->where('received_at', '<', $cutoff),
+            'account_verifications' => fn () => DB::table('account_verifications')->where(function ($q) use ($cutoff): void {
+                $q->where('expires_at', '<', $cutoff)
+                    ->orWhere(fn ($c) => $c->whereNotNull('consumed_at')->where('consumed_at', '<', $cutoff));
+            }),
+            'failed_jobs' => fn () => DB::table('failed_jobs')->where('failed_at', '<', $cutoff),
+            'notifications' => fn () => DB::table('notifications')->whereNotNull('read_at')->where('read_at', '<', $cutoff),
+        ];
+
+        foreach ($targets as $table => $queryBuilder) {
+            if (! Schema::hasTable($table)) {
+                continue;
+            }
+            $count = (int) $queryBuilder()->count();
+            $result['candidates'] += $count;
+            $result['tables'][$table] = $count;
+
+            if ($execute && $count > 0) {
+                $result['deleted'] += (int) $queryBuilder()->delete();
+            }
+        }
+
+        return $result;
+    }
+
+    public function technicalLogCandidates(): int
+    {
+        return $this->pruneTechnicalLogs(false)['candidates'];
+    }
 }

@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Services\SiteSettings;
 use Illuminate\Support\Facades\Cache;
 
 class Setting extends BusinessModel
@@ -13,6 +14,14 @@ class Setting extends BusinessModel
 
     protected static function booted(): void
     {
-        static::saved(fn () => Cache::forget('gavreka.settings'));
+        $flush = static function (): void {
+            Cache::forget('gavreka.settings');
+            if (app()->resolved(SiteSettings::class)) {
+                app(SiteSettings::class)->flushMemo();
+            }
+        };
+
+        static::saved($flush);
+        static::deleted($flush);
     }
 }

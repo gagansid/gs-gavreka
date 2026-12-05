@@ -2,6 +2,7 @@
 
 namespace App\Filament\Pages\Auth;
 
+use App\Services\MailRuntimeConfig;
 use App\Services\Turnstile;
 use DanHarrin\LivewireRateLimiting\Exceptions\TooManyRequestsException;
 use Filament\Auth\Notifications\ResetPassword as ResetPasswordNotification;
@@ -51,6 +52,8 @@ class RequestPasswordReset extends BaseRequestPasswordReset
             app(Turnstile::class)->verify('login', $this->turnstileToken, 'turnstileToken');
 
             $data = $this->form->getState();
+
+            MailRuntimeConfig::apply();
 
             $status = Password::broker(Filament::getAuthPasswordBroker())->sendResetLink(
                 $this->getCredentialsFromFormData($data),

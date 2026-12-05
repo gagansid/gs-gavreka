@@ -16,4 +16,9 @@ return [
         static fn (string $host): string => strtolower(trim($host)),
         explode(',', (string) env('WHATSAPP_ALLOWED_HOSTS', '')),
     ))),
+    'backup' => [
+        'keep_count' => max(1, (int) env('GAVREKA_BACKUP_KEEP_COUNT', 14)),
+        'mysqldump_binary' => (string) env('GAVREKA_MYSQLDUMP_BINARY', 'mysqldump'),
+        'verify_sample_limit' => max(50, (int) env('GAVREKA_BACKUP_VERIFY_SAMPLE_LIMIT', 500)),
+    ],
 ];

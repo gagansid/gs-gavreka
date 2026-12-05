@@ -154,46 +154,13 @@ class ViewClientProject extends ViewRecord
     {
         /** @var ClientProject $record */
         $record = $this->getRecord();
+        $tab = $this->activeTab;
+
         $record->loadMissing([
             'status',
             'assignees' => fn ($q) => $q->select(['users.id', 'users.name', 'users.avatar']),
             'estimationApprover' => fn ($q) => $q->select(['users.id', 'users.name']),
         ]);
-
-        $items = $record->items()->get([
-            'id', 'client_project_id', 'title', 'description', 'quantity', 'unit', 'unit_price', 'subtotal', 'sort_order',
-        ]);
-        $addendums = $record->addendums()
-            ->with(['decider' => fn ($q) => $q->select(['users.id', 'users.name'])])
-            ->get([
-                'id', 'client_project_id', 'title', 'description', 'amount_delta', 'days_delta',
-                'status', 'decided_by', 'decided_at', 'decision_note', 'created_at',
-            ]);
-
-        $subtotalItems = (int) $items->sum('subtotal');
-        $discountAmount = max(0, (int) $record->discount_amount);
-        $afterDiscount = $items->isNotEmpty() ? max(0, $subtotalItems - $discountAmount) : 0;
-        $taxCalc = $items->isNotEmpty()
-            ? Money::calculateTax($afterDiscount, $record->tax_percent, $record->tax_mode)
-            : ['tax_mode' => Money::normalizeTaxMode($record->tax_mode), 'taxable_base' => $afterDiscount, 'tax_percent' => 0.0, 'tax_amount' => 0, 'total' => $afterDiscount];
-        $taxAmount = $taxCalc['tax_amount'];
-        $taxableBase = $taxCalc['taxable_base'];
-        $taxMode = $taxCalc['tax_mode'];
-        $approvedAddendums = (int) $addendums
-            ->where('status', ClientProjectAddendum::STATUS_APPROVED)
-            ->sum('amount_delta');
-
-        $proposedAddendums = $addendums
-            ->where('status', ClientProjectAddendum::STATUS_PROPOSED)
-            ->values();
-
-        $estimationNotes = $record->estimationNotes()
-            ->with(['author' => fn ($q) => $q->select(['users.id', 'users.name'])])
-            ->get(['id', 'client_project_id', 'author_id', 'kind', 'body', 'amount_snapshot', 'currency', 'created_at']);
-
-        $latestAdminEstimationReply = $estimationNotes
-            ->where('kind', ClientProjectEstimationNote::KIND_ADMIN_REPLY)
-            ->last();
 
         $assignees = $record->assignees
             ->sortByDesc(fn (User $member): int => (int) ($member->pivot?->is_primary ?? false))
@@ -202,22 +169,16 @@ class ViewClientProject extends ViewRecord
         /** @var User $buyer */
         $buyer = Filament::auth()->user();
 
+        // Always-needed lightweight progress summary (single checklist query, no duplicate DB query).
         $milestones = $record->milestones()
             ->select([
                 'id', 'client_project_id', 'title', 'description', 'sort_order',
                 'weight_percent', 'due_date', 'assignee_id', 'milestone_status_id', 'created_at',
             ])
-            ->with([
+            ->when($tab === 'progress', fn ($q) => $q->with([
                 'status',
-                'assignee' => fn ($q) => $q->select(['users.id', 'users.name']),
-                'checklistItems' => fn ($q) => $q
-                    ->select([
-                        'id', 'client_project_id', 'client_milestone_id', 'title', 'description',
-                        'sort_order', 'is_completed', 'completed_at', 'buyer_check_status',
-                        'buyer_checked_at', 'buyer_checked_by', 'buyer_check_note', 'created_at',
-                    ])
-                    ->with(['buyerChecker' => fn ($u) => $u->select(['users.id', 'users.name'])]),
-            ])
+                'assignee' => fn ($u) => $u->select(['users.id', 'users.name']),
+            ]))
             ->get();
 
         $allChecklistItems = $record->checklistItems()
@@ -226,8 +187,13 @@ class ViewClientProject extends ViewRecord
                 'sort_order', 'is_completed', 'completed_at', 'buyer_check_status',
                 'buyer_checked_at', 'buyer_checked_by', 'buyer_check_note', 'created_at',
             ])
-            ->with(['buyerChecker' => fn ($u) => $u->select(['users.id', 'users.name'])])
+            ->when($tab === 'progress', fn ($q) => $q->with(['buyerChecker' => fn ($u) => $u->select(['users.id', 'users.name'])]))
             ->get();
+
+        $checklistByMilestone = $allChecklistItems->groupBy('client_milestone_id');
+        foreach ($milestones as $milestone) {
+            $milestone->setRelation('checklistItems', ($checklistByMilestone[$milestone->id] ?? collect())->values());
+        }
 
         $unassignedChecklistItems = $allChecklistItems->whereNull('client_milestone_id')->values();
         $record->setRelation('milestones', $milestones);
@@ -235,97 +201,175 @@ class ViewClientProject extends ViewRecord
 
         $progressSummary = app(ClientProgressCalculator::class)->summary($record);
 
+        // Tab-specific lazy loading: only hydrate heavy queries for the active tab, keeping banner badges lightweight.
+        $items = collect();
+        $addendums = collect();
+        $estimationNotes = collect();
+        $latestAdminEstimationReply = null;
+        $subtotalItems = 0;
+        $discountAmount = max(0, (int) $record->discount_amount);
+        $taxMode = Money::normalizeTaxMode($record->tax_mode);
+        $taxableBase = 0;
+        $taxAmount = 0;
+        $approvedAddendums = 0;
+        $scopeHtml = null;
+
+        if ($tab === 'overview') {
+            $items = $record->items()->get([
+                'id', 'client_project_id', 'title', 'description', 'quantity', 'unit', 'unit_price', 'subtotal', 'sort_order',
+            ]);
+            $addendums = $record->addendums()
+                ->with(['decider' => fn ($q) => $q->select(['users.id', 'users.name'])])
+                ->get([
+                    'id', 'client_project_id', 'title', 'description', 'amount_delta', 'days_delta',
+                    'status', 'decided_by', 'decided_at', 'decision_note', 'created_at',
+                ]);
+            $subtotalItems = (int) $items->sum('subtotal');
+            $afterDiscount = $items->isNotEmpty() ? max(0, $subtotalItems - $discountAmount) : 0;
+            $taxCalc = $items->isNotEmpty()
+                ? Money::calculateTax($afterDiscount, $record->tax_percent, $record->tax_mode)
+                : ['tax_mode' => $taxMode, 'taxable_base' => $afterDiscount, 'tax_percent' => 0.0, 'tax_amount' => 0, 'total' => $afterDiscount];
+            $taxAmount = $taxCalc['tax_amount'];
+            $taxableBase = $taxCalc['taxable_base'];
+            $taxMode = $taxCalc['tax_mode'];
+            $approvedAddendums = (int) $addendums
+                ->where('status', ClientProjectAddendum::STATUS_APPROVED)
+                ->sum('amount_delta');
+            $proposedAddendums = $addendums
+                ->where('status', ClientProjectAddendum::STATUS_PROPOSED)
+                ->values();
+            $estimationNotes = $record->estimationNotes()
+                ->with(['author' => fn ($q) => $q->select(['users.id', 'users.name'])->with(['roles.permissions', 'permissions'])])
+                ->get(['id', 'client_project_id', 'author_id', 'kind', 'body', 'amount_snapshot', 'currency', 'created_at']);
+            $latestAdminEstimationReply = $estimationNotes
+                ->where('kind', ClientProjectEstimationNote::KIND_ADMIN_REPLY)
+                ->last();
+            $scopeHtml = filled($record->scope_markdown) ? ContentRenderer::render($record->scope_markdown) : null;
+        } else {
+            $proposedAddendums = $record->addendums()
+                ->where('status', ClientProjectAddendum::STATUS_PROPOSED)
+                ->get(['id', 'client_project_id', 'status']);
+        }
+
         // Strict anti-leak: ONLY visibleToBuyer() comments and attachments are ever loaded here.
-        $progressUpdates = $record->progressUpdates()
-            ->select([
-                'id', 'client_project_id', 'client_milestone_id', 'author_id', 'title',
-                'body_markdown', 'preview_url', 'requires_buyer_check', 'published_at', 'created_at',
-            ])
-            ->with([
-                'author' => fn ($q) => $q->select(['users.id', 'users.name', 'users.avatar']),
-                'milestone' => fn ($q) => $q->select(['id', 'title']),
-                'attachments' => fn ($q) => $q->visibleToBuyer()->select([
+        $progressUpdates = collect();
+        if ($tab === 'progress') {
+            $progressUpdates = $record->progressUpdates()
+                ->select([
+                    'id', 'client_project_id', 'client_milestone_id', 'author_id', 'title',
+                    'body_markdown', 'preview_url', 'requires_buyer_check', 'published_at', 'created_at',
+                ])
+                ->with([
+                    'author' => fn ($q) => $q->select(['users.id', 'users.name', 'users.avatar'])->with(['roles.permissions', 'permissions']),
+                    'milestone' => fn ($q) => $q->select(['id', 'title']),
+                    'attachments' => fn ($q) => $q->visibleToBuyer()->select([
+                        'id', 'client_project_id', 'attachable_type', 'attachable_id',
+                        'disk', 'path', 'original_name', 'mime_type', 'size_bytes', 'is_internal', 'uploaded_by', 'created_at',
+                    ]),
+                    'comments' => fn ($q) => $q
+                        ->visibleToBuyer()
+                        ->select([
+                            'id', 'client_project_id', 'commentable_type', 'commentable_id', 'author_id',
+                            'body', 'is_internal', 'is_revision_request', 'resolved_at', 'resolved_by', 'edited_at', 'created_at',
+                        ])
+                        ->with([
+                            'author' => fn ($u) => $u->select(['users.id', 'users.name'])->with(['roles.permissions', 'permissions']),
+                            'resolver' => fn ($u) => $u->select(['users.id', 'users.name']),
+                            'attachments' => fn ($a) => $a->visibleToBuyer()->select([
+                                'id', 'client_project_id', 'attachable_type', 'attachable_id',
+                                'disk', 'path', 'original_name', 'mime_type', 'size_bytes', 'is_internal', 'uploaded_by', 'created_at',
+                            ]),
+                        ]),
+                ])
+                ->get();
+            $pendingProgressChecksCount = $progressUpdates->where('requires_buyer_check', true)->count();
+        } else {
+            $pendingProgressChecksCount = $record->progressUpdates()->where('requires_buyer_check', true)->count();
+        }
+
+        $visibleFiles = collect();
+        $fileGroups = [];
+        if ($tab === 'files') {
+            $visibleFiles = $record->attachments()
+                ->visibleToBuyer()
+                ->select([
                     'id', 'client_project_id', 'attachable_type', 'attachable_id',
                     'disk', 'path', 'original_name', 'mime_type', 'size_bytes', 'is_internal', 'uploaded_by', 'created_at',
-                ]),
-                'comments' => fn ($q) => $q
-                    ->visibleToBuyer()
-                    ->select([
-                        'id', 'client_project_id', 'commentable_type', 'commentable_id', 'author_id',
-                        'body', 'is_internal', 'is_revision_request', 'resolved_at', 'resolved_by', 'edited_at', 'created_at',
-                    ])
-                    ->with([
-                        'author' => fn ($u) => $u->select(['users.id', 'users.name']),
-                        'resolver' => fn ($u) => $u->select(['users.id', 'users.name']),
-                        'attachments' => fn ($a) => $a->visibleToBuyer()->select([
-                            'id', 'client_project_id', 'attachable_type', 'attachable_id',
-                            'disk', 'path', 'original_name', 'mime_type', 'size_bytes', 'is_internal', 'uploaded_by', 'created_at',
-                        ]),
-                    ]),
-            ])
-            ->get();
+                ])
+                ->with([
+                    'uploader' => fn ($q) => $q->select(['users.id', 'users.name'])->with(['roles.permissions', 'permissions']),
+                    'attachable',
+                ])
+                ->get()
+                ->filter(function (ClientAttachment $att): bool {
+                    if ($att->is_internal) {
+                        return false;
+                    }
+                    if ($att->attachable_type === ClientProgressComment::class) {
+                        return $att->attachable instanceof ClientProgressComment && ! $att->attachable->is_internal;
+                    }
+                    if ($att->attachable_type === ClientProgressUpdate::class) {
+                        return $att->attachable instanceof ClientProgressUpdate;
+                    }
 
-        $visibleFiles = $record->attachments()
-            ->visibleToBuyer()
-            ->select([
-                'id', 'client_project_id', 'attachable_type', 'attachable_id',
-                'disk', 'path', 'original_name', 'mime_type', 'size_bytes', 'is_internal', 'uploaded_by', 'created_at',
-            ])
-            ->with([
-                'uploader' => fn ($q) => $q->select(['users.id', 'users.name']),
-                'attachable',
-            ])
-            ->get()
-            ->filter(function (ClientAttachment $att): bool {
-                if ($att->is_internal) {
-                    return false;
-                }
-                if ($att->attachable_type === ClientProgressComment::class) {
-                    return $att->attachable instanceof ClientProgressComment && ! $att->attachable->is_internal;
-                }
-                if ($att->attachable_type === ClientProgressUpdate::class) {
-                    return $att->attachable instanceof ClientProgressUpdate;
-                }
+                    return true;
+                })
+                ->values();
 
-                return true;
-            })
-            ->values();
+            $fileGroups = [
+                [
+                    'label' => __('client.file_group_updates'),
+                    'items' => $visibleFiles->where('attachable_type', ClientProgressUpdate::class)->values(),
+                ],
+                [
+                    'label' => __('client.file_group_comments'),
+                    'items' => $visibleFiles->where('attachable_type', ClientProgressComment::class)->values(),
+                ],
+                [
+                    'label' => __('client.file_group_payments'),
+                    'items' => $visibleFiles->where('attachable_type', ClientPaymentSubmission::class)->values(),
+                ],
+                [
+                    'label' => __('client.file_group_other'),
+                    'items' => $visibleFiles->reject(fn (ClientAttachment $a): bool => in_array($a->attachable_type, [
+                        ClientProgressUpdate::class,
+                        ClientProgressComment::class,
+                        ClientPaymentSubmission::class,
+                    ], true))->values(),
+                ],
+            ];
+        }
 
-        $fileGroups = [
-            [
-                'label' => __('client.file_group_updates'),
-                'items' => $visibleFiles->where('attachable_type', ClientProgressUpdate::class)->values(),
-            ],
-            [
-                'label' => __('client.file_group_comments'),
-                'items' => $visibleFiles->where('attachable_type', ClientProgressComment::class)->values(),
-            ],
-            [
-                'label' => __('client.file_group_payments'),
-                'items' => $visibleFiles->where('attachable_type', ClientPaymentSubmission::class)->values(),
-            ],
-            [
-                'label' => __('client.file_group_other'),
-                'items' => $visibleFiles->reject(fn (ClientAttachment $a): bool => in_array($a->attachable_type, [
-                    ClientProgressUpdate::class,
-                    ClientProgressComment::class,
-                    ClientPaymentSubmission::class,
-                ], true))->values(),
-            ],
+        $paymentTerms = collect();
+        $paymentSummary = [
+            'active_total' => max(0, (int) $record->active_total_amount),
+            'billed_total' => 0,
+            'paid_total' => 0,
+            'production_paid_total' => 0,
+            'sandbox_paid_total' => 0,
+            'pending_verification_total' => 0,
+            'remaining_total' => max(0, (int) $record->active_total_amount),
+            'unbilled_total' => max(0, (int) $record->active_total_amount),
         ];
 
-        $paymentTerms = $record->paymentTerms()
-            ->with([
-                'status',
-                'milestone' => fn ($q) => $q->select(['id', 'title']),
-                'paymentGateway',
-                'submissions' => fn ($q) => $q->with(['attachments' => fn ($a) => $a->visibleToBuyer()]),
-                'transactions' => fn ($q) => $q->with('gateway'),
-            ])
-            ->get();
-        $record->setRelation('paymentTerms', $paymentTerms);
-        $paymentSummary = $record->paymentSummary();
-        $payableTermsCount = $paymentTerms->filter(fn (ClientPaymentTerm $t): bool => $t->isPayable())->count();
+        if ($tab === 'payments') {
+            $paymentTerms = $record->paymentTerms()
+                ->with([
+                    'status',
+                    'milestone' => fn ($q) => $q->select(['id', 'title']),
+                    'paymentGateway',
+                    'submissions' => fn ($q) => $q->with(['attachments' => fn ($a) => $a->visibleToBuyer()]),
+                    'transactions' => fn ($q) => $q->with('gateway'),
+                ])
+                ->get();
+            $record->setRelation('paymentTerms', $paymentTerms);
+            $paymentSummary = $record->paymentSummary();
+            $payableTermsCount = $paymentTerms->filter(fn (ClientPaymentTerm $t): bool => $t->isPayable())->count();
+        } else {
+            $payableTermsCount = $record->paymentTerms()
+                ->whereHas('status', fn ($q) => $q->whereIn('code', ['unpaid', 'overdue', 'rejected']))
+                ->count();
+        }
 
         $progressService = app(ClientProgressService::class);
         $authorRoleBadges = [];
@@ -340,14 +384,18 @@ class ViewClientProject extends ViewRecord
             $authorRoleBadges[$author->id] = $progressService->authorRoleBadge($author, $record);
         }
 
-        $pendingProgressChecksCount = $progressUpdates->where('requires_buyer_check', true)->count();
-
-        $buyerReview = $record->reviews()
-            ->where('user_id', $buyer->id)
-            ->with(['adminReplier' => fn ($q) => $q->select(['users.id', 'users.name'])])
-            ->first();
         $isCompletedForReview = $record->status?->code === 'completed';
-        $needsBuyerReview = $isCompletedForReview && $buyerReview === null;
+        if ($tab === 'reviews') {
+            $buyerReview = $record->reviews()
+                ->where('user_id', $buyer->id)
+                ->with(['adminReplier' => fn ($q) => $q->select(['users.id', 'users.name'])])
+                ->first();
+            $needsBuyerReview = $isCompletedForReview && $buyerReview === null;
+        } else {
+            $buyerReview = null;
+            $needsBuyerReview = $isCompletedForReview
+                && ! $record->reviews()->where('user_id', $buyer->id)->exists();
+        }
 
         $zone = ResourceTable::zone();
         $dateTimeFormat = ResourceTable::dateTimeFormat();
@@ -356,7 +404,7 @@ class ViewClientProject extends ViewRecord
         return [
             'record' => $record,
             'buyer' => $buyer,
-            'scopeHtml' => filled($record->scope_markdown) ? ContentRenderer::render($record->scope_markdown) : null,
+            'scopeHtml' => $scopeHtml,
             'stepper' => $this->buildStepper($record),
             'items' => $items,
             'addendums' => $addendums,

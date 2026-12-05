@@ -15,7 +15,37 @@ class MailRuntimeConfig
 {
     private static ?string $lastSignature = null;
 
+    private static bool $applying = false;
+
+    private static bool $customOverride = false;
+
+    public static function setCustomOverride(bool $active): void
+    {
+        self::$customOverride = $active;
+    }
+
+    public static function isCustomOverride(): bool
+    {
+        return self::$customOverride;
+    }
+
     public static function apply(?SiteSettings $settings = null): bool
+    {
+        if (self::$applying) {
+            return false;
+        }
+
+        self::$applying = true;
+        self::$customOverride = false;
+
+        try {
+            return self::applyInternal($settings);
+        } finally {
+            self::$applying = false;
+        }
+    }
+
+    private static function applyInternal(?SiteSettings $settings = null): bool
     {
         $settings ??= app(SiteSettings::class);
 
@@ -77,9 +107,11 @@ class MailRuntimeConfig
         ], JSON_THROW_ON_ERROR));
 
         if (self::$lastSignature !== $signature) {
-            $mailerRoot = Mail::getFacadeRoot();
-            if ($mailerRoot instanceof MailManager) {
-                $mailerRoot->purge('smtp');
+            if (app()->resolved('mail.manager')) {
+                $mailerRoot = Mail::getFacadeRoot();
+                if ($mailerRoot instanceof MailManager) {
+                    $mailerRoot->purge('smtp');
+                }
             }
             self::$lastSignature = $signature;
         }
@@ -96,11 +128,14 @@ class MailRuntimeConfig
         Config::set('mail.mailers.smtp.port', null);
         Config::set('mail.mailers.smtp.username', null);
         Config::set('mail.mailers.smtp.password', null);
-        $mailerRoot = Mail::getFacadeRoot();
-        if ($mailerRoot instanceof MailManager) {
-            $mailerRoot->purge('smtp');
+        if (app()->resolved('mail.manager')) {
+            $mailerRoot = Mail::getFacadeRoot();
+            if ($mailerRoot instanceof MailManager) {
+                $mailerRoot->purge('smtp');
+            }
         }
         self::$lastSignature = null;
+        self::$customOverride = false;
     }
 
     /**
@@ -155,5 +190,6 @@ class MailRuntimeConfig
     public static function resetMemo(): void
     {
         self::$lastSignature = null;
+        self::$customOverride = false;
     }
 }

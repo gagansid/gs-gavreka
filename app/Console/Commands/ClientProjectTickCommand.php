@@ -162,7 +162,7 @@ class ClientProjectTickCommand extends Command
         ClientPaymentTerm::query()
             ->where('payment_status_id', $unpaidId)
             ->whereNotNull('due_date')
-            ->whereDate('due_date', '<', $todaySite)
+            ->where('due_date', '<', $todaySite)
             ->whereHas('project', function ($query) use ($excludedProjectStatusIds): void {
                 $query->whereNull('deleted_at');
                 if ($excludedProjectStatusIds !== []) {
@@ -175,7 +175,7 @@ class ClientProjectTickCommand extends Command
                     $locked = ClientPaymentTerm::query()
                         ->whereKey($term->getKey())
                         ->where('payment_status_id', $unpaidId)
-                        ->whereDate('due_date', '<', $todaySite)
+                        ->where('due_date', '<', $todaySite)
                         ->lockForUpdate()
                         ->first();
 
@@ -218,11 +218,15 @@ class ClientProjectTickCommand extends Command
             ->all();
 
         $todaySite = CarbonImmutable::now($zone)->startOfDay();
+        $minDueDate = $todaySite->subDays(7)->toDateString();
+        $maxDueDateExclusive = $todaySite->addDays($daysBefore + 1)->toDateString();
         $sent = 0;
 
         $terms = ClientPaymentTerm::query()
             ->whereIn('payment_status_id', $eligiblePaymentStatusIds)
             ->whereNotNull('due_date')
+            ->where('due_date', '>=', $minDueDate)
+            ->where('due_date', '<', $maxDueDateExclusive)
             ->whereHas('project', function ($query) use ($excludedProjectStatusIds): void {
                 $query->whereNull('deleted_at');
                 if ($excludedProjectStatusIds !== []) {

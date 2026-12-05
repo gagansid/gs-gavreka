@@ -101,6 +101,8 @@ class OperationalHealth
                 'error_log_candidates' => $retention->errorLogCandidates(),
                 'queue_retention_days' => Retention::queueRetentionDays(),
                 'queue_candidates' => $retention->queueCandidates(),
+                'technical_log_retention_days' => Retention::technicalLogRetentionDays(),
+                'technical_log_candidates' => $retention->technicalLogCandidates(),
             ]);
             if (Schema::hasTable('queue_job_runs') && Schema::hasTable('queue_statuses')) {
                 $queueWorkflow = app(QueueWorkflowService::class);

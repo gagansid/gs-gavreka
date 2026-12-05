@@ -73,6 +73,23 @@ class QueueJobRunResource extends Resource
         return false;
     }
 
+    private static bool $tablesVerified = false;
+
+    private static function queueTablesReady(): bool
+    {
+        if (self::$tablesVerified) {
+            return true;
+        }
+
+        if (Schema::hasTable('queue_job_runs') && Schema::hasTable('queue_statuses') && Schema::hasTable('queue_channels')) {
+            self::$tablesVerified = true;
+
+            return true;
+        }
+
+        return false;
+    }
+
     public static function getNavigationBadge(): ?string
     {
         if (! static::canViewAny()) {
@@ -80,14 +97,38 @@ class QueueJobRunResource extends Resource
         }
 
         try {
-            if (! Schema::hasTable('queue_job_runs') || ! Schema::hasTable('queue_statuses')) {
+            if (! self::queueTablesReady()) {
                 return null;
             }
-            $failed = QueueJobRun::query()->withoutTrashed()->withStatusCode(QueueStatus::CODE_FAILED)->count();
+            $statusIds = QueueStatus::query()->pluck('id', 'code');
+            $failedId = $statusIds[QueueStatus::CODE_FAILED] ?? null;
+            $activeIds = array_values(array_filter([
+                $statusIds[QueueStatus::CODE_QUEUED] ?? null,
+                $statusIds[QueueStatus::CODE_PROCESSING] ?? null,
+                $statusIds[QueueStatus::CODE_RETRYING] ?? null,
+            ]));
+
+            $targetIds = array_values(array_filter(array_merge([$failedId], $activeIds)));
+            if ($targetIds === []) {
+                return null;
+            }
+
+            $counts = QueueJobRun::query()
+                ->withoutTrashed()
+                ->whereIn('queue_status_id', $targetIds)
+                ->selectRaw('queue_status_id, COUNT(*) as total')
+                ->groupBy('queue_status_id')
+                ->pluck('total', 'queue_status_id');
+
+            $failed = $failedId ? (int) ($counts[$failedId] ?? 0) : 0;
             if ($failed > 0) {
                 return (string) $failed;
             }
-            $active = QueueJobRun::query()->withoutTrashed()->active()->count();
+
+            $active = 0;
+            foreach ($activeIds as $id) {
+                $active += (int) ($counts[$id] ?? 0);
+            }
 
             return $active > 0 ? (string) $active : null;
         } catch (\Throwable) {
@@ -98,7 +139,7 @@ class QueueJobRunResource extends Resource
     public static function getNavigationBadgeColor(): string|array|null
     {
         try {
-            if (! Schema::hasTable('queue_job_runs') || ! Schema::hasTable('queue_statuses')) {
+            if (! self::queueTablesReady()) {
                 return null;
             }
             $hasFailed = QueueJobRun::query()->withoutTrashed()->withStatusCode(QueueStatus::CODE_FAILED)->exists();
@@ -129,35 +170,59 @@ class QueueJobRunResource extends Resource
      */
     public static function summaryStats(?string $channelCode = null): array
     {
+        $statusIds = QueueStatus::query()->pluck('id', 'code');
+        $queuedId = $statusIds[QueueStatus::CODE_QUEUED] ?? null;
+        $processingId = $statusIds[QueueStatus::CODE_PROCESSING] ?? null;
+        $retryingId = $statusIds[QueueStatus::CODE_RETRYING] ?? null;
+        $failedId = $statusIds[QueueStatus::CODE_FAILED] ?? null;
+        $completedId = $statusIds[QueueStatus::CODE_COMPLETED] ?? null;
+
         $base = static::getEloquentQuery()
             ->withoutTrashed()
             ->when(filled($channelCode), fn (Builder $q) => $q->withChannelCode((string) $channelCode));
 
-        $queued = (clone $base)->withStatusCode(QueueStatus::CODE_QUEUED)->count();
-        $processingQuery = (clone $base)->withStatusCode(QueueStatus::CODE_PROCESSING);
-        $processing = (clone $processingQuery)->count();
-        $retrying = (clone $base)->withStatusCode(QueueStatus::CODE_RETRYING)->count();
-        $avgProgress = $processing > 0 ? (int) round((float) (clone $processingQuery)->avg('progress_percent')) : 0;
+        $countsByStatus = (clone $base)
+            ->reorder()
+            ->selectRaw('queue_status_id, COUNT(*) as total')
+            ->groupBy('queue_status_id')
+            ->pluck('total', 'queue_status_id');
 
-        $failed = (clone $base)->withStatusCode(QueueStatus::CODE_FAILED)->count();
-        $retryableFailed = (clone $base)
-            ->withStatusCode(QueueStatus::CODE_FAILED)
-            ->where(fn (Builder $q) => $q->whereNotNull('failed_job_uuid')->orWhereNotNull('retry_spec'))
-            ->count();
+        $queued = $queuedId ? (int) ($countsByStatus[$queuedId] ?? 0) : 0;
+        $processing = $processingId ? (int) ($countsByStatus[$processingId] ?? 0) : 0;
+        $retrying = $retryingId ? (int) ($countsByStatus[$retryingId] ?? 0) : 0;
+        $failed = $failedId ? (int) ($countsByStatus[$failedId] ?? 0) : 0;
+
+        $avgProgress = $processing > 0 && $processingId
+            ? (int) round((float) (clone $base)->where('queue_status_id', $processingId)->avg('progress_percent'))
+            : 0;
+
+        $retryableFailed = $failed > 0 && $failedId
+            ? (clone $base)
+                ->where('queue_status_id', $failedId)
+                ->where(fn (Builder $q) => $q->whereNotNull('failed_job_uuid')->orWhereNotNull('retry_spec'))
+                ->count()
+            : 0;
 
         $since24h = now('UTC')->subDay();
-        $completed24hQuery = (clone $base)
-            ->withStatusCode(QueueStatus::CODE_COMPLETED)
-            ->where('finished_at', '>=', $since24h);
-        $completed24h = (clone $completed24hQuery)->count();
-        $failed24h = (clone $base)
-            ->withStatusCode(QueueStatus::CODE_FAILED)
-            ->where('finished_at', '>=', $since24h)
-            ->count();
+        $recentIds = array_values(array_filter([$completedId, $failedId]));
+        $recent24h = $recentIds !== []
+            ? (clone $base)
+                ->reorder()
+                ->whereIn('queue_status_id', $recentIds)
+                ->where('finished_at', '>=', $since24h)
+                ->selectRaw('queue_status_id, COUNT(*) as total, AVG(duration_ms) as avg_duration')
+                ->groupBy('queue_status_id')
+                ->get()
+                ->keyBy('queue_status_id')
+            : collect();
 
+        $completed24h = $completedId && isset($recent24h[$completedId]) ? (int) $recent24h[$completedId]->total : 0;
+        $failed24h = $failedId && isset($recent24h[$failedId]) ? (int) $recent24h[$failedId]->total : 0;
         $total24h = $completed24h + $failed24h;
         $successRate = $total24h > 0 ? (int) round(($completed24h / $total24h) * 100) : null;
-        $avgDurationMs = $completed24h > 0 ? (int) round((float) (clone $completed24hQuery)->avg('duration_ms')) : null;
+        $avgDurationMs = $completed24h > 0 && $completedId && $recent24h[$completedId]->avg_duration !== null
+            ? (int) round((float) $recent24h[$completedId]->avg_duration)
+            : null;
 
         $workflow = app(QueueWorkflowService::class);
 
@@ -179,13 +244,13 @@ class QueueJobRunResource extends Resource
     }
 
     /**
-     * Live counts per active QueueChannel for the interactive channel filter strip.
+     * Live counts per active QueueChannel for the interactive channel filter strip (single GROUP BY query).
      *
      * @return list<array{code: string, label: string, icon: string, color: string, total: int, active: int, processing: int, failed: int}>
      */
     public static function channelSummaries(): array
     {
-        if (! Schema::hasTable('queue_channels') || ! Schema::hasTable('queue_job_runs')) {
+        if (! self::queueTablesReady()) {
             return [];
         }
 
@@ -195,18 +260,51 @@ class QueueJobRunResource extends Resource
             ->orderByDesc('priority')
             ->get();
 
+        if ($channels->isEmpty()) {
+            return [];
+        }
+
+        $statusCodesById = QueueStatus::query()->pluck('code', 'id')->all();
+        $activeCodes = [QueueStatus::CODE_QUEUED, QueueStatus::CODE_PROCESSING, QueueStatus::CODE_RETRYING];
+
+        $grouped = QueueJobRun::query()
+            ->withoutTrashed()
+            ->whereIn('queue_channel_id', $channels->pluck('id')->all())
+            ->selectRaw('queue_channel_id, queue_status_id, COUNT(*) as total')
+            ->groupBy('queue_channel_id', 'queue_status_id')
+            ->get();
+
+        $byChannel = [];
+        foreach ($grouped as $item) {
+            $channelId = (string) $item->queue_channel_id;
+            $statusCode = (string) ($statusCodesById[$item->queue_status_id] ?? '');
+            $count = (int) $item->total;
+
+            $byChannel[$channelId] ??= ['total' => 0, 'active' => 0, 'processing' => 0, 'failed' => 0];
+            $byChannel[$channelId]['total'] += $count;
+            if (in_array($statusCode, $activeCodes, true)) {
+                $byChannel[$channelId]['active'] += $count;
+            }
+            if ($statusCode === QueueStatus::CODE_PROCESSING) {
+                $byChannel[$channelId]['processing'] += $count;
+            }
+            if ($statusCode === QueueStatus::CODE_FAILED) {
+                $byChannel[$channelId]['failed'] += $count;
+            }
+        }
+
         $rows = [];
         foreach ($channels as $channel) {
-            $base = QueueJobRun::query()->withoutTrashed()->where('queue_channel_id', $channel->id);
+            $stats = $byChannel[$channel->id] ?? ['total' => 0, 'active' => 0, 'processing' => 0, 'failed' => 0];
             $rows[] = [
                 'code' => $channel->code,
                 'label' => $channel->label,
                 'icon' => $channel->icon ?: 'heroicon-o-queue-list',
                 'color' => $channel->color ?: 'gray',
-                'total' => (clone $base)->count(),
-                'active' => (clone $base)->active()->count(),
-                'processing' => (clone $base)->withStatusCode(QueueStatus::CODE_PROCESSING)->count(),
-                'failed' => (clone $base)->withStatusCode(QueueStatus::CODE_FAILED)->count(),
+                'total' => $stats['total'],
+                'active' => $stats['active'],
+                'processing' => $stats['processing'],
+                'failed' => $stats['failed'],
             ];
         }
 

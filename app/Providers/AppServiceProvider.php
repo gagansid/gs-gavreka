@@ -36,6 +36,7 @@ use App\Policies\WebsiteVisitPolicy;
 use App\Services\Analytics\VisitRecorder;
 use App\Services\ErrorTracking\ErrorAdvisor;
 use App\Services\ErrorTracking\ErrorRecorder;
+use App\Services\MailRuntimeConfig;
 use App\Services\NavigationMenu;
 use App\Services\Queue\QueueTracker;
 use App\Services\SiteSettings;
@@ -78,6 +79,18 @@ class AppServiceProvider extends ServiceProvider
         }
 
         Password::defaults(fn (): Password => Password::min(12)->letters()->numbers());
+
+        // Lazily apply DB SMTP runtime configuration only when a request actually resolves MailManager.
+        $this->app->beforeResolving('mail.manager', function (): void {
+            if (MailRuntimeConfig::isCustomOverride()) {
+                return;
+            }
+            try {
+                MailRuntimeConfig::apply();
+            } catch (\Throwable) {
+                // Keep bootstrap resilient before migrations or during outages.
+            }
+        });
 
         FilamentIcon::register(Icons::aliases());
         AdminDefaults::apply();
@@ -123,6 +136,7 @@ class AppServiceProvider extends ServiceProvider
                 'Trash retention applied',
                 'Error log retention applied',
                 'Queue retention applied',
+                'Technical log retention applied',
                 'Operational checks require attention',
                 'System error recorder fallback triggered',
                 'Queue tracker fallback triggered',

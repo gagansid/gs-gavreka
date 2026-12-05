@@ -202,6 +202,7 @@ class ClientProjectPolicy
             return false;
         }
 
+        // Always query live membership so instant buyer revocation is never bypassed by stale loaded relations.
         return $project->buyerAccesses()
             ->where('user_id', $user->id)
             ->whereNotNull('accepted_at')
@@ -216,6 +217,10 @@ class ClientProjectPolicy
 
     private function isAssignee(User $user, ClientProject $project): bool
     {
+        if ($project->relationLoaded('assignees')) {
+            return $project->assignees->contains('id', $user->id);
+        }
+
         return $project->assignees()->whereKey($user->id)->exists();
     }
 }

@@ -50,6 +50,7 @@ class ActivityResource extends Resource
         'queue_job_retried',
         'queue_job_cancelled',
         'queues_pruned',
+        'technical_logs_pruned',
     ];
 
     public static function getModelLabel(): string
