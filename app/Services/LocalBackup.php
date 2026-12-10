@@ -2,8 +2,10 @@
 
 namespace App\Services;
 
+use App\Support\ModelRegistry;
 use Illuminate\Encryption\Encrypter;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 use RuntimeException;
 use SQLite3;
@@ -11,7 +13,7 @@ use Symfony\Component\Process\Process;
 
 class LocalBackup
 {
-    private const ENCRYPTED_COLUMNS = [
+    public const ENCRYPTED_COLUMNS = [
         'settings' => ['value'],
         'users' => ['app_authentication_secret', 'app_authentication_recovery_codes', 'account_recovery_codes'],
         'website_visits' => ['ip_address'],
@@ -152,7 +154,7 @@ class LocalBackup
         if ($driver === 'sqlite') {
             [$decrypted, $counts, $restoredTo] = $this->verifySqliteSnapshot($dir.'/'.$databaseFile, $encrypter);
         } else {
-            [$decrypted, $counts, $restoredTo] = $this->verifyMysqlDump($dir.'/'.$databaseFile);
+            [$decrypted, $counts, $restoredTo] = $this->verifyMysqlDump($dir.'/'.$databaseFile, $encrypter);
         }
 
         $result = [
@@ -247,6 +249,10 @@ class LocalBackup
             '--default-character-set=utf8mb4',
         ];
 
+        if ((bool) config('gavreka.backup.mysql_no_tablespaces', true)) {
+            $args[] = '--no-tablespaces';
+        }
+
         $socket = trim((string) ($connectionConfig['unix_socket'] ?? ''));
         if ($socket !== '') {
             $args[] = '--socket='.$socket;
@@ -326,7 +332,7 @@ class LocalBackup
         $sampleLimit = max(50, (int) config('gavreka.backup.verify_sample_limit', 500));
         $decrypted = 0;
 
-        foreach (self::ENCRYPTED_COLUMNS as $table => $columns) {
+        foreach ($this->encryptedColumnsMap() as $table => $columns) {
             $existing = [];
             $info = $restored->query('PRAGMA table_info("'.$table.'")');
             while ($info && ($col = $info->fetchArray(SQLITE3_ASSOC))) {
@@ -359,7 +365,7 @@ class LocalBackup
     }
 
     /** @return array{0: int, 1: array<string, int>, 2: string} */
-    private function verifyMysqlDump(string $gzPath): array
+    private function verifyMysqlDump(string $gzPath, Encrypter $encrypter): array
     {
         $gz = @gzopen($gzPath, 'rb');
         if ($gz === false) {
@@ -389,7 +395,38 @@ class LocalBackup
             throw new RuntimeException('MySQL dump stream appears incomplete or truncated.');
         }
 
-        return [0, ['dump_bytes' => $bytes], 'dump-stream-verified'];
+        $decrypted = 0;
+        if (in_array(DB::connection()->getDriverName(), ['mysql', 'mariadb'], true)) {
+            $sampleLimit = max(50, (int) config('gavreka.backup.verify_sample_limit', 500));
+            foreach ($this->encryptedColumnsMap() as $table => $columns) {
+                if (! Schema::hasTable($table)) {
+                    continue;
+                }
+                foreach ($columns as $column) {
+                    if (! Schema::hasColumn($table, $column)) {
+                        continue;
+                    }
+                    $query = DB::table($table)->whereNotNull($column);
+                    if (in_array($table, self::SAMPLED_TABLES, true)) {
+                        $query->limit($sampleLimit);
+                    }
+                    foreach ($query->pluck($column) as $cipherText) {
+                        if (is_string($cipherText) && $cipherText !== '') {
+                            $encrypter->decryptString($cipherText);
+                            $decrypted++;
+                        }
+                    }
+                }
+            }
+        }
+
+        return [$decrypted, ['dump_bytes' => $bytes], 'dump-stream-verified'];
+    }
+
+    /** @return array<string, list<string>> */
+    public function encryptedColumnsMap(): array
+    {
+        return ModelRegistry::encryptedColumns();
     }
 
     /** @param  array<string, string>  $files */

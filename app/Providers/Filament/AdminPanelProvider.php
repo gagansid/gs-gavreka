@@ -15,6 +15,7 @@ use App\Http\Middleware\RequireConfiguredMfa;
 use App\Http\Middleware\RequireVerifiedChannels;
 use App\Http\Middleware\WebsiteContext;
 use App\Services\SiteSettings;
+use App\Support\Brand;
 use App\Support\Favicon;
 use App\Support\SurfaceDomains;
 use Filament\Actions\Action;
@@ -51,9 +52,9 @@ class AdminPanelProvider extends PanelProvider
         }
 
         return $panel->login(Login::class)->passwordReset(RequestPasswordReset::class)->profile(AccountSecurity::class, isSimple: false)
-            ->multiFactorAuthentication([AppAuthentication::make()->recoverable()->brandName('Gavreka')], isRequired: true)
+            ->multiFactorAuthentication([AppAuthentication::make()->recoverable()->brandName(Brand::fallbackName())], isRequired: true)
             ->multiFactorAuthenticationRequiredMiddlewareName(RequireConfiguredMfa::class)
-            ->brandName('Gavreka')->brandLogo(fn () => view('filament.brand-logo'))->brandLogoHeight('2rem')->favicon(fn () => Favicon::url())
+            ->brandName(fn (): string => Brand::name())->brandLogo(fn () => view('filament.brand-logo'))->brandLogoHeight('2rem')->favicon(fn () => Favicon::url())
             ->font('Plus Jakarta Sans', provider: NonBlockingFontProvider::class)->colors(fn () => Theme::colors())->darkMode()->themeSwitcher(false)->defaultThemeMode(ThemeMode::Light)->bootUsing(fn (Panel $panel) => $panel->requiresMultiFactorAuthentication((bool) app(SiteSettings::class)->get('require_2fa', false))->defaultThemeMode(match (app(SiteSettings::class)->get('theme_mode', 'light')) {
                 'dark' => ThemeMode::Dark,
                 'system' => ThemeMode::System,

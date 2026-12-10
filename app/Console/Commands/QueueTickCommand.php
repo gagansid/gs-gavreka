@@ -17,6 +17,8 @@ class QueueTickCommand extends Command
         {--max-jobs=50 : Maximum number of jobs to process per tick}
         {--queue= : Optional comma-separated queue override}';
 
+    protected $aliases = ['core:queue-tick'];
+
     protected $description = 'Process queued Gavreka jobs in priority order (shared-hosting cron friendly) and update worker heartbeat';
 
     public function handle(QueueWorkflowService $workflow): int

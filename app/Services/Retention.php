@@ -51,6 +51,8 @@ use App\Models\Role;
 use App\Models\SystemErrorLog;
 use App\Models\Tag;
 use App\Models\User;
+use App\Models\WebsiteVisit;
+use App\Support\ModelRegistry;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
@@ -94,7 +96,7 @@ class Retention
         // A dry run performs the same deletions inside a transaction that is always rolled back.
         DB::beginTransaction();
         try {
-            foreach (self::TRASH_MODELS as $class) {
+            foreach (ModelRegistry::trashModels() as $class) {
                 $class::onlyTrashed()->where('deleted_at', '<', $cutoff)->orderBy('deleted_at')->each(function (Model $record) use (&$result, $class) {
                     $result['candidates']++;
                     if ($this->protectedRecord($record)) {
@@ -142,7 +144,7 @@ class Retention
     {
         $days = self::days('trash_retention_days');
 
-        return $days === 0 ? 0 : collect(self::TRASH_MODELS)->sum(fn ($class) => $class::onlyTrashed()->where('deleted_at', '<', now('UTC')->subDays($days))->count());
+        return $days === 0 ? 0 : collect(ModelRegistry::trashModels())->sum(fn ($class) => $class::onlyTrashed()->where('deleted_at', '<', now('UTC')->subDays($days))->count());
     }
 
     /** @return array{days: int, candidates: int, deleted: int} */
@@ -311,5 +313,21 @@ class Retention
     public function technicalLogCandidates(): int
     {
         return $this->pruneTechnicalLogs(false)['candidates'];
+    }
+
+    public static function visitRetentionDays(): int
+    {
+        $raw = app(SiteSettings::class)->get('analytics_retention_days', 90);
+
+        return max(1, min(3650, (int) $raw));
+    }
+
+    public function visitCandidates(): int
+    {
+        if (! Schema::hasTable('website_visits')) {
+            return 0;
+        }
+
+        return WebsiteVisit::where('visited_at', '<', now('UTC')->subDays(self::visitRetentionDays()))->count();
     }
 }

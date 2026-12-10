@@ -4,6 +4,7 @@ namespace App\Providers;
 
 use App\Filament\Shared\AdminDefaults;
 use App\Filament\Shared\Icons;
+use App\Models\BusinessModel;
 use App\Models\BuyerProfile;
 use App\Models\ClientInvitation;
 use App\Models\ClientPaymentTerm;
@@ -149,5 +150,6 @@ class AppServiceProvider extends ServiceProvider
         foreach (['User', 'Post', 'PostTranslation', 'Project', 'ProjectTranslation', 'Category', 'Tag', 'PublicationStatus', 'ProjectStatus', 'ContactStatus', 'ErrorSeverity', 'ErrorStatus', 'QueueStatus', 'ClientInvitationStatus', 'ClientProjectStatus', 'ClientProjectStatusTransition', 'ClientMilestoneStatus', 'ClientPaymentStatus', 'NavigationItem', 'ContactReply', 'PublicationStatusTransition', 'Page', 'PageTranslation', 'Media', 'ContactMessage', 'Role', 'Permission', 'Setting', 'Activity'] as $model) {
             Gate::policy('App\\Models\\'.$model, RecordPolicy::class);
         }
+        Gate::policy(BusinessModel::class, RecordPolicy::class);
     }
 }

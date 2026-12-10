@@ -1,1 +1,1 @@
-<footer class="gs-footer"><span>Gavreka © {{ now()->year }}</span><span>v1.0.0</span></footer>
+<footer class="gs-footer"><span>{{ \App\Support\Brand::name() }} © {{ now()->year }}</span><span>{{ \App\Support\Brand::version() }}</span></footer>

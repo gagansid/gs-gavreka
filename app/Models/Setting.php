@@ -7,6 +7,11 @@ use Illuminate\Support\Facades\Cache;
 
 class Setting extends BusinessModel
 {
+    public static function participatesInTrashRetention(): bool
+    {
+        return false;
+    }
+
     protected function casts(): array
     {
         return ['value' => 'encrypted:json', 'is_secret' => 'boolean'];

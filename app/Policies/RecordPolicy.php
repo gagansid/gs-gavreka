@@ -4,6 +4,7 @@ namespace App\Policies;
 
 use App\Filament\Shared\RoleAssignments;
 use App\Models\Activity;
+use App\Models\BusinessModel;
 use App\Models\Media;
 use App\Models\Post;
 use App\Models\PostTranslation;
@@ -18,6 +19,13 @@ class RecordPolicy
 {
     public static function prefix(string $class): string
     {
+        if (is_subclass_of($class, BusinessModel::class)) {
+            $declared = $class::permissionPrefix();
+            if (is_string($declared) && $declared !== '') {
+                return $declared;
+            }
+        }
+
         return match (class_basename($class)) {
             'Post','PostTranslation' => 'posts', 'Project','ProjectTranslation' => 'projects',
             'Category','Tag' => 'taxonomy','PublicationStatus','ProjectStatus','ContactStatus','ErrorSeverity','ErrorStatus','PublicationStatusTransition','ClientInvitationStatus','ClientProjectStatus','ClientProjectStatusTransition','ClientMilestoneStatus','ClientPaymentStatus' => 'statuses',
@@ -31,6 +39,15 @@ class RecordPolicy
         };
     }
 
+    public function before(User $user, string $ability, mixed $model = null): ?bool
+    {
+        if ($ability === 'create' && is_string($model)) {
+            return $this->create($user, $model);
+        }
+
+        return null;
+    }
+
     public function viewAny(User $user): bool
     {
         return $user->is_active && $user->can('dashboard.access');
@@ -41,9 +58,16 @@ class RecordPolicy
         return $u->can(self::prefix($m::class).'.view') && $this->owns($u, $m);
     }
 
-    public function create(User $u): bool
+    public function create(User $u, ?string $model = null): bool
     {
-        return false;
+        if ($model === null || ! $u->is_active || $u->trashed() || ! $u->can('dashboard.access')) {
+            return false;
+        }
+        if (in_array(class_basename($model), ['ContactMessage', 'Activity', 'Setting', 'Permission'], true)) {
+            return false;
+        }
+
+        return $u->can(self::prefix($model).'.create');
     }
 
     public function update(User $u, Model $m): bool

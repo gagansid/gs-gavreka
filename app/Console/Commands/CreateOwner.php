@@ -13,6 +13,8 @@ class CreateOwner extends Command
 {
     protected $signature = 'gavreka:create-owner {--name=} {--email=}';
 
+    protected $aliases = ['core:create-owner'];
+
     protected $description = 'Create an owner account interactively (no default password)';
 
     public function handle(): int

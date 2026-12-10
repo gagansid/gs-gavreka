@@ -3,6 +3,7 @@
 namespace App\Http\Responses;
 
 use App\Support\Locales;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
 
@@ -11,8 +12,16 @@ class PublicError
     public function __invoke(Response $response, Request $request): Response
     {
         $status = $response->getStatusCode();
-        if ($status < 400 || $request->expectsJson() || $request->is('livewire*') || $request->hasHeader('X-Livewire')) {
+        if ($status < 400 || $response instanceof JsonResponse || $request->expectsJson() || $request->is('livewire*') || $request->hasHeader('X-Livewire')) {
             return $response;
+        }
+        if ($request->is('webhooks/*')) {
+            return response()->json([
+                'status' => 'error',
+                'http_status' => $status,
+            ], $status)
+                ->header('X-Content-Type-Options', 'nosniff')
+                ->header('Cache-Control', 'no-store, private');
         }
         $locale = Locales::supports($request->segment(1)) ? $request->segment(1) : Locales::default();
         app()->setLocale($locale);

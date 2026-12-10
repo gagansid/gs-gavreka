@@ -8,6 +8,8 @@ class Initialize extends Command
 {
     protected $signature = 'gavreka:initialize';
 
+    protected $aliases = ['core:initialize'];
+
     protected $description = 'Initialize a new installation without replacing an existing encryption key';
 
     public function handle(): int

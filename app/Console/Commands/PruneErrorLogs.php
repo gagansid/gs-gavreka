@@ -12,6 +12,8 @@ class PruneErrorLogs extends Command
         {--force : Permanently delete eligible error logs older than the retention period}
         {--include-open : Also delete unresolved error logs older than the retention period}';
 
+    protected $aliases = ['core:prune-error-logs'];
+
     protected $description = 'Preview (default) or apply system error log retention. Never scheduled.';
 
     public function handle(Retention $retention): int

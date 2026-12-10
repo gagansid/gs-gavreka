@@ -11,6 +11,7 @@ use App\Http\Controllers\Website\SiteController;
 use App\Http\Middleware\RequireConfiguredMfa;
 use App\Http\Middleware\RequireVerifiedChannels;
 use App\Support\Locales;
+use App\Support\PlatformFeatures;
 use App\Support\SurfaceDomains;
 use Filament\Http\Middleware\AuthenticateSession;
 use Illuminate\Support\Facades\Route;
@@ -102,7 +103,7 @@ if ($clientDomain !== null) {
 $registerPublicRoutes = function (): void {
     Route::get('/robots.txt', [DiscoveryController::class, 'robots']);
     Route::get('/sitemap.xml', [DiscoveryController::class, 'sitemap'])->name('site.sitemap');
-    Route::redirect('/', '/'.Locales::default());
+    Route::get('/', fn () => redirect(PlatformFeatures::cmsWebsite() ? '/'.Locales::default() : '/admin'));
     Route::prefix('{locale}')->where(['locale' => Locales::pattern()])->name('site.')->group(function (): void {
         Route::get('/', [SiteController::class, 'home'])->name('home');
         Route::get('/contact', [SiteController::class, 'contact'])->name('contact');

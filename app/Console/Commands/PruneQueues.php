@@ -12,6 +12,8 @@ class PruneQueues extends Command
         {--force : Permanently delete eligible terminal queue job runs older than the retention period}
         {--include-failed : Also delete failed queue job runs older than the retention period}';
 
+    protected $aliases = ['core:prune-queues'];
+
     protected $description = 'Preview (default) or apply queue job run retention. Never scheduled; never deletes active jobs.';
 
     public function handle(Retention $retention): int

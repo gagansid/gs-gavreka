@@ -4,6 +4,7 @@ namespace Database\Seeders;
 
 use App\Models\Permission;
 use App\Models\Role;
+use App\Support\ModelRegistry;
 use Illuminate\Database\Seeder;
 use Spatie\Permission\PermissionRegistrar;
 
@@ -83,13 +84,22 @@ class AccessSeeder extends Seeder
             'client_reviews.reply',
             'client_reviews.moderate',
         ];
-        foreach (['posts', 'projects', 'taxonomy', 'statuses', 'pages', 'messages', 'users', 'access', 'media'] as $module) {
+        $crudModules = array_values(array_unique(array_merge(
+            ['posts', 'projects', 'taxonomy', 'statuses', 'pages', 'messages', 'users', 'access', 'media'],
+            ModelRegistry::permissionPrefixes(),
+        )));
+        foreach ($crudModules as $module) {
             foreach (['view', 'view_all', 'create', 'update', 'delete', 'restore', 'force_delete'] as $action) {
                 $permissions[] = "$module.$action";
             }
         }
+        $permissions = array_values(array_unique($permissions));
+        $newlyCreatedPermissions = [];
         foreach ($permissions as $name) {
-            Permission::firstOrCreate(['name' => $name, 'guard_name' => 'web']);
+            $permission = Permission::firstOrCreate(['name' => $name, 'guard_name' => 'web']);
+            if ($permission->wasRecentlyCreated) {
+                $newlyCreatedPermissions[] = $name;
+            }
         }
         $own = ['dashboard.access', 'publication.submit', 'media.view', 'media.create', 'media.update', 'media.delete', 'media.restore'];
         $content = fn ($module) => array_map(fn ($a) => "$module.$a", ['view', 'create', 'update', 'delete', 'restore']);
@@ -128,6 +138,11 @@ class AccessSeeder extends Seeder
             $role = Role::firstOrCreate(['name' => $name, 'guard_name' => 'web']);
             if ($role->wasRecentlyCreated) {
                 $role->syncPermissions($grants);
+            } elseif ($name === 'Owner' && $newlyCreatedPermissions !== []) {
+                $ownerNewGrants = array_values(array_intersect($grants, $newlyCreatedPermissions));
+                if ($ownerNewGrants !== []) {
+                    $role->givePermissionTo($ownerNewGrants);
+                }
             }
         }
         app(PermissionRegistrar::class)->forgetCachedPermissions();

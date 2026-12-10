@@ -10,6 +10,8 @@ class PruneTrash extends Command
 {
     protected $signature = 'gavreka:prune-trash {--force : Permanently delete Trash records older than the retention period}';
 
+    protected $aliases = ['core:prune-trash'];
+
     protected $description = 'Preview (default) or apply Trash retention with the same protections as permanent deletion in the dashboard. Never scheduled.';
 
     public function handle(Retention $retention): int

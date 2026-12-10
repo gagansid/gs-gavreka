@@ -11,6 +11,8 @@ class SecureAccounts extends Command
 {
     protected $signature = 'gavreka:secure-accounts {--enforce : Require MFA only after all active admins are enrolled}';
 
+    protected $aliases = ['core:secure-accounts'];
+
     protected $description = 'Safely check MFA enrollment before requiring it; never changes credentials';
 
     public function handle(): int

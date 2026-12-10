@@ -46,7 +46,11 @@
                 <div class="sticky-aside">
                     @if($code === 'about')
                         <div class="identity-card on-dark" aria-hidden="true">
-                            <img src="{{ asset('brand/mark-white.svg') }}" alt="" width="96" height="96">
+                            @if($site->get('logo'))
+                                <img src="{{ asset('storage/'.$site->get('logo')) }}" alt="" width="96" height="96" style="object-fit:contain">
+                            @elseif(\App\Support\Brand::isDefaultIdentity($siteName))
+                                <img src="{{ asset('brand/mark-white.svg') }}" alt="" width="96" height="96">
+                            @endif
                             <span class="identity-name">{{ $siteName }}</span>
                             <p class="identity-tagline">{{ $site->get('tagline_'.$locale, __('site.tagline')) }}</p>
                         </div>
@@ -65,7 +69,7 @@
                         <nav class="aside-card" aria-labelledby="aside-explore-title">
                             <h2 class="aside-card-title" id="aside-explore-title">{{ __('site.explore_label') }}</h2>
                             <ul class="aside-links">
-                                <li><a class="aside-link" href="{{ route('site.page', [$locale, 'about']) }}"><x-site.icon name="message" />{{ __('site.about') }}<x-site.icon name="chevron-right" /></a></li>
+                                <li><a class="aside-link" href="{{ \App\Support\LegalPages::systemUrl('about', $locale) }}"><x-site.icon name="message" />{{ __('site.about') }}<x-site.icon name="chevron-right" /></a></li>
                                 <li><a class="aside-link" href="{{ route('site.index', [$locale, 'projects']) }}"><x-site.icon name="layers" />{{ __('site.projects') }}<x-site.icon name="chevron-right" /></a></li>
                                 <li><a class="aside-link" href="{{ route('site.index', [$locale, 'blog']) }}"><x-site.icon name="book" />{{ __('site.blog') }}<x-site.icon name="chevron-right" /></a></li>
                                 <li><a class="aside-link" href="{{ route('site.contact', $locale) }}"><x-site.icon name="mail" />{{ __('site.contact') }}<x-site.icon name="chevron-right" /></a></li>

@@ -16,7 +16,7 @@ final class Seo
 
     public static function siteName(): string
     {
-        return (string) app(SiteSettings::class)->get('site_name', config('app.name', 'Gavreka')) ?: 'Gavreka';
+        return Brand::name();
     }
 
     public static function title(?string $page = null): string

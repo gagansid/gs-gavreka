@@ -59,6 +59,7 @@ return [
     'backup_files' => 'Berkas diperiksa',
     'backup_restore' => 'Uji pemulihan',
     'backup_restore_ok' => 'Berhasil (in-memory)',
+    'backup_restore_stream_ok' => 'Terverifikasi (stream & kunci enkripsi)',
     'backup_none' => 'Belum ada backup terverifikasi.',
     'cli_backup' => 'Buat backup:',
     'retention_title' => 'Retensi manual',
@@ -71,6 +72,10 @@ return [
     'error_log_candidates' => 'Kandidat log error',
     'queue_days' => 'Retensi antrean (hari)',
     'queue_candidates' => 'Kandidat antrean',
+    'technical_log_days' => 'Retensi log teknis (hari)',
+    'technical_log_candidates' => 'Kandidat log teknis',
+    'visit_days' => 'Retensi kunjungan (hari)',
+    'visit_candidates' => 'Kandidat kunjungan',
     'retention_off' => 'Nonaktif',
     'cli_retention' => 'Pratinjau atau terapkan dengan --force:',
 ];

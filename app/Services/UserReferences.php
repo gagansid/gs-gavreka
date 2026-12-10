@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\User;
+use App\Support\ModelRegistry;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
@@ -67,7 +68,7 @@ class UserReferences
 
     private static function auditReferenced(string $id): bool
     {
-        foreach (self::AUDIT_TABLES as $table) {
+        foreach (ModelRegistry::auditTables() as $table) {
             if (! Schema::hasTable($table)) {
                 continue;
             }

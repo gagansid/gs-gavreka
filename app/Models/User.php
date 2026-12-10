@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Filament\Shared\RoleAssignments;
 use App\Models\Concerns\HasAudit;
 use App\Services\UserReferences;
+use App\Support\PlatformFeatures;
 use Filament\Auth\MultiFactor\App\Contracts\HasAppAuthentication;
 use Filament\Auth\MultiFactor\App\Contracts\HasAppAuthenticationRecovery;
 use Filament\Models\Contracts\FilamentUser;
@@ -269,7 +270,7 @@ class User extends Authenticatable implements FilamentUser, HasAppAuthentication
 
         return match ($panel->getId()) {
             'admin' => $this->can('dashboard.access'),
-            'client' => $this->can('client_portal.access'),
+            'client' => PlatformFeatures::clientProjects() && $this->can('client_portal.access'),
             default => false,
         };
     }

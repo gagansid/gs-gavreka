@@ -12,6 +12,7 @@ use App\Filament\Shared\Theme;
 use App\Http\Middleware\EnforceDomainSurface;
 use App\Http\Middleware\WebsiteContext;
 use App\Services\SiteSettings;
+use App\Support\Brand;
 use App\Support\Favicon;
 use App\Support\SurfaceDomains;
 use Filament\Actions\Action;
@@ -50,8 +51,8 @@ class ClientPanelProvider extends PanelProvider
             ->passwordReset(ClientRequestPasswordReset::class, ClientResetPassword::class)
             ->profile(ClientProfile::class, isSimple: false)
             // K13: 2FA is optional for buyers and never forced by admin require_2fa.
-            ->multiFactorAuthentication([AppAuthentication::make()->recoverable()->brandName('Gavreka')], isRequired: false)
-            ->brandName('Gavreka')
+            ->multiFactorAuthentication([AppAuthentication::make()->recoverable()->brandName(Brand::fallbackName())], isRequired: false)
+            ->brandName(fn (): string => Brand::name())
             ->brandLogo(fn () => view('filament.brand-logo'))
             ->brandLogoHeight('2rem')
             ->favicon(fn () => Favicon::url())

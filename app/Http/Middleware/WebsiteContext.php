@@ -4,6 +4,7 @@ namespace App\Http\Middleware;
 
 use App\Services\AuthSessionConfig;
 use App\Services\SiteSettings;
+use App\Support\PlatformFeatures;
 use App\Support\SurfaceDomains;
 use Closure;
 use Illuminate\Http\Request;
@@ -14,6 +15,15 @@ class WebsiteContext
     public function handle(Request $request, Closure $next)
     {
         $settings = app(SiteSettings::class);
+        if (! PlatformFeatures::cmsWebsite() && $request->routeIs('site.*')) {
+            abort(404);
+        }
+        if (! PlatformFeatures::paymentEngine() && ($request->routeIs('payments.*', 'admin.client-payments.*', 'client.payments.*') || $request->is('webhooks/payments/*', 'payments/return/*'))) {
+            abort(404);
+        }
+        if (! PlatformFeatures::clientProjects() && (SurfaceDomains::isClientRequest($request) || $request->routeIs('client.*', 'filament.client.*'))) {
+            abort(404);
+        }
         $locale = $request->route('locale') ?? $request->user()?->locale ?? config('app.locale');
         abort_unless(array_key_exists($locale, config('gavreka.locales')), 404);
         app()->setLocale($locale);
@@ -24,7 +34,13 @@ class WebsiteContext
         }
         $isLivewireEndpoint = (bool) preg_match('#^livewire(?:-[a-zA-Z0-9]+)?/#', $request->path());
         $isPaymentWebhook = $request->is('webhooks/payments/*');
-        if ($settings->get('maintenance', false) && ! SurfaceDomains::isAdminRequest($request) && ! ($request->user()?->can('settings.general.update')) && ! $isLivewireEndpoint && ! $isPaymentWebhook) {
+        $isPaymentReturn = $request->routeIs('payments.return') || $request->is('payments/return/*');
+        $isClientSurface = SurfaceDomains::isClientRequest($request);
+        $surfaceInMaintenance = $isClientSurface
+            ? (bool) $settings->get('client_portal_maintenance', false)
+            : (bool) $settings->get('maintenance', false);
+
+        if ($surfaceInMaintenance && ! SurfaceDomains::isAdminRequest($request) && ! ($request->user()?->can('settings.general.update')) && ! $isLivewireEndpoint && ! $isPaymentWebhook && ! $isPaymentReturn) {
             $message = (string) ($settings->get('maintenance_message_'.app()->getLocale()) ?: __('site.maintenance'));
             $request->attributes->set('maintenance_message', $message); // read by PublicError without touching the database
             abort(503, $message);

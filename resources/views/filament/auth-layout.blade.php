@@ -1,8 +1,16 @@
+@php
+    $brandName = \App\Support\Brand::name();
+    $brandLogo = \App\Support\Brand::logoPath();
+@endphp
 <x-filament-panels::layout.base :livewire="$livewire">
     <main class="cashier-auth fi-auth-shell">
         <div class="cashier-auth-inner">
             <section class="cashier-auth-brand">
-                <img src="{{ asset('brand/logo-white.svg') }}" alt="Gavreka" class="gavreka-auth-logo">
+                @if($brandLogo)
+                    <img src="{{ asset('storage/'.$brandLogo) }}" alt="{{ $brandName }}" class="gavreka-auth-logo">
+                @elseif(\App\Support\Brand::isDefaultIdentity($brandName))
+                    <img src="{{ asset('brand/logo-white.svg') }}" alt="{{ $brandName }}" class="gavreka-auth-logo">
+                @endif
                 <h2>{{ __('ui.login_heading') }}</h2>
                 <p>{{ __('ui.login_description') }}</p>
                 <ul>
@@ -13,7 +21,7 @@
             </section>
             <div class="cashier-auth-column">
                 <div class="cashier-auth-card">{{ $slot }}</div>
-                <p class="cashier-auth-version">Gavreka · {{ __('ui.workspace') }} · v1.0.0</p>
+                <p class="cashier-auth-version">{{ $brandName }} · {{ __('ui.workspace') }} · {{ \App\Support\Brand::version() }}</p>
             </div>
         </div>
     </main>

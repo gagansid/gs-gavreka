@@ -114,16 +114,21 @@ final class AdminNavigation
 
     public static function has(string $class): bool
     {
-        return isset(self::ITEMS[$class]);
+        return isset(self::ITEMS[$class])
+            || (method_exists($class, 'adminNavigationGroupKey') && $class::adminNavigationGroupKey() !== null);
     }
 
     public static function group(string $class): string
     {
-        return __(self::ITEMS[$class][0] ?? self::SYSTEM);
+        $custom = method_exists($class, 'adminNavigationGroupKey') ? $class::adminNavigationGroupKey() : null;
+
+        return __($custom ?? self::ITEMS[$class][0] ?? self::SYSTEM);
     }
 
     public static function sort(string $class): int
     {
-        return self::ITEMS[$class][1] ?? 999;
+        $custom = method_exists($class, 'adminNavigationSort') ? $class::adminNavigationSort() : null;
+
+        return $custom ?? self::ITEMS[$class][1] ?? 999;
     }
 }

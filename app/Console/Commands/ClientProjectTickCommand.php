@@ -28,6 +28,8 @@ class ClientProjectTickCommand extends Command
 {
     protected $signature = 'gavreka:client-project-tick';
 
+    protected $aliases = ['core:client-project-tick'];
+
     protected $description = 'Expire stale invitations/transactions, mark overdue terms, and send idempotent due reminders';
 
     public function handle(SiteSettings $settings, ClientNotifier $notifier): int

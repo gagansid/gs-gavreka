@@ -24,13 +24,14 @@
     </div>
 @endif
 
+@php($accentColor = \App\Support\Brand::primaryColor())
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:#f1f5f9;">
     <tr>
         <td align="center" class="gv-mail-shell" style="padding:36px 16px;">
             <table role="presentation" width="600" cellpadding="0" cellspacing="0" border="0" style="width:100%;max-width:600px;background-color:#ffffff;border:1px solid #e2e8f0;border-radius:12px;overflow:hidden;">
                 {{-- Top corporate brand accent bar --}}
                 <tr>
-                    <td style="height:4px;line-height:4px;font-size:4px;background-color:#2d4282;">&nbsp;</td>
+                    <td style="height:4px;line-height:4px;font-size:4px;background-color:{{ $accentColor }};">&nbsp;</td>
                 </tr>
 
                 {{-- Executive Header --}}
@@ -42,19 +43,19 @@
                                     <table role="presentation" cellpadding="0" cellspacing="0" border="0">
                                         <tr>
                                             <td valign="middle" style="padding-right:10px;">
-                                                <div style="width:30px;height:30px;line-height:30px;text-align:center;border-radius:7px;background-color:#2d4282;color:#ffffff;font-size:15px;font-weight:800;letter-spacing:-0.3px;">
+                                                <div style="width:30px;height:30px;line-height:30px;text-align:center;border-radius:7px;background-color:{{ $accentColor }};color:#ffffff;font-size:15px;font-weight:800;letter-spacing:-0.3px;">
                                                     {{ mb_strtoupper(mb_substr($brand, 0, 1)) }}
                                                 </div>
                                             </td>
                                             <td valign="middle">
-                                                <span style="font-size:20px;font-weight:800;letter-spacing:-0.5px;color:#0f172a;">{{ $brand }}<span style="color:#2d4282;">.</span></span>
+                                                <span style="font-size:20px;font-weight:800;letter-spacing:-0.5px;color:#0f172a;">{{ $brand }}<span style="color:{{ $accentColor }};">.</span></span>
                                             </td>
                                         </tr>
                                     </table>
                                 </td>
                                 @if (! empty($categoryLabel))
                                     <td class="gv-mail-header-stack gv-mail-badge-wrap" valign="middle" align="right">
-                                        <span style="display:inline-block;padding:5px 12px;border-radius:999px;background-color:#eef2ff;border:1px solid #dbe4ff;color:#2d4282;font-size:11px;font-weight:700;letter-spacing:0.6px;text-transform:uppercase;">
+                                        <span style="display:inline-block;padding:5px 12px;border-radius:999px;background-color:#eef2ff;border:1px solid #dbe4ff;color:{{ $accentColor }};font-size:11px;font-weight:700;letter-spacing:0.6px;text-transform:uppercase;">
                                             {{ $categoryLabel }}
                                         </span>
                                     </td>

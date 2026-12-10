@@ -12,6 +12,8 @@ class PruneTechnicalLogs extends Command
         {--force : Permanently delete eligible technical logs older than the retention period}
         {--days= : Override retention days for this run}';
 
+    protected $aliases = ['core:prune-technical-logs'];
+
     protected $description = 'Preview (default) or prune unbounded technical logs (webhook/notification logs, expired verifications, failed jobs, read notifications). Never scheduled.';
 
     public function handle(Retention $retention): int

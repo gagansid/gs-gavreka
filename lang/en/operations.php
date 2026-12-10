@@ -59,6 +59,7 @@ return [
     'backup_files' => 'Files checked',
     'backup_restore' => 'Restore test',
     'backup_restore_ok' => 'Passed (in-memory)',
+    'backup_restore_stream_ok' => 'Verified (stream & encryption key)',
     'backup_none' => 'No verified backup yet.',
     'cli_backup' => 'Create a backup:',
     'retention_title' => 'Manual retention',
@@ -71,6 +72,10 @@ return [
     'error_log_candidates' => 'Error log candidates',
     'queue_days' => 'Queue retention (days)',
     'queue_candidates' => 'Queue candidates',
+    'technical_log_days' => 'Technical log retention (days)',
+    'technical_log_candidates' => 'Technical log candidates',
+    'visit_days' => 'Visitor history retention (days)',
+    'visit_candidates' => 'Visitor history candidates',
     'retention_off' => 'Off',
     'cli_retention' => 'Preview, or apply with --force:',
 ];

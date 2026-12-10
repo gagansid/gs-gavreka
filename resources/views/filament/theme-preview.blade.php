@@ -9,7 +9,7 @@
     <figcaption><strong>{{ __('admin.preview') }}</strong><span>{{ __('admin.preview_note') }}</span></figcaption>
     <div class="gv-theme-preview-frame" aria-hidden="true">
         <div class="gv-theme-preview-sidebar">
-            <span class="gv-theme-preview-brand">Gavreka<i>.</i></span>
+            <span class="gv-theme-preview-brand">{{ \App\Support\Brand::name() }}<i>.</i></span>
             <span class="gv-theme-preview-item gv-active">{{ __('admin.preview_menu') }}</span>
             <span class="gv-theme-preview-item"></span>
             <span class="gv-theme-preview-item"></span>

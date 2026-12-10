@@ -10,6 +10,8 @@ class PruneAudit extends Command
 {
     protected $signature = 'gavreka:prune-audit {--force : Permanently delete audit entries older than the retention period}';
 
+    protected $aliases = ['core:prune-audit'];
+
     protected $description = 'Preview (default) or apply audit log retention. Never scheduled.';
 
     public function handle(Retention $retention): int

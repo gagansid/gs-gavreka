@@ -8,6 +8,8 @@ class SchedulerHeartbeat extends Command
 {
     protected $signature = 'gavreka:heartbeat';
 
+    protected $aliases = ['core:heartbeat'];
+
     protected $description = 'Record scheduler liveness without changing business data';
 
     public function handle(): int

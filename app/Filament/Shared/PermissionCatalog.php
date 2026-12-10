@@ -2,6 +2,10 @@
 
 namespace App\Filament\Shared;
 
+use App\Support\PlatformFeatures;
+use Illuminate\Support\Facades\Lang;
+use Illuminate\Support\Str;
+
 /** Display order of permission modules and actions (docs/ADMIN-UI-STANDARD.md § Role & Permission). */
 final class PermissionCatalog
 {
@@ -68,10 +72,11 @@ final class PermissionCatalog
         $position = fn (array $order, string $key) => ($index = array_search($key, $order, true)) === false ? 999 : $index;
 
         return collect($names)->groupBy(fn ($name) => self::module($name))
+            ->filter(fn ($items, $module) => PlatformFeatures::isPermissionModuleEnabled((string) $module))
             ->sortBy(fn ($items, $module) => $position(self::MODULES, $module))
             ->map(fn ($items, $module) => [
                 'module' => $module,
-                'label' => __('modules.'.$module),
+                'label' => Lang::has('modules.'.$module) ? __('modules.'.$module) : Str::headline((string) $module),
                 'items' => $items->sortBy(fn ($name) => $position(self::ACTIONS, self::action($name)))
                     ->map(fn ($name) => ['name' => $name, 'label' => __('permissions.'.self::action($name))])->values()->all(),
             ])->values()->all();

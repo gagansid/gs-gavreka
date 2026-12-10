@@ -11,6 +11,7 @@ use App\Filament\Resources\ProjectTranslationResource;
 use App\Filament\Shared\Concerns\HasAdminNavigation;
 use App\Filament\Shared\Concerns\HasIconBreadcrumbs;
 use App\Services\OperationalHealth;
+use App\Support\PlatformFeatures;
 use Filament\Pages\Page;
 
 /** Upcoming scheduled article/project translations, scoped by the same ownership rules as the resources. */
@@ -25,6 +26,10 @@ class ScheduledContent extends Page
 
     public static function canAccess(): bool
     {
+        if (! PlatformFeatures::isAdminItemEnabled(static::class)) {
+            return false;
+        }
+
         $user = auth()->user();
 
         return (bool) ($user?->is_active && $user->can('dashboard.access') && ($user->can('posts.view') || $user->can('projects.view') || $user->can('pages.view')));

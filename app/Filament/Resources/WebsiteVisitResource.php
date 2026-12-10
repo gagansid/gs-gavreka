@@ -6,6 +6,7 @@ use App\Filament\Shared\Concerns\HasAdminNavigation;
 use App\Filament\Shared\ResourceTable;
 use App\Models\WebsiteVisit;
 use App\Services\Analytics\VisitRecorder;
+use App\Support\PlatformFeatures;
 use Filament\Actions\Action;
 use Filament\Resources\Resource;
 use Filament\Tables\Columns\TextColumn;
@@ -30,6 +31,15 @@ class WebsiteVisitResource extends Resource
     public static function getPluralModelLabel(): string
     {
         return __('analytics.history');
+    }
+
+    public static function canViewAny(): bool
+    {
+        if (! PlatformFeatures::isAdminItemEnabled(static::class)) {
+            return false;
+        }
+
+        return parent::canViewAny();
     }
 
     public static function canCreate(): bool

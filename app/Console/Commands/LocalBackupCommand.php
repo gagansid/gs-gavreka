@@ -12,6 +12,8 @@ class LocalBackupCommand extends Command
         {--verify= : Verify and restore an existing backup into memory/stream only}
         {--keep= : Override how many newest local backups to retain during rotation}';
 
+    protected $aliases = ['core:backup'];
+
     protected $description = 'Create a private local SQLite/MySQL/media/key backup (with rotation) or run a non-destructive verify drill';
 
     public function handle(LocalBackup $backup): int

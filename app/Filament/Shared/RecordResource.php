@@ -6,6 +6,7 @@ use App\Filament\Shared\Concerns\HasAdminNavigation;
 use App\Http\Middleware\RequireVerifiedChannels;
 use App\Models\User;
 use App\Policies\RecordPolicy;
+use App\Support\PlatformFeatures;
 use Filament\Resources\Pages\ListRecords;
 use Filament\Resources\Resource;
 use Filament\Schemas\Components\Section;
@@ -15,6 +16,8 @@ use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletingScope;
+use Illuminate\Support\Facades\Lang;
+use Illuminate\Support\Str;
 
 class RecordResource extends Resource
 {
@@ -87,6 +90,10 @@ class RecordResource extends Resource
 
     public static function canViewAny(): bool
     {
+        if (! PlatformFeatures::isAdminItemEnabled(static::class)) {
+            return false;
+        }
+
         return auth()->user()?->can(static::prefix().'.view') ?? false;
     }
 
@@ -122,7 +129,11 @@ class RecordResource extends Resource
 
     public static function getModelLabel(): string
     {
-        return __('admin.models.'.class_basename(static::getModel()));
+        $base = class_basename(static::getModel());
+
+        return Lang::has('admin.models.'.$base)
+            ? __('admin.models.'.$base)
+            : Str::headline($base);
     }
 
     public static function getPluralModelLabel(): string

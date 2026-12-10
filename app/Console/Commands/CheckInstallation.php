@@ -11,6 +11,8 @@ class CheckInstallation extends Command
 {
     protected $signature = 'gavreka:check';
 
+    protected $aliases = ['core:check'];
+
     protected $description = 'Check application readiness without exposing secrets';
 
     public function handle(): int

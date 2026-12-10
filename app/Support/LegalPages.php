@@ -16,6 +16,31 @@ class LegalPages
      */
     public static function links(string $locale): array
     {
+        $rows = self::systemRows($locale);
+        $links = [];
+        foreach (Page::LEGAL_CODES as $code) {
+            $row = $rows[$code] ?? null;
+            if (! $row || blank($row['slug'])) {
+                continue;
+            }
+            $links[] = $row;
+        }
+
+        return $links;
+    }
+
+    public static function systemUrl(string $code, string $locale): string
+    {
+        $rows = self::systemRows($locale);
+
+        return $rows[$code]['url'] ?? route('site.page', [$locale, $code]);
+    }
+
+    /**
+     * @return array<string, array{code: string, title: string, slug: string, url: string}>
+     */
+    private static function systemRows(string $locale): array
+    {
         $requestKey = 'gavreka.legal_pages.'.$locale;
         if (app()->bound('request') && request()->attributes->has($requestKey)) {
             return (array) request()->attributes->get($requestKey);
@@ -26,17 +51,17 @@ class LegalPages
                 ->join('pages', 'pages.id', '=', 'page_translations.page_id')
                 ->where('page_translations.locale', $locale)
                 ->whereNull('pages.deleted_at')
-                ->whereIn('pages.code', Page::LEGAL_CODES)
+                ->whereIn('pages.code', Page::SYSTEM_CODES)
                 ->get(['pages.code', 'page_translations.title', 'page_translations.slug'])
                 ->keyBy('code');
 
-            $links = [];
-            foreach (Page::LEGAL_CODES as $code) {
+            $mapped = [];
+            foreach (Page::SYSTEM_CODES as $code) {
                 $row = $rows->get($code);
                 if (! $row || blank($row->slug)) {
                     continue;
                 }
-                $links[] = [
+                $mapped[$code] = [
                     'code' => $code,
                     'title' => (string) $row->title,
                     'slug' => (string) $row->slug,
@@ -44,14 +69,14 @@ class LegalPages
                 ];
             }
         } catch (\Throwable) {
-            $links = [];
+            $mapped = [];
         }
 
         if (app()->bound('request')) {
-            request()->attributes->set($requestKey, $links);
+            request()->attributes->set($requestKey, $mapped);
         }
 
-        return $links;
+        return $mapped;
     }
 
     public static function url(string $code, string $locale): ?string

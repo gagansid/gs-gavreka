@@ -24,7 +24,13 @@
                     <span class="spotlight-caption"><span class="spotlight-label">{{ __('site.work_spotlight') }}</span><span class="spotlight-title">{{ $featured->title }}</span><x-site.icon name="arrow-right" /></span>
                 </a>
             @else
-                <div class="hero-art" aria-hidden="true"><img src="{{ asset('brand/mark-white.svg') }}" alt="" width="200" height="200"></div>
+                <div class="hero-art" aria-hidden="true">
+                    @if($site->get('logo'))
+                        <img src="{{ asset('storage/'.$site->get('logo')) }}" alt="" width="200" height="200" style="object-fit:contain">
+                    @else
+                        <img src="{{ asset('brand/mark-white.svg') }}" alt="" width="200" height="200">
+                    @endif
+                </div>
             @endif
         </div>
     </div>
@@ -34,7 +40,7 @@
     <div class="site-container tile-grid">
         <x-site.tile :href="route('site.index', [$locale, 'projects'])" icon="layers" :title="__('site.discover_projects')" :description="__('site.discover_projects_desc')" />
         <x-site.tile :href="route('site.index', [$locale, 'blog'])" icon="book" :title="__('site.discover_blog')" :description="__('site.discover_blog_desc')" />
-        <x-site.tile :href="route('site.page', [$locale, 'about'])" icon="message" :title="__('site.discover_about')" :description="__('site.discover_about_desc')" />
+        <x-site.tile :href="\App\Support\LegalPages::systemUrl('about', $locale)" icon="message" :title="__('site.discover_about')" :description="__('site.discover_about_desc')" />
     </div>
 </section>
 

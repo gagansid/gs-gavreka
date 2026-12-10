@@ -10,6 +10,8 @@ class HealthCheck extends Command
 {
     protected $signature = 'gavreka:health {--json} {--store : Save a private report and log degraded checks} {--strict : Return nonzero for warnings too}';
 
+    protected $aliases = ['core:health'];
+
     protected $description = 'Read-only operational and account security checks without exposing secrets';
 
     public function handle(OperationalHealth $health): int

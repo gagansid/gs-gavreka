@@ -4,7 +4,7 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="robots" content="noindex, nofollow">
-    <title>{{ __('client.invite_page_title') }} — Gavreka</title>
+    <title>{{ __('client.invite_page_title') }} — {{ \App\Support\Brand::name() }}</title>
     <link rel="icon" href="{{ $faviconUrl }}">
     <link rel="preconnect" href="https://fonts.bunny.net">
     <link href="https://fonts.bunny.net/css?family=plus-jakarta-sans:400,500,600,700,800&display=swap" rel="stylesheet">
@@ -15,7 +15,11 @@
     <main class="cashier-auth fi-auth-shell gv-invite-shell">
         <div class="cashier-auth-inner">
             <section class="cashier-auth-brand">
-                <img src="{{ asset('brand/logo-white.svg') }}" alt="Gavreka" class="gavreka-auth-logo">
+                @if(\App\Support\Brand::logoPath())
+                    <img src="{{ asset('storage/'.\App\Support\Brand::logoPath()) }}" alt="{{ \App\Support\Brand::name() }}" class="gavreka-auth-logo">
+                @elseif(\App\Support\Brand::isDefaultIdentity())
+                    <img src="{{ asset('brand/logo-white.svg') }}" alt="{{ \App\Support\Brand::name() }}" class="gavreka-auth-logo">
+                @endif
                 <h2>{{ __('client.portal_login_heading') }}</h2>
                 <p>{{ __('client.portal_login_description') }}</p>
                 <ul>
@@ -334,7 +338,7 @@
                         </form>
                     @endif
                 </div>
-                <p class="cashier-auth-version">Gavreka · {{ __('client.portal_name') }} · v1.0.0</p>
+                <p class="cashier-auth-version">{{ \App\Support\Brand::name() }} · {{ __('client.portal_name') }} · {{ \App\Support\Brand::version() }}</p>
             </div>
         </div>
     </main>

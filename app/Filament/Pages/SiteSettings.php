@@ -18,6 +18,7 @@ use App\Services\Queue\QueueTracker;
 use App\Services\SiteSettings as Settings;
 use App\Services\Turnstile;
 use App\Services\WhatsAppChannel;
+use App\Support\Brand;
 use App\Support\Color;
 use App\Support\Money;
 use App\Support\Seo;
@@ -71,8 +72,8 @@ class SiteSettings extends Page implements HasForms
             'contact_email', 'social_github', 'social_instagram', 'social_linkedin', 'timezone', 'posts_per_page',
             'upload_max_kb', 'media_types', 'image_max_dimension', 'date_format', 'time_format',
             'seo_description_id', 'seo_description_en', 'share_image', 'search_indexing',
-            'maintenance', 'maintenance_message_id', 'maintenance_message_en',
-            'trash_retention_days', 'audit_retention_days', 'analytics_retention_days', 'error_log_retention_days', 'queue_retention_days',
+            'maintenance', 'client_portal_maintenance', 'maintenance_message_id', 'maintenance_message_en',
+            'trash_retention_days', 'audit_retention_days', 'analytics_retention_days', 'error_log_retention_days', 'queue_retention_days', 'technical_log_retention_days',
             'error_log_capture_404', 'error_log_email_alert',
             'client_project_code_prefix', 'client_invoice_prefix', 'client_receipt_prefix',
             'client_default_currency', 'client_default_tax_mode', 'client_default_tax_percent', 'client_invitation_ttl_days',
@@ -113,6 +114,8 @@ class SiteSettings extends Page implements HasForms
             'analytics_retention_days' => 90,
             'error_log_retention_days' => 90,
             'queue_retention_days' => 30,
+            'technical_log_retention_days' => 90,
+            'client_portal_maintenance' => false,
             'queue_async_mail' => true,
             'mail_sender_strict' => false,
             'mail_sender_general' => 'default',
@@ -129,9 +132,9 @@ class SiteSettings extends Page implements HasForms
             'whatsapp_meta_version' => 'v21.0',
             'whatsapp_gateway_preset' => 'fonnte',
             'whatsapp_waha_session' => 'default',
-            'client_project_code_prefix' => 'GVR',
-            'client_invoice_prefix' => 'INV/GVR',
-            'client_receipt_prefix' => 'KW/GVR',
+            'client_project_code_prefix' => Brand::codePrefix(),
+            'client_invoice_prefix' => 'INV/'.Brand::codePrefix(),
+            'client_receipt_prefix' => 'KW/'.Brand::codePrefix(),
             'client_default_currency' => 'IDR',
             'client_default_tax_mode' => Money::TAX_MODE_EXCLUDE,
             'client_default_tax_percent' => 0,
@@ -195,6 +198,7 @@ class SiteSettings extends Page implements HasForms
                     ResourceFields::image('share_image')->columnSpanFull(),
                     Toggle::make('search_indexing')->label(__('fields.allow_search_indexing')),
                     Toggle::make('maintenance')->label(__('fields.maintenance_mode')),
+                    Toggle::make('client_portal_maintenance')->label(__('fields.client_portal_maintenance_mode'))->helperText(__('fields.client_portal_maintenance_help'))->default(false)->columnSpanFull(),
                     $text('maintenance_message_id', 500), $text('maintenance_message_en', 500),
                 ], 'heroicon-o-magnifying-glass'),
                 $section('retention', [
@@ -203,6 +207,7 @@ class SiteSettings extends Page implements HasForms
                     TextInput::make('audit_retention_days')->label(__('fields.audit_retention_days'))->numeric()->minValue(0)->maxValue(3650)->helperText(__('fields.audit_retention_help')),
                     TextInput::make('error_log_retention_days')->label(__('fields.error_log_retention_days'))->numeric()->minValue(0)->maxValue(3650)->default(90)->helperText(__('fields.error_log_retention_help')),
                     TextInput::make('queue_retention_days')->label(__('fields.queue_retention_days'))->numeric()->minValue(0)->maxValue(3650)->default(30)->helperText(__('fields.queue_retention_help')),
+                    TextInput::make('technical_log_retention_days')->label(__('fields.technical_log_retention_days'))->numeric()->minValue(0)->maxValue(3650)->default(90)->helperText(__('fields.technical_log_retention_help')),
                 ], 'heroicon-o-archive-box'),
                 $section('error_tracking', [
                     Toggle::make('error_log_capture_404')->label(__('fields.error_log_capture_404'))->helperText(__('fields.error_log_capture_404_help'))->default(false),
@@ -211,7 +216,7 @@ class SiteSettings extends Page implements HasForms
             ]),
             $tab('appearance', 'heroicon-o-swatch', [
                 $section('admin_theme', [
-                    Select::make('theme_preset')->label(__('fields.theme_preset'))->options(['navy' => 'Gavreka Navy', 'teal' => 'Forest Teal', 'violet' => 'Creative Violet'])->live()->afterStateUpdated(function ($state, Set $set) {
+                    Select::make('theme_preset')->label(__('fields.theme_preset'))->options(fn (): array => ['navy' => Brand::name().' Navy', 'teal' => 'Forest Teal', 'violet' => 'Creative Violet'])->live()->afterStateUpdated(function ($state, Set $set) {
                         $palettes = ['navy' => ['#2d4282', '#2d4282', '#b8c0d4'], 'teal' => ['#0f766e', '#134e4a', '#99f6e4'], 'violet' => ['#6d28d9', '#2e1065', '#c4b5fd']];
                         if (isset($palettes[$state])) {
                             foreach (['primary_color', 'sidebar_color', 'accent_color'] as $i => $key) {

@@ -13,6 +13,8 @@ class PublishScheduled extends Command
 {
     protected $signature = 'gavreka:publish-scheduled';
 
+    protected $aliases = ['core:publish-scheduled'];
+
     protected $description = 'Publish approved translations whose UTC schedule is due';
 
     public function handle(): int

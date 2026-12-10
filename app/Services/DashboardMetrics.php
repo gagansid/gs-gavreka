@@ -7,6 +7,8 @@ use App\Filament\Resources\ClientPaymentTermResource;
 use App\Filament\Resources\ClientProjectResource;
 use App\Filament\Resources\ClientProjectReviewResource;
 use App\Filament\Resources\ContactMessageResource;
+use App\Filament\Resources\PageResource;
+use App\Filament\Resources\PageTranslationResource;
 use App\Filament\Resources\PostResource;
 use App\Filament\Resources\PostTranslationResource;
 use App\Filament\Resources\ProjectResource;
@@ -184,24 +186,40 @@ class DashboardMetrics
         ])->all();
     }
 
+    private function queueVersionResources(): array
+    {
+        return array_values(array_filter(
+            [PostTranslationResource::class, ProjectTranslationResource::class, PageTranslationResource::class],
+            fn ($resource) => $resource::canViewAny(),
+        ));
+    }
+
     /** Oldest waiting review first; upcoming schedule soonest first. */
     public function queue(string $code, int $limit = 5): Collection
     {
         $rows = collect();
         $format = app(SiteSettings::class)->get('date_format', 'd M Y').' '.app(SiteSettings::class)->get('time_format', 'H:i');
-        foreach ($this->versionResources() as $resource) {
+        foreach ($this->queueVersionResources() as $resource) {
             $column = $code === 'scheduled' ? 'scheduled_at' : 'updated_at';
-            $query = $this->versions($resource)->with('content.author')->whereHas('publicationStatus', fn ($q) => $q->where('code', $code));
+            $parentRelation = $resource === PageTranslationResource::class ? 'page' : 'content.author';
+            $query = $resource::getEloquentQuery()->withoutTrashed()->with($parentRelation)
+                ->whereHas($resource === PageTranslationResource::class ? 'page' : 'content')
+                ->whereHas('publicationStatus', fn ($q) => $q->where('code', $code));
             if ($code === 'scheduled') {
                 $query->where('scheduled_at', '>=', now());
             }
             foreach ($query->orderBy($column)->limit($limit)->get() as $row) {
                 $time = $row->{$column};
+                $typeLabel = match ($resource) {
+                    PostTranslationResource::class => PostResource::getModelLabel(),
+                    ProjectTranslationResource::class => ProjectResource::getModelLabel(),
+                    default => PageResource::getModelLabel(),
+                };
                 $rows->push([
                     'title' => $row->title,
                     'locale' => $row->locale,
-                    'type' => $resource === PostTranslationResource::class ? PostResource::getModelLabel() : ProjectResource::getModelLabel(),
-                    'author' => $row->content?->author?->name,
+                    'type' => $typeLabel,
+                    'author' => $resource === PageTranslationResource::class ? null : $row->content?->author?->name,
                     'sort' => $time?->getTimestamp() ?? 0,
                     'time' => $time?->copy()->setTimezone($this->zone)->translatedFormat($format),
                     'relative' => $time?->copy()->setTimezone($this->zone)->diffForHumans(),
