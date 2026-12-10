@@ -55,7 +55,9 @@ class AdminPanelProvider extends PanelProvider
             ->multiFactorAuthenticationRequiredMiddlewareName(RequireConfiguredMfa::class)
             ->brandName('Gavreka')->brandLogo(fn () => view('filament.brand-logo'))->brandLogoHeight('2rem')->favicon(fn () => Favicon::url())
             ->font('Plus Jakarta Sans', provider: NonBlockingFontProvider::class)->colors(fn () => Theme::colors())->darkMode()->themeSwitcher(false)->defaultThemeMode(ThemeMode::Light)->bootUsing(fn (Panel $panel) => $panel->requiresMultiFactorAuthentication((bool) app(SiteSettings::class)->get('require_2fa', false))->defaultThemeMode(match (app(SiteSettings::class)->get('theme_mode', 'light')) {
-                'dark' => ThemeMode::Dark,'system' => ThemeMode::System,default => ThemeMode::Light
+                'dark' => ThemeMode::Dark,
+                'system' => ThemeMode::System,
+                default => ThemeMode::Light,
             }))
             ->sidebarWidth('min(252px, 25vw)')->collapsedSidebarWidth('4rem')->sidebarCollapsibleOnDesktop()->maxContentWidth(Width::Full)
             ->spa()->viteTheme('resources/css/filament/admin/theme.css')->databaseTransactions()
@@ -75,6 +77,7 @@ class AdminPanelProvider extends PanelProvider
             ->renderHook(PanelsRenderHook::FOOTER, fn () => view('filament.footer'))
             ->renderHook(PanelsRenderHook::BODY_END, fn () => view('filament.unsaved-changes-modal'))
             ->middleware([EncryptCookies::class, AddQueuedCookiesToResponse::class, StartSession::class, AuthenticateSession::class, ShareErrorsFromSession::class, VerifyCsrfToken::class, SubstituteBindings::class, DisableBladeIconComponents::class, DispatchServingFilamentEvent::class, EnforceDomainSurface::class, WebsiteContext::class])
-            ->authMiddleware([Authenticate::class, RequireVerifiedChannels::class]);
+            ->persistentMiddleware([AuthenticateSession::class, RequireConfiguredMfa::class])
+            ->authMiddleware([Authenticate::class, RequireVerifiedChannels::class], isPersistent: true);
     }
 }

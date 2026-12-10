@@ -21,6 +21,8 @@ return [
     'media_used' => 'Media masih dipakai sebagai cover atau galeri konten. Ganti gambarnya terlebih dahulu.',
     'page_slug_reserved' => 'Slug ini dipakai oleh bagian lain situs dan tidak dapat digunakan untuk halaman.',
     'page_system' => 'Halaman sistem (Tentang, Privasi) tidak dapat dihapus dan kodenya tidak dapat diubah.',
+    'buyer_content_forbidden' => 'Akun Buyer tidak dapat dijadikan penulis atau anggota konten publik.',
+    'user_escalation_denied' => 'Anda tidak dapat mengubah kredensial atau status aktif pengguna yang memiliki izin melebihi hak akses Anda.',
     'role_assign_denied' => 'Anda tidak dapat memberi atau mencabut role berikut: :roles. Role Owner hanya dapat dikelola oleh Owner, dan role lain hanya oleh pengguna yang memiliki seluruh izinnya.',
     'user_referenced' => 'Pengguna tidak dapat dihapus permanen karena masih direferensikan oleh: :references. Nonaktifkan akun atau alihkan referensinya terlebih dahulu.',
     'user_references' => [

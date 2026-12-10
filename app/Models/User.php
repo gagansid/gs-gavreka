@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Filament\Shared\RoleAssignments;
 use App\Models\Concerns\HasAudit;
 use App\Services\UserReferences;
 use Filament\Auth\MultiFactor\App\Contracts\HasAppAuthentication;
@@ -9,11 +10,15 @@ use Filament\Auth\MultiFactor\App\Contracts\HasAppAuthenticationRecovery;
 use Filament\Models\Contracts\FilamentUser;
 use Filament\Models\Contracts\HasAvatar;
 use Filament\Panel;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Spatie\Permission\Traits\HasRoles;
 
@@ -49,6 +54,15 @@ class User extends Authenticatable implements FilamentUser, HasAppAuthentication
             }
         });
         static::updating(function ($user) {
+            $actor = auth()->user();
+            if (
+                $actor instanceof self
+                && (string) $actor->getKey() !== (string) $user->getKey()
+                && ($user->isDirty('password') || $user->isDirty('email') || $user->isDirty('phone') || $user->isDirty('is_active'))
+                && ! RoleAssignments::canManageUser($actor, $user)
+            ) {
+                throw ValidationException::withMessages(['user' => __('workflow.user_escalation_denied')]);
+            }
             if ($user->isDirty('is_active') && ! $user->is_active && $user->isLastActiveOwner()) {
                 throw ValidationException::withMessages(['data.is_active' => __('workflow.owner_required')]);
             }
@@ -58,6 +72,26 @@ class User extends Authenticatable implements FilamentUser, HasAppAuthentication
             if ($user->isDirty('phone')) {
                 $user->phone_verified_at = null;
             }
+            if (($user->isDirty('password') || $user->isDirty('email') || ($user->isDirty('is_active') && ! $user->is_active)) && ! $user->isDirty('remember_token')) {
+                $user->remember_token = Str::random(60);
+            }
+        });
+        static::updated(function (self $user): void {
+            $deactivated = $user->wasChanged('is_active') && ! $user->is_active;
+            $credentialsChanged = $user->wasChanged('password') || $user->wasChanged('email');
+            if (! $deactivated && ! $credentialsChanged) {
+                return;
+            }
+
+            $preserveCurrentSession = ! $deactivated
+                && auth()->check()
+                && (string) auth()->id() === (string) $user->getKey()
+                && app()->bound('session.store');
+
+            $user->evictDatabaseSessions($preserveCurrentSession ? session()->getId() : null);
+        });
+        static::deleted(function (self $user): void {
+            $user->evictDatabaseSessions();
         });
         static::deleting(function ($user) {
             if ($user->getRawOriginal('is_active') && $user->isLastActiveOwner()) {
@@ -78,6 +112,52 @@ class User extends Authenticatable implements FilamentUser, HasAppAuthentication
     public function isLastActiveOwner(): bool
     {
         return $this->hasRole('Owner') && ! static::role('Owner')->where('is_active', true)->whereKeyNot($this->getKey())->exists();
+    }
+
+    /**
+     * Excludes external client portal Buyer accounts from public/CMS queries.
+     */
+    public function scopeNotBuyer(Builder $query): Builder
+    {
+        return $query
+            ->whereDoesntHave('roles', fn (Builder $r) => $r->where('name', 'Buyer'))
+            ->whereDoesntHave('roles.permissions', fn (Builder $p) => $p->where('name', 'client_portal.access'))
+            ->whereDoesntHave('permissions', fn (Builder $p) => $p->where('name', 'client_portal.access'))
+            ->whereDoesntHave('buyerProfile');
+    }
+
+    /**
+     * Restricts queries strictly to internal dashboard staff accounts (never Buyer portal accounts).
+     */
+    public function scopeInternalStaff(Builder $query): Builder
+    {
+        return $query
+            ->notBuyer()
+            ->where(function (Builder $q): void {
+                $q->whereHas('roles.permissions', fn (Builder $p) => $p->where('name', 'dashboard.access'))
+                    ->orWhereHas('permissions', fn (Builder $p) => $p->where('name', 'dashboard.access'));
+            });
+    }
+
+    public function isBuyerAccount(): bool
+    {
+        return $this->hasRole('Buyer')
+            || $this->can('client_portal.access')
+            || $this->buyerProfile()->withTrashed()->exists();
+    }
+
+    public function evictDatabaseSessions(?string $exceptSessionId = null): void
+    {
+        $sessionTable = (string) config('session.table', 'sessions');
+        if (config('session.driver') !== 'database' || $sessionTable === '' || ! Schema::hasTable($sessionTable)) {
+            return;
+        }
+
+        $query = DB::table($sessionTable)->where('user_id', $this->getKey());
+        if (filled($exceptSessionId)) {
+            $query->where('id', '!=', $exceptSessionId);
+        }
+        $query->delete();
     }
 
     public function authoredPosts()

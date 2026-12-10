@@ -42,6 +42,12 @@ class Project extends BusinessModel
             if ($m->category_id && ! Category::whereKey($m->category_id)->where('type', 'project')->exists()) {
                 throw ValidationException::withMessages(['category_id' => __('workflow.category_type')]);
             }
+            if ($m->author_id) {
+                $author = User::withTrashed()->find($m->author_id);
+                if ($author && $author->isBuyerAccount()) {
+                    throw ValidationException::withMessages(['author_id' => __('workflow.buyer_content_forbidden')]);
+                }
+            }
             // Only whitelisted YouTube/Vimeo links: the public page rebuilds the embed URL from the validated id.
             if (filled($m->video_url) && ! VideoEmbed::valid($m->video_url)) {
                 throw ValidationException::withMessages(['video_url' => __('admin.video_url_invalid')]);

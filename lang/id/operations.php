@@ -17,6 +17,7 @@ return [
     'assets' => 'Aset hasil build',
     'storage_link' => 'Tautan media publik',
     'app_key' => 'Kunci enkripsi aplikasi',
+    'session_security' => 'Enkripsi sesi dan isolasi cookie subdomain',
     'debug' => 'Debug dinonaktifkan',
     'scheduler' => 'Heartbeat scheduler',
     'client_project_scheduler' => 'Scheduler proyek klien (expiry, overdue & reminder)',

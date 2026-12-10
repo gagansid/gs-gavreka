@@ -289,6 +289,9 @@ class MidtransDriver extends AbstractPaymentDriver
             }
         }
 
+        $parsedAmount = is_numeric($grossAmount) ? (int) round((float) $grossAmount) : null;
+        $refundAmount = is_numeric($payload['refund_amount'] ?? null) ? (int) round((float) $payload['refund_amount']) : null;
+
         $normalizedStatus = match ($txStatus) {
             'settlement' => ClientPaymentTransaction::STATUS_PAID,
             'capture' => in_array($fraudStatus, ['', 'accept'], true)
@@ -297,11 +300,12 @@ class MidtransDriver extends AbstractPaymentDriver
             'pending' => ClientPaymentTransaction::STATUS_PENDING,
             'expire' => ClientPaymentTransaction::STATUS_EXPIRED,
             'cancel' => ClientPaymentTransaction::STATUS_CANCELLED,
-            'refund', 'partial_refund', 'chargeback' => ClientPaymentTransaction::STATUS_REFUNDED,
+            'refund', 'chargeback' => ClientPaymentTransaction::STATUS_REFUNDED,
+            'partial_refund' => ($parsedAmount !== null && $refundAmount !== null && $refundAmount >= $parsedAmount)
+                ? ClientPaymentTransaction::STATUS_REFUNDED
+                : 'partial_refund',
             default => ClientPaymentTransaction::STATUS_FAILED,
         };
-
-        $parsedAmount = is_numeric($grossAmount) ? (int) round((float) $grossAmount) : null;
 
         return [
             'signature_valid' => $matchedMode !== null,

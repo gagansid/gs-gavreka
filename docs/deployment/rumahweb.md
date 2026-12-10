@@ -22,7 +22,24 @@ Build memakai Node 22.12+; server tidak perlu menjalankan Node. Arsip source han
 2. Atur document root domain Gavreka ke `/home/CPANEL_USER/apps/gs-gavreka/public` melalui fasilitas domain cPanel/dukungan hosting.
 3. Jangan membuka root proyek melalui web dan jangan memindahkan `public/index.php` ke root proyek. `.env` dan `vendor` harus berada di luar document root.
 4. Buat database dan user MySQL melalui cPanel, dengan hak hanya untuk database aplikasi.
-5. Siapkan `.env` produksi dengan `APP_ENV=production`, `APP_DEBUG=false`, `APP_URL=https://DOMAIN`, `DB_CONNECTION=mysql`, serta kredensial DB. Isi SMTP jika akan digunakan. Jangan menyimpan file ini di Git.
+5. Siapkan `.env` produksi dengan `APP_ENV=production`, `APP_DEBUG=false`, `APP_URL=https://DOMAIN`, `DB_CONNECTION=mysql`, `SESSION_SECURE_COOKIE=true`, `SESSION_ENCRYPT=true`, `SESSION_DOMAIN=null` (biarkan host-only, terutama bila memakai subdomain `admin.*` dan `client.*`), serta kredensial DB. Isi SMTP jika akan digunakan. Jangan menyimpan file ini di Git.
+
+### Hardening direktori `/storage` pada server Nginx (VPS)
+
+Pada Apache/LiteSpeed (cPanel Rumahweb), berkas `storage/app/public/.htaccess` otomatis mematikan eksekusi skrip di dalam `/storage`. Apabila aplikasi di-deploy pada server berbasis **Nginx** (yang tidak membaca `.htaccess`), wajib tambahkan blok berikut pada konfigurasi `server` Nginx sebelum blok `location ~ \.php$`:
+
+```nginx
+location ^~ /storage/ {
+    add_header X-Content-Type-Options "nosniff" always;
+
+    location ~* \.(?:php[0-9]?|phtml|phar|pl|py|jsp|asp|sh|cgi|svg|svgz|html?|xhtml)$ {
+        deny all;
+        return 403;
+    }
+
+    try_files $uri =404;
+}
+```
 
 ## Instalasi
 

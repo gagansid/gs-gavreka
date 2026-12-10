@@ -581,6 +581,35 @@ class ClientPaymentService
                     ]);
 
                 $notifyPaidTerm = $term->fresh(['project.status', 'project.assignees', 'project.buyerAccesses.user', 'paymentGateway']);
+            } elseif ($parsed['status'] === 'partial_refund') {
+                Log::channel('operations')->warning('Partial refund webhook received; manual finance review required', [
+                    'term_id' => $term->id,
+                    'invoice_number' => $term->invoice_number,
+                    'transaction_id' => $tx->id,
+                    'order_id' => $tx->order_id,
+                    'gateway_code' => $gateway->code,
+                ]);
+
+                $log = $this->recordWebhookLog([
+                    'payment_gateway_id' => $gateway->id,
+                    'client_payment_transaction_id' => $tx->id,
+                    'driver' => $gateway->driver,
+                    'mode' => $parsed['mode'],
+                    'event_type' => $parsed['event_type'],
+                    'external_order_id' => $orderId,
+                    'signature_valid' => true,
+                    'processing_status' => ClientPaymentWebhookLog::STATUS_PROCESSED,
+                    'http_status' => 200,
+                    'sanitized_payload' => $parsed['sanitized_payload'],
+                    'error_message' => 'Partial refund notification recorded; term remains paid pending manual finance review.',
+                ]);
+
+                return [
+                    'http_status' => 200,
+                    'processing_status' => ClientPaymentWebhookLog::STATUS_PROCESSED,
+                    'message' => 'Partial refund logged.',
+                    'log' => $log,
+                ];
             } elseif (
                 in_array($parsed['status'], [
                     ClientPaymentTransaction::STATUS_EXPIRED,

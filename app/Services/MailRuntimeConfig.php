@@ -13,6 +13,8 @@ use Illuminate\Support\Facades\Mail;
  */
 class MailRuntimeConfig
 {
+    public const ALLOWED_SMTP_PORTS = [25, 465, 587, 2525];
+
     private static ?string $lastSignature = null;
 
     private static bool $applying = false;
@@ -58,19 +60,17 @@ class MailRuntimeConfig
             Config::set('mail.from.address', $fromAddress);
         }
 
-        $host = trim((string) ($settings->get('smtp_host') ?? ''));
-        if ($host === '') {
-            return false;
-        }
-
-        $host = preg_replace('#^smtps?://#i', '', $host) ?? $host;
-        $host = trim($host, " \t\n\r\0\x0B/");
+        $host = self::sanitizeHost((string) ($settings->get('smtp_host') ?? ''));
         if ($host === '') {
             return false;
         }
 
         $rawPort = $settings->get('smtp_port');
         $port = is_numeric($rawPort) && (int) $rawPort > 0 ? (int) $rawPort : null;
+
+        if (! self::isValidSmtpEndpoint($host, $port)) {
+            return false;
+        }
 
         $scheme = strtolower(trim((string) ($settings->get('smtp_scheme') ?? '')));
         if (! in_array($scheme, ['smtp', 'smtps'], true)) {
@@ -185,6 +185,96 @@ class MailRuntimeConfig
         }
 
         return __('fields.test_email_hint_generic');
+    }
+
+    public static function sanitizeHost(string $raw): string
+    {
+        $host = trim($raw);
+        if ($host === '') {
+            return '';
+        }
+        $host = preg_replace('#^smtps?://#i', '', $host) ?? $host;
+
+        return strtolower(trim($host, " \t\n\r\0\x0B/[]"));
+    }
+
+    /**
+     * Validates an SMTP host and port against internal SSRF and non-SMTP port probing.
+     * Standard submission ports (25, 465, 587, 2525) and public routable hosts are allowed;
+     * internal relays must be explicitly listed in `config('gavreka.mail_allowed_hosts')`.
+     */
+    public static function isValidSmtpEndpoint(?string $rawHost, mixed $rawPort = null): bool
+    {
+        $host = self::sanitizeHost((string) $rawHost);
+        if ($host === '') {
+            return false;
+        }
+
+        // Reject embedded credentials, ports, paths, or whitespace inside host field.
+        if (preg_match('/[\s\/:@\?\#\\\\]/', $host) === 1) {
+            return false;
+        }
+
+        $allowedHosts = (array) config('gavreka.mail_allowed_hosts', []);
+        $explicitlyAllowed = in_array($host, $allowedHosts, true);
+
+        if ($rawPort !== null && $rawPort !== '') {
+            if (! is_numeric($rawPort)) {
+                return false;
+            }
+            $port = (int) $rawPort;
+            if ($port < 1 || $port > 65535) {
+                return false;
+            }
+            if (! $explicitlyAllowed && ! in_array($port, self::ALLOWED_SMTP_PORTS, true)) {
+                return false;
+            }
+        }
+
+        if ($explicitlyAllowed) {
+            return true;
+        }
+
+        if (
+            $host === 'localhost'
+            || $host === 'metadata'
+            || $host === 'metadata.google.internal'
+            || str_ends_with($host, '.localhost')
+            || str_ends_with($host, '.local')
+            || str_ends_with($host, '.internal')
+            || str_ends_with($host, '.home.arpa')
+        ) {
+            return false;
+        }
+
+        if (filter_var($host, FILTER_VALIDATE_IP) !== false) {
+            return filter_var($host, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE) !== false;
+        }
+
+        if (filter_var($host, FILTER_VALIDATE_DOMAIN, FILTER_FLAG_HOSTNAME) === false) {
+            return false;
+        }
+
+        $ipv4s = @gethostbynamel($host);
+        if (is_array($ipv4s)) {
+            foreach ($ipv4s as $ip) {
+                if (filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE) === false) {
+                    return false;
+                }
+            }
+        }
+
+        $aaaaRecords = @dns_get_record($host, DNS_AAAA);
+        if (is_array($aaaaRecords)) {
+            foreach ($aaaaRecords as $record) {
+                $ipv6 = (string) ($record['ipv6'] ?? '');
+                if ($ipv6 !== '' && filter_var($ipv6, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE) === false) {
+                    return false;
+                }
+            }
+        }
+
+        return true;
     }
 
     public static function resetMemo(): void

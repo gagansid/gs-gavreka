@@ -283,16 +283,16 @@ class ResourceTable
             if ($name === 'Project') {
                 $filters[] = $select('project_status_id', __('admin.project_status'))->options(fn () => ProjectStatus::orderBy('sort_order')->get()->pluck('label', 'id'));
             }
-            // Author/member filters only narrow data the user may already see in full.
-            $filters[] = $select('author_id', __('admin.author'))->options(fn () => User::orderBy('name')->pluck('name', 'id'))->searchable()->visible($canViewAll);
+            // Author/member filters only narrow data the user may already see in full (restricted strictly to internal staff).
+            $filters[] = $select('author_id', __('admin.author'))->options(fn () => User::query()->internalStaff()->orderBy('name')->pluck('name', 'id'))->searchable()->visible($canViewAll);
             if ($name === 'Project') {
-                $filters[] = $select('members', __('admin.members'))->relationship('members', 'name')->searchable()->visible($canViewAll);
+                $filters[] = $select('members', __('admin.members'))->relationship('members', 'name', modifyQueryUsing: fn (Builder $q) => $q->internalStaff())->searchable()->visible($canViewAll);
             }
         }
         if (in_array($name, ['PostTranslation', 'ProjectTranslation'], true)) {
             $filters[] = $select('publication_status_id', __('admin.status'))->options($statuses);
             $filters[] = $select('locale', __('admin.language'))->options($locales);
-            $filters[] = $select('author', __('admin.author'))->options(fn () => User::orderBy('name')->pluck('name', 'id'))->searchable()->visible($canViewAll)
+            $filters[] = $select('author', __('admin.author'))->options(fn () => User::query()->internalStaff()->orderBy('name')->pluck('name', 'id'))->searchable()->visible($canViewAll)
                 ->query(fn (Builder $query, array $data) => $query->when($data['value'] ?? null, fn ($q, $id) => $q->whereHas('content', fn ($c) => $c->where('author_id', $id))));
         }
         if ($name === 'PageTranslation') {
@@ -336,7 +336,7 @@ class ResourceTable
             $filters[] = $select('locale', __('admin.language'))->options($locales);
         }
         if ($name === 'Media') {
-            $filters[] = $select('owner_id', __('fields.owner'))->options(fn () => User::orderBy('name')->pluck('name', 'id'))->searchable()->visible($canViewAll);
+            $filters[] = $select('owner_id', __('fields.owner'))->options(fn () => User::query()->internalStaff()->orderBy('name')->pluck('name', 'id'))->searchable()->visible($canViewAll);
         }
         if ($name === 'ContactMessage') {
             $filters[] = SelectFilter::make('contact_status_id')->label(__('editor.contact_status'))->options(fn () => ContactStatus::orderBy('sort_order')->get()->pluck('label', 'id'));

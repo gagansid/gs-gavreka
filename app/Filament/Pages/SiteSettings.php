@@ -405,7 +405,18 @@ class SiteSettings extends Page implements HasForms
                                 ->columns(2)
                                 ->columnSpanFull(),
                             $section('smtp', [
-                                $input('smtp_host')->placeholder('smtp.gmail.com'), TextInput::make('smtp_port')->label(__('fields.smtp_port'))->numeric()->minValue(1)->maxValue(65535)->placeholder('587'),
+                                $input('smtp_host')->placeholder('smtp.gmail.com')
+                                    ->rule(fn (Get $get) => function (string $attribute, mixed $value, \Closure $fail) use ($get): void {
+                                        if (filled($value) && ! MailRuntimeConfig::isValidSmtpEndpoint((string) $value, $get('smtp_port'))) {
+                                            $fail(__('security.smtp_endpoint_forbidden'));
+                                        }
+                                    }),
+                                TextInput::make('smtp_port')->label(__('fields.smtp_port'))->numeric()->minValue(1)->maxValue(65535)->placeholder('587')
+                                    ->rule(fn (Get $get) => function (string $attribute, mixed $value, \Closure $fail) use ($get): void {
+                                        if (filled($value) && filled($get('smtp_host')) && ! MailRuntimeConfig::isValidSmtpEndpoint((string) $get('smtp_host'), $value)) {
+                                            $fail(__('security.smtp_endpoint_forbidden'));
+                                        }
+                                    }),
                                 $input('smtp_username'), $input('smtp_password')->password()->revealable()->autocomplete('new-password')->helperText(__('fields.smtp_password_help'))
                                     ->extraInputAttributes(['readonly' => true, 'x-on:focus' => '$el.removeAttribute(\'readonly\')', 'x-on:pointerdown' => '$el.removeAttribute(\'readonly\')', 'data-lpignore' => 'true', 'data-1p-ignore' => 'true']),
                                 Select::make('smtp_scheme')->label(__('fields.smtp_scheme'))->options(['smtp' => 'SMTP / STARTTLS', 'smtps' => 'SMTPS'])->default('smtp')->selectablePlaceholder(false)->helperText(__('fields.smtp_scheme_help'))->columnSpanFull(),

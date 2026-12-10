@@ -132,6 +132,9 @@ class MailSenderResolver
         $globalFromAddress = trim((string) ($settings->get('mail_from_address') ?: config('mail.from.address', '')));
         $globalHost = $this->cleanHost((string) ($settings->get('smtp_host') ?? ''));
         $globalPort = $this->normalizePort($settings->get('smtp_port'));
+        if ($globalHost !== '' && ! MailRuntimeConfig::isValidSmtpEndpoint($globalHost, $globalPort)) {
+            $globalHost = '';
+        }
         $globalScheme = $this->normalizeScheme($settings->get('smtp_scheme'), $globalPort);
         $globalContact = trim((string) ($settings->get('contact_email') ?? ''));
 

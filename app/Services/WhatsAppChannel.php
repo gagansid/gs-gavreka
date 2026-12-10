@@ -162,7 +162,8 @@ class WhatsAppChannel
     private function sendViaHttpGateway(SiteSettings $settings, string $token, string $phone, string $message, ?string $otpCode): bool
     {
         $url = trim((string) $settings->get('whatsapp_gateway_url', ''));
-        if (! $this->isValidEndpoint($url)) {
+        $validated = $this->resolveValidatedEndpoint($url);
+        if (! $validated['valid']) {
             return false;
         }
 
@@ -170,6 +171,11 @@ class WhatsAppChannel
         $digits = ltrim($phone, '+');
 
         $request = Http::acceptJson()->withoutRedirecting()->connectTimeout(5)->timeout(10);
+        if ($validated['curl_resolve'] !== [] && defined('CURLOPT_RESOLVE')) {
+            $request = $request->withOptions([
+                'curl' => [CURLOPT_RESOLVE => $validated['curl_resolve']],
+            ]);
+        }
 
         $response = match ($preset) {
             'fonnte' => $request->withHeaders(['Authorization' => $token])->post($url, [
@@ -197,35 +203,53 @@ class WhatsAppChannel
 
     public function isValidEndpoint(string $url): bool
     {
+        return $this->resolveValidatedEndpoint($url)['valid'];
+    }
+
+    /**
+     * Validates the outbound WhatsApp HTTP gateway URL and returns pinned DNS resolution entries
+     * (`host:port:ip`) for `CURLOPT_RESOLVE` so cURL cannot fall victim to DNS rebinding (TOCTOU).
+     *
+     * @return array{valid: bool, curl_resolve: list<string>}
+     */
+    public function resolveValidatedEndpoint(string $url): array
+    {
+        $invalid = ['valid' => false, 'curl_resolve' => []];
+
         if ($url === '' || ! filter_var($url, FILTER_VALIDATE_URL)) {
-            return false;
+            return $invalid;
         }
 
         $parts = parse_url($url);
         if (! is_array($parts)) {
-            return false;
+            return $invalid;
         }
 
         // Reject embedded credentials in gateway URLs.
         if (isset($parts['user']) || isset($parts['pass'])) {
-            return false;
+            return $invalid;
         }
 
         $scheme = strtolower((string) ($parts['scheme'] ?? ''));
         $host = strtolower(trim((string) ($parts['host'] ?? ''), " \t\n\r\0\x0B[]"));
         if ($host === '' || ! in_array($scheme, ['http', 'https'], true)) {
-            return false;
+            return $invalid;
+        }
+
+        $port = isset($parts['port']) ? (int) $parts['port'] : ($scheme === 'https' ? 443 : 80);
+        if ($port < 1 || $port > 65535) {
+            return $invalid;
         }
 
         $allowedHosts = (array) config('gavreka.whatsapp_allowed_hosts', []);
         $explicitlyAllowed = in_array($host, $allowedHosts, true);
 
         if (app()->isProduction() && $scheme !== 'https' && ! $explicitlyAllowed) {
-            return false;
+            return $invalid;
         }
 
         if ($explicitlyAllowed) {
-            return true;
+            return ['valid' => true, 'curl_resolve' => []];
         }
 
         // Reject loopback, link-local, metadata, and private/internal hostnames (SSRF defense).
@@ -238,19 +262,23 @@ class WhatsAppChannel
             || str_ends_with($host, '.internal')
             || str_ends_with($host, '.home.arpa')
         ) {
-            return false;
+            return $invalid;
         }
 
         if (filter_var($host, FILTER_VALIDATE_IP) !== false) {
-            return filter_var($host, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE) !== false;
+            $publicIp = filter_var($host, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE) !== false;
+
+            return $publicIp ? ['valid' => true, 'curl_resolve' => []] : $invalid;
         }
 
+        $pinnedIp = null;
         $ipv4s = @gethostbynamel($host);
         if (is_array($ipv4s)) {
             foreach ($ipv4s as $ip) {
                 if (filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE) === false) {
-                    return false;
+                    return $invalid;
                 }
+                $pinnedIp ??= $ip;
             }
         }
 
@@ -259,11 +287,21 @@ class WhatsAppChannel
             foreach ($aaaaRecords as $record) {
                 $ipv6 = (string) ($record['ipv6'] ?? '');
                 if ($ipv6 !== '' && filter_var($ipv6, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE) === false) {
-                    return false;
+                    return $invalid;
+                }
+                if ($pinnedIp === null && $ipv6 !== '') {
+                    $pinnedIp = '['.$ipv6.']';
                 }
             }
         }
 
-        return true;
+        if ($pinnedIp === null && app()->isProduction()) {
+            return $invalid;
+        }
+
+        return [
+            'valid' => true,
+            'curl_resolve' => $pinnedIp !== null ? ["{$host}:{$port}:{$pinnedIp}"] : [],
+        ];
     }
 }

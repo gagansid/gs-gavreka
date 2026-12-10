@@ -11,6 +11,7 @@ use App\Models\QueueStatus;
 use App\Models\SystemErrorLog;
 use App\Models\User;
 use App\Services\Queue\QueueWorkflowService;
+use App\Support\SurfaceDomains;
 use App\Support\UploadLimits;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
@@ -140,6 +141,15 @@ class OperationalHealth
         $check('assets', is_file(public_path('build/manifest.json')) ? 'ok' : 'fail');
         $check('storage_link', is_link(public_path('storage')) ? 'ok' : 'warn');
         $check('app_key', filled(config('app.key')) ? 'ok' : 'fail');
+        $sessionEncrypted = (bool) config('session.encrypt', false);
+        $adminDomain = SurfaceDomains::adminDomain();
+        $clientDomain = SurfaceDomains::clientDomain();
+        $sessionDomain = trim((string) config('session.domain', ''));
+        $sharedSubdomainCookie = $adminDomain !== null && $clientDomain !== null && strcasecmp($adminDomain, $clientDomain) !== 0 && $sessionDomain !== '';
+        $check('session_security', ($sessionEncrypted && ! $sharedSubdomainCookie) ? 'ok' : 'warn', [
+            'encrypted' => $sessionEncrypted,
+            'host_only_cookie' => ! $sharedSubdomainCookie,
+        ]);
         $check('debug', config('app.debug') ? (app()->isProduction() ? 'fail' : 'warn') : 'ok');
         $heartbeat = storage_path('app/operations/scheduler-heartbeat.json');
         $age = is_file($heartbeat) ? max(0, time() - filemtime($heartbeat)) : null;

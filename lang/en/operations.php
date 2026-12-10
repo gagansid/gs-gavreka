@@ -17,6 +17,7 @@ return [
     'assets' => 'Built assets',
     'storage_link' => 'Public media link',
     'app_key' => 'Application encryption key',
+    'session_security' => 'Session encryption and subdomain cookie isolation',
     'debug' => 'Debug disabled',
     'scheduler' => 'Scheduler heartbeat',
     'client_project_scheduler' => 'Client project scheduler (expiry, overdue & reminders)',

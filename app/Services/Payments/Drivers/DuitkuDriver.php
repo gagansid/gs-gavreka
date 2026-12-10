@@ -18,6 +18,8 @@ class DuitkuDriver extends AbstractPaymentDriver
 
     public const PRODUCTION_METHODS_URL = 'https://passport.duitku.com/webapi/api/merchant/paymentmethod/getpaymentmethod';
 
+    public const PRODUCTION_STATUS_URL = 'https://passport.duitku.com/webapi/api/merchant/transactionStatus';
+
     public function driverCode(): string
     {
         return PaymentGateway::DRIVER_DUITKU;
@@ -288,18 +290,72 @@ class DuitkuDriver extends AbstractPaymentDriver
             default => ClientPaymentTransaction::STATUS_FAILED,
         };
 
+        $parsedAmount = is_numeric($amountStr) ? (int) round((float) $amountStr) : null;
+        $signatureValid = $matchedMode !== null;
+        $errorMessage = $matchedMode === null ? 'Invalid Duitku callback signature.' : null;
+
+        // Defense-in-depth against MD5 weakness in Production: verify settlement directly against Duitku's status API.
+        if (
+            $signatureValid
+            && $matchedMode === PaymentGateway::MODE_PRODUCTION
+            && $normalizedStatus === ClientPaymentTransaction::STATUS_PAID
+            && $orderId !== null
+            && $parsedAmount !== null
+        ) {
+            if (! $this->verifyProductionTransactionStatus($gateway, $merchantCode, $orderId, $parsedAmount)) {
+                $signatureValid = false;
+                $errorMessage = 'Duitku Production server-to-server transactionStatus verification failed.';
+            }
+        }
+
         return [
-            'signature_valid' => $matchedMode !== null,
+            'signature_valid' => $signatureValid,
             'order_id' => $orderId,
             'status' => $normalizedStatus,
-            'amount' => is_numeric($amountStr) ? (int) round((float) $amountStr) : null,
+            'amount' => $parsedAmount,
             'currency' => 'IDR',
             'channel' => filled($payload['paymentCode'] ?? null) ? (string) $payload['paymentCode'] : null,
             'provider_reference' => filled($payload['reference'] ?? null) ? (string) $payload['reference'] : null,
             'mode' => $matchedMode,
             'event_type' => 'callback_'.$resultCode,
             'sanitized_payload' => $this->sanitizePayload($payload),
-            'error' => $matchedMode === null ? 'Invalid Duitku callback signature.' : null,
+            'error' => $errorMessage,
         ];
+    }
+
+    private function verifyProductionTransactionStatus(
+        PaymentGateway $gateway,
+        string $merchantCode,
+        string $orderId,
+        int $expectedAmount,
+    ): bool {
+        $apiKey = (string) ($gateway->credentialsFor(PaymentGateway::MODE_PRODUCTION)['server_key'] ?? '');
+        if ($apiKey === '') {
+            return false;
+        }
+
+        try {
+            $response = Http::acceptJson()
+                ->asJson()
+                ->timeout(10)
+                ->post(self::PRODUCTION_STATUS_URL, [
+                    'merchantCode' => $merchantCode,
+                    'merchantOrderId' => $orderId,
+                    'signature' => md5($merchantCode.$orderId.$apiKey),
+                ]);
+
+            if (! $response->successful()) {
+                return false;
+            }
+
+            $statusCode = trim((string) ($response->json('statusCode') ?? ''));
+            $remoteAmount = $response->json('amount');
+
+            return $statusCode === '00'
+                && is_numeric($remoteAmount)
+                && (int) round((float) $remoteAmount) === $expectedAmount;
+        } catch (\Throwable) {
+            return false;
+        }
     }
 }

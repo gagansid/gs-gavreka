@@ -81,6 +81,7 @@ return [
     'whatsapp_config_required' => 'Lengkapi konfigurasi penyedia WhatsApp sebelum menyimpannya.',
     'whatsapp_test_modal_desc' => 'Kirim pesan pengujian ke nomor WhatsApp untuk memastikan integrasi berjalan normal.',
     'policy_email_requires_smtp' => 'Konfigurasikan server SMTP terlebih dahulu sebelum mewajibkan verifikasi email.',
+    'smtp_endpoint_forbidden' => 'Host atau port SMTP tidak diizinkan. Gunakan hostname publik yang valid dan port standar SMTP (25, 465, 587, atau 2525).',
     'policy_email_requires_self_verified' => 'Verifikasi alamat email akun Anda terlebih dahulu di Profil & Keamanan agar tidak terkunci.',
     'policy_phone_requires_whatsapp' => 'Konfigurasikan integrasi WhatsApp OTP terlebih dahulu sebelum mewajibkan verifikasi nomor HP.',
     'policy_phone_requires_self_verified' => 'Verifikasi nomor WhatsApp akun Anda terlebih dahulu di Profil & Keamanan agar tidak terkunci.',

@@ -293,13 +293,20 @@ class TripayDriver extends AbstractPaymentDriver
             default => ClientPaymentTransaction::STATUS_FAILED,
         };
 
-        $rawAmount = $payload['total_amount'] ?? $payload['amount_received'] ?? null;
+        $parsedAmount = null;
+        if (is_numeric($payload['total_amount'] ?? null)) {
+            $customerFee = is_numeric($payload['fee_customer'] ?? null) ? (float) $payload['fee_customer'] : 0.0;
+            $parsedAmount = (int) round((float) $payload['total_amount'] - $customerFee);
+        } elseif (is_numeric($payload['amount_received'] ?? null)) {
+            $merchantFee = is_numeric($payload['fee_merchant'] ?? null) ? (float) $payload['fee_merchant'] : 0.0;
+            $parsedAmount = (int) round((float) $payload['amount_received'] + $merchantFee);
+        }
 
         return [
             'signature_valid' => $matchedMode !== null,
             'order_id' => filled($payload['merchant_ref'] ?? null) ? trim((string) $payload['merchant_ref']) : null,
             'status' => $normalizedStatus,
-            'amount' => is_numeric($rawAmount) ? (int) round((float) $rawAmount) : null,
+            'amount' => $parsedAmount,
             'currency' => 'IDR',
             'channel' => filled($payload['payment_method_code'] ?? $payload['payment_method'] ?? null)
                 ? (string) ($payload['payment_method_code'] ?? $payload['payment_method'])

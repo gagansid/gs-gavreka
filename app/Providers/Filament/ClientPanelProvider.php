@@ -105,6 +105,7 @@ class ClientPanelProvider extends PanelProvider
                 EnforceDomainSurface::class,
                 WebsiteContext::class,
             ])
-            ->authMiddleware([Authenticate::class]);
+            ->persistentMiddleware([AuthenticateSession::class])
+            ->authMiddleware([Authenticate::class], isPersistent: true);
     }
 }

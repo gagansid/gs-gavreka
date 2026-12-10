@@ -81,6 +81,7 @@ return [
     'whatsapp_config_required' => 'Complete the WhatsApp provider configuration before saving.',
     'whatsapp_test_modal_desc' => 'Send a test message to a WhatsApp number to verify your integration.',
     'policy_email_requires_smtp' => 'Configure the SMTP server first before requiring email verification.',
+    'smtp_endpoint_forbidden' => 'SMTP host or port is not permitted. Use a valid public mail hostname and a standard SMTP port (25, 465, 587, or 2525).',
     'policy_email_requires_self_verified' => 'Verify your own email address under Profile & Security first to avoid locking yourself out.',
     'policy_phone_requires_whatsapp' => 'Configure the WhatsApp OTP integration first before requiring phone verification.',
     'policy_phone_requires_self_verified' => 'Verify your own WhatsApp number under Profile & Security first to avoid locking yourself out.',

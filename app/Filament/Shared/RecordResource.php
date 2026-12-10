@@ -3,6 +3,8 @@
 namespace App\Filament\Shared;
 
 use App\Filament\Shared\Concerns\HasAdminNavigation;
+use App\Http\Middleware\RequireVerifiedChannels;
+use App\Models\User;
 use App\Policies\RecordPolicy;
 use Filament\Resources\Pages\ListRecords;
 use Filament\Resources\Resource;
@@ -56,6 +58,16 @@ class RecordResource extends Resource
             'Role' => ['name'],
             default => [],
         };
+    }
+
+    public static function canGloballySearch(): bool
+    {
+        $user = auth()->user();
+        if ($user instanceof User && RequireVerifiedChannels::hasUnverifiedRequiredChannels($user)) {
+            return false;
+        }
+
+        return parent::canGloballySearch();
     }
 
     public static function getGlobalSearchEloquentQuery(): Builder

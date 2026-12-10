@@ -18,6 +18,7 @@ use Filament\Schemas\Schema;
 use Filament\Support\Components\Attributes\Exposed;
 use Filament\Support\Icons\Heroicon;
 use Illuminate\Contracts\Support\Htmlable;
+use Illuminate\Validation\Rules\Password;
 
 class RecoverAccount extends SimplePage
 {
@@ -68,6 +69,7 @@ class RecoverAccount extends SimplePage
                 ->revealable()
                 ->required()
                 ->minLength(12)
+                ->rule(Password::default())
                 ->same('passwordConfirmation')
                 ->autocomplete('new-password')
                 ->prefixIcon(Heroicon::OutlinedLockClosed)

@@ -7,6 +7,7 @@ use App\Services\RelationAudit;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
+use Illuminate\Validation\Rules\Password;
 
 class CreateOwner extends Command
 {
@@ -17,7 +18,7 @@ class CreateOwner extends Command
     public function handle(): int
     {
         $data = ['name' => $this->option('name') ?: $this->ask('Name'), 'email' => $this->option('email') ?: $this->ask('Email'), 'password' => $this->secret('Password (minimum 12 characters)')];
-        $v = Validator::make($data, ['name' => 'required|string|max:255', 'email' => 'required|email|unique:users,email', 'password' => 'required|string|min:12']);
+        $v = Validator::make($data, ['name' => 'required|string|max:255', 'email' => 'required|email|unique:users,email', 'password' => ['required', 'string', 'min:12', Password::default()]]);
         if ($v->fails()) {
             $this->error($v->errors()->first());
 

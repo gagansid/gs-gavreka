@@ -2,6 +2,7 @@
 
 namespace App\Policies;
 
+use App\Filament\Shared\RoleAssignments;
 use App\Models\Activity;
 use App\Models\Media;
 use App\Models\Post;
@@ -51,8 +52,13 @@ class RecordPolicy
         if (! $u->can($prefix.'.update') || ! $this->owns($u, $m)) {
             return false;
         }
-        if ($m instanceof User && $m->hasRole('Owner') && ! $u->hasRole('Owner')) {
-            return false;
+        if ($m instanceof User) {
+            if ($m->hasRole('Owner') && ! $u->hasRole('Owner')) {
+                return false;
+            }
+            if (! RoleAssignments::canManageUser($u, $m) && ! $u->can('access.update')) {
+                return false;
+            }
         }
         if (($m instanceof Post || $m instanceof Project) && ! $u->can('publication.publish') && $m->translations()->whereHas('publicationStatus', fn ($q) => $q->whereIn('code', ['published', 'scheduled']))->exists()) {
             return false;
@@ -72,7 +78,7 @@ class RecordPolicy
         if ($m instanceof Role && $m->name === 'Owner') {
             return false;
         }
-        if ($m instanceof User && ($m->id === $u->id || ($m->hasRole('Owner') && ! $u->hasRole('Owner')))) {
+        if ($m instanceof User && ($m->id === $u->id || ! RoleAssignments::canManageUser($u, $m))) {
             return false;
         }
         if (($m->is_system ?? false)) {
@@ -84,7 +90,7 @@ class RecordPolicy
 
     public function restore(User $u, Model $m): bool
     {
-        if ($m instanceof User && $m->hasRole('Owner') && ! $u->hasRole('Owner')) {
+        if ($m instanceof User && ! RoleAssignments::canManageUser($u, $m)) {
             return false;
         }
 
@@ -93,7 +99,7 @@ class RecordPolicy
 
     public function forceDelete(User $u, Model $m): bool
     {
-        if ($m instanceof Activity || $m instanceof Setting || ($m->is_system ?? false) || ($m instanceof Role && $m->name === 'Owner') || ($m instanceof User && ($m->id === $u->id || ($m->hasRole('Owner') && ! $u->hasRole('Owner'))))) {
+        if ($m instanceof Activity || $m instanceof Setting || ($m->is_system ?? false) || ($m instanceof Role && $m->name === 'Owner') || ($m instanceof User && ($m->id === $u->id || ! RoleAssignments::canManageUser($u, $m)))) {
             return false;
         }
 

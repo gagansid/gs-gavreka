@@ -2,7 +2,9 @@
 
 namespace App\Models;
 
+use App\Services\MailRuntimeConfig;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Validation\ValidationException;
 
 /**
  * Configurable outbound email sender profile optionally linked to a staff User,
@@ -25,6 +27,16 @@ class MailSenderAccount extends BusinessModel
 
     protected static function booted(): void
     {
+        static::saving(function (self $account): void {
+            if ($account->use_custom_smtp && filled(trim((string) $account->smtp_host))) {
+                if (! MailRuntimeConfig::isValidSmtpEndpoint($account->smtp_host, $account->smtp_port)) {
+                    throw ValidationException::withMessages([
+                        'smtp_host' => __('security.smtp_endpoint_forbidden'),
+                    ]);
+                }
+            }
+        });
+
         static::saved(function (self $account): void {
             if ($account->is_default && $account->is_active && ! $account->trashed()) {
                 static::query()
@@ -55,7 +67,9 @@ class MailSenderAccount extends BusinessModel
 
     public function hasValidCustomSmtp(): bool
     {
-        return $this->use_custom_smtp && filled(trim((string) $this->smtp_host));
+        return $this->use_custom_smtp
+            && filled(trim((string) $this->smtp_host))
+            && MailRuntimeConfig::isValidSmtpEndpoint($this->smtp_host, $this->smtp_port);
     }
 
     public function displayLabel(): string

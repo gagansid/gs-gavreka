@@ -16,7 +16,7 @@ class PublicProfiles
     {
         $published = fn ($translations) => $translations->published()->where('locale', $locale);
 
-        return $users->where('is_active', true)->where(fn ($q) => $q
+        return $users->where('is_active', true)->notBuyer()->where(fn ($q) => $q
             ->whereHas('authoredPosts.translations', $published)
             ->orWhereHas('authoredProjects.translations', $published)
             ->orWhereHas('memberProjects.translations', $published));

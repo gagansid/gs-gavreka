@@ -29,6 +29,39 @@ final class RoleAssignments
         return $role->permissions->every(fn ($permission) => $actor->checkPermissionTo($permission->name));
     }
 
+    /**
+     * Prevents vertical/lateral privilege escalation when editing, deleting, or restoring User accounts:
+     * - Only an Owner can manage another Owner.
+     * - An actor cannot modify an internal user who holds any permission that the actor themselves lacks.
+     * - Managing a Buyer portal account (`client_portal.access`) requires `buyers.update` (or Owner).
+     */
+    public static function canManageUser(User $actor, User $target): bool
+    {
+        if ($target->hasRole(self::OWNER) && ! $actor->hasRole(self::OWNER)) {
+            return false;
+        }
+
+        if ($actor->id === $target->id) {
+            return true;
+        }
+
+        foreach ($target->getAllPermissions() as $permission) {
+            if ($permission->name === 'client_portal.access') {
+                if (! $actor->hasRole(self::OWNER) && ! $actor->checkPermissionTo('buyers.update')) {
+                    return false;
+                }
+
+                continue;
+            }
+
+            if (! $actor->checkPermissionTo($permission->name)) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
     /** @return array<int, string> names of roles whose membership the submitted state would change but the actor may not */
     public static function lockedChanges(?User $user, array $selected): array
     {

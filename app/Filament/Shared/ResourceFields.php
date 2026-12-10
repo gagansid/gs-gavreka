@@ -19,6 +19,7 @@ use App\Services\MediaLibrary;
 use App\Services\SiteSettings;
 use App\Support\Locales;
 use App\Support\Money;
+use App\Support\PublicImageSanitizer;
 use App\Support\UploadLimits;
 use App\Support\VideoEmbed;
 use Filament\Forms\Components\CheckboxList;
@@ -38,6 +39,8 @@ use Filament\Support\RawJs;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\HtmlString;
 use Illuminate\Support\Number;
+use Illuminate\Validation\Rules\Password;
+use Illuminate\Validation\ValidationException;
 
 use function Filament\Support\generate_icon_html;
 
@@ -64,14 +67,16 @@ class ResourceFields
         };
         $config = self::UPLOAD_VARIANTS[$variant];
 
+        $maxDimension = max(320, min(4096, (int) $settings->get('image_max_dimension', 1920)));
         $upload = FileUpload::make($key)
             ->label(__(self::UPLOAD_LABELS[$key] ?? 'admin.image'))
             ->image()->disk('public')->directory('images')->visibility('public')
             ->acceptedFileTypes($types)->maxSize($maxKb)
             ->imageResizeMode('contain')
-            ->imageResizeTargetWidth((string) $settings->get('image_max_dimension', 1920))
-            ->imageResizeTargetHeight((string) $settings->get('image_max_dimension', 1920))
+            ->imageResizeTargetWidth((string) $maxDimension)
+            ->imageResizeTargetHeight((string) $maxDimension)
             ->imageResizeUpscale(false)
+            ->saveUploadedFileUsing(static fn ($file): string => PublicImageSanitizer::store($file, 'images', 'public', $maxDimension))
             ->panelLayout($config['layout'])->panelAspectRatio($config['ratio'])
             ->placeholder(self::uploadPlaceholder($types, $maxKb, $variant))
             ->getUploadedFileUsing(static function (FileUpload $component, string $file, string|array|null $storedFileNames): ?array {
@@ -168,12 +173,18 @@ class ResourceFields
         $body = fn () => MarkdownEditor::make('body')->label(__('admin.body'))->columnSpanFull()
             ->fileAttachmentsDisk('public')->fileAttachmentsDirectory('attachments')
             ->fileAttachmentsAcceptedFileTypes(['image/jpeg', 'image/png', 'image/webp'])
-            ->fileAttachmentsMaxSize(UploadLimits::effectiveKb());
+            ->fileAttachmentsMaxSize(UploadLimits::effectiveKb())
+            ->saveUploadedFileAttachmentUsing(static fn ($file): string => PublicImageSanitizer::store(
+                $file,
+                'attachments',
+                'public',
+                max(320, min(4096, (int) app(SiteSettings::class)->get('image_max_dimension', 1920))),
+            ));
         $statusLabel = fn () => PublicationStatus::orderBy('sort_order')->get()->pluck('label', 'id');
 
         if (in_array($name, ['Post', 'Project'], true)) {
             $fields = [
-                Select::make('author_id')->label(__('admin.author'))->options(fn () => User::where('is_active', true)->orderBy('name')->pluck('name', 'id'))
+                Select::make('author_id')->label(__('admin.author'))->options(fn () => User::query()->internalStaff()->where('is_active', true)->orderBy('name')->pluck('name', 'id'))
                     ->default(fn () => auth()->id())->required()->searchable()
                     ->disabled(fn () => ! auth()->user()->can('users.update'))->dehydrated(),
                 Select::make('category_id')->label(__('admin.category'))->options(fn () => Category::where('type', strtolower($name))->get()->pluck('label', 'id')),
@@ -209,7 +220,29 @@ class ResourceFields
                         ->columns(1)->maxItems(MediaLibrary::GALLERY_MAX)->defaultItems(0)->reorderable(false)->addActionLabel(__('fields.add_gallery_alt'))
                         ->itemLabel(fn (array $state, $component) => __('fields.image_number', ['number' => array_search($state, array_values($component->getState() ?? []), true) + 1]))->columnSpanFull(),
                     TagsInput::make('technologies')->label(__('admin.technologies')),
-                    Select::make('members')->label(__('admin.members'))->relationship('members', 'name')->multiple()->preload()->searchable(),
+                    Select::make('members')->label(__('admin.members'))
+                        ->relationship('members', 'name', modifyQueryUsing: fn ($query) => $query->internalStaff()->where('is_active', true))
+                        ->multiple()->preload()->searchable()
+                        ->rule(fn () => function (string $attribute, mixed $value, \Closure $fail): void {
+                            $ids = array_values(array_filter(array_map('strval', (array) $value)));
+                            if ($ids === []) {
+                                return;
+                            }
+                            $hasBuyer = User::withTrashed()->whereIn('id', $ids)->get()->contains(fn (User $u): bool => $u->isBuyerAccount());
+                            if ($hasBuyer) {
+                                $fail(__('workflow.buyer_content_forbidden'));
+                            }
+                        })
+                        ->saveRelationshipsUsing(function (Model $record, ?array $state): void {
+                            $ids = array_values(array_filter(array_map('strval', $state ?? [])));
+                            $safeIds = $ids === []
+                                ? []
+                                : User::withTrashed()->notBuyer()->whereIn('id', $ids)->pluck('id')->map(fn ($id) => (string) $id)->all();
+                            if (count($safeIds) !== count(array_unique($ids))) {
+                                throw ValidationException::withMessages(['data.members' => __('workflow.buyer_content_forbidden')]);
+                            }
+                            $record->members()->sync($safeIds);
+                        }),
                 ]);
             }
             $translation = self::for($class.'Translation');
@@ -406,17 +439,29 @@ class ResourceFields
             ];
         }
         if ($name === 'User') {
+            $canManageTarget = fn (?Model $record): bool => ! ($record instanceof User)
+                || (auth()->user() instanceof User && RoleAssignments::canManageUser(auth()->user(), $record));
+
             return [
-                TextInput::make('name')->label(__('admin.name'))->required()->maxLength(150),
-                TextInput::make('email')->label(__('admin.email_address'))->email()->required()->unique(ignoreRecord: true)->maxLength(254)->prefixIcon(Heroicon::OutlinedEnvelope),
+                TextInput::make('name')->label(__('admin.name'))->required()->maxLength(150)
+                    ->disabled(fn (?Model $record): bool => ! $canManageTarget($record))
+                    ->dehydrated(fn (?Model $record): bool => $canManageTarget($record)),
+                TextInput::make('email')->label(__('admin.email_address'))->email()->required()->unique(ignoreRecord: true)->maxLength(254)->prefixIcon(Heroicon::OutlinedEnvelope)
+                    ->disabled(fn (?Model $record): bool => ! $canManageTarget($record))
+                    ->dehydrated(fn (?Model $record): bool => $canManageTarget($record)),
                 TextInput::make('phone')->label(__('admin.fields.phone'))->tel()->maxLength(32)->placeholder('+62 812 3456 7890')->prefixIcon(Heroicon::OutlinedDevicePhoneMobile)
+                    ->disabled(fn (?Model $record): bool => ! $canManageTarget($record))
+                    ->dehydrated(fn (?Model $record): bool => $canManageTarget($record))
                     ->rule(fn () => function (string $attribute, mixed $value, \Closure $fail): void {
                         if (filled($value) && User::normalizePhone((string) $value) === null) {
                             $fail(__('security.phone_invalid'));
                         }
                     }),
                 TextInput::make('password')->label(__('admin.password'))->password()->revealable()->autocomplete('new-password')->minLength(12)
-                    ->required(fn ($operation) => $operation === 'create')->dehydrated(fn ($state) => filled($state))
+                    ->rule(Password::default())
+                    ->disabled(fn (?Model $record): bool => ! $canManageTarget($record))
+                    ->required(fn ($operation) => $operation === 'create')
+                    ->dehydrated(fn ($state, ?Model $record): bool => filled($state) && $canManageTarget($record))
                     ->extraInputAttributes(['readonly' => true, 'x-on:focus' => '$el.removeAttribute(\'readonly\')', 'x-on:pointerdown' => '$el.removeAttribute(\'readonly\')', 'data-lpignore' => 'true', 'data-1p-ignore' => 'true'])
                     ->helperText(fn ($operation) => $operation === 'edit' ? __('fields.password_keep') : __('fields.password_rule')),
                 $locale(),
@@ -433,7 +478,9 @@ class ResourceFields
                         }
                     })
                     ->saveRelationshipsUsing(fn ($record, ?array $state) => RoleAssignments::sync($record, $state ?? [])),
-                Toggle::make('is_active')->label(__('admin.active'))->default(true)->disabled(fn ($record) => $record?->id === auth()->id()),
+                Toggle::make('is_active')->label(__('admin.active'))->default(true)
+                    ->disabled(fn (?Model $record): bool => $record?->id === auth()->id() || ! $canManageTarget($record))
+                    ->dehydrated(fn (?Model $record): bool => $canManageTarget($record)),
             ];
         }
         if ($name === 'Role') {
