@@ -3,6 +3,7 @@
 use App\Http\Controllers\Admin\VerifyEmailLinkController;
 use App\Http\Controllers\Client\ClientInvitationController;
 use App\Http\Controllers\ClientAttachmentController;
+use App\Http\Controllers\DocumentVerificationController;
 use App\Http\Controllers\PaymentDocumentController;
 use App\Http\Controllers\PaymentWebhookController;
 use App\Http\Controllers\Website\DiscoveryController;
@@ -101,6 +102,9 @@ if ($clientDomain !== null) {
 }
 
 $registerPublicRoutes = function (): void {
+    Route::get('/verify/document', DocumentVerificationController::class)
+        ->middleware('throttle:30,1')
+        ->name('documents.verify');
     Route::get('/robots.txt', [DiscoveryController::class, 'robots']);
     Route::get('/sitemap.xml', [DiscoveryController::class, 'sitemap'])->name('site.sitemap');
     Route::get('/', fn () => redirect(PlatformFeatures::cmsWebsite() ? '/'.Locales::default() : '/admin'));

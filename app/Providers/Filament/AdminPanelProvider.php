@@ -72,6 +72,7 @@ class AdminPanelProvider extends PanelProvider
             ->authenticatedRoutes(fn () => Route::redirect('/my-profile', $adminDomain !== null ? '/profile' : '/admin/profile'))
             ->renderHook(PanelsRenderHook::HEAD_END, fn () => view('filament.theme-variables'))
             ->renderHook(PanelsRenderHook::HEAD_END, fn () => view('filament.admin-assets'))
+            ->renderHook(PanelsRenderHook::CONTENT_START, fn () => view('filament.announcement-banner', ['surface' => 'admin']))
             ->renderHook(PanelsRenderHook::SIDEBAR_START, fn () => view('filament.sidebar-resize'))
             ->renderHook(PanelsRenderHook::SIDEBAR_NAV_START, fn () => view('filament.workspace'))
             ->renderHook(PanelsRenderHook::USER_MENU_BEFORE, fn () => view('filament.topbar-tools'))

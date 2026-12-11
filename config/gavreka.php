@@ -25,5 +25,18 @@ return [
         'mysqldump_binary' => (string) env('GAVREKA_MYSQLDUMP_BINARY', 'mysqldump'),
         'mysql_no_tablespaces' => (bool) env('GAVREKA_MYSQL_NO_TABLESPACES', true),
         'verify_sample_limit' => max(50, (int) env('GAVREKA_BACKUP_VERIFY_SAMPLE_LIMIT', 500)),
+        'offsite' => [
+            'enabled' => (bool) env('GAVREKA_OFFSITE_BACKUP_ENABLED', false),
+            'endpoint' => (string) env('GAVREKA_OFFSITE_BACKUP_ENDPOINT', ''),
+            'region' => (string) env('GAVREKA_OFFSITE_BACKUP_REGION', 'auto'),
+            'bucket' => (string) env('GAVREKA_OFFSITE_BACKUP_BUCKET', ''),
+            'prefix' => (string) env('GAVREKA_OFFSITE_BACKUP_PREFIX', 'backups'),
+            'access_key_id' => (string) env('GAVREKA_OFFSITE_BACKUP_ACCESS_KEY_ID', ''),
+            'secret_access_key' => (string) env('GAVREKA_OFFSITE_BACKUP_SECRET_ACCESS_KEY', ''),
+            'path_style' => (bool) env('GAVREKA_OFFSITE_BACKUP_PATH_STYLE', true),
+            'keep_count' => max(1, (int) env('GAVREKA_OFFSITE_BACKUP_KEEP_COUNT', 14)),
+            'include_recovery_key' => (bool) env('GAVREKA_OFFSITE_BACKUP_INCLUDE_RECOVERY_KEY', false),
+            'encryption_key' => env('GAVREKA_OFFSITE_BACKUP_ENCRYPTION_KEY') ?: null,
+        ],
     ],
 ];

@@ -185,6 +185,7 @@ return [
         'client_private' => 'Menyalin berkas privat proyek klien…',
         'manifest' => 'Menyusun manifest checksum & kunci pemulihan…',
         'verify' => 'Menjalankan uji pemulihan in-memory & dekripsi…',
+        'offsite_sync' => 'Mengenkripsi (AES-256-GCM) & mengunggah arsip ke cloud storage S3/R2…',
         'done' => 'Backup selesai & lolos verifikasi',
     ],
 

@@ -6,6 +6,7 @@ use App\Filament\Resources\MailSenderAccountResource;
 use App\Filament\Shared\Concerns\HasAdminNavigation;
 use App\Filament\Shared\Concerns\HasIconBreadcrumbs;
 use App\Filament\Shared\ResourceFields;
+use App\Filament\Shared\ResourceTable;
 use App\Jobs\Email\SendQueuedMailJob;
 use App\Jobs\WhatsApp\SendWhatsAppMessageJob;
 use App\Models\MailSenderAccount;
@@ -25,6 +26,7 @@ use App\Support\Seo;
 use App\Support\UploadLimits;
 use Filament\Actions\Action;
 use Filament\Forms\Components\ColorPicker;
+use Filament\Forms\Components\DateTimePicker;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
@@ -73,6 +75,10 @@ class SiteSettings extends Page implements HasForms
             'upload_max_kb', 'media_types', 'image_max_dimension', 'date_format', 'time_format',
             'seo_description_id', 'seo_description_en', 'share_image', 'search_indexing',
             'maintenance', 'client_portal_maintenance', 'maintenance_message_id', 'maintenance_message_en',
+            'announcement_enabled', 'announcement_tone', 'announcement_surfaces', 'announcement_dismissible',
+            'announcement_starts_at', 'announcement_ends_at',
+            'announcement_title_id', 'announcement_title_en', 'announcement_body_id', 'announcement_body_en',
+            'announcement_link_label_id', 'announcement_link_label_en', 'announcement_link_url',
             'trash_retention_days', 'audit_retention_days', 'analytics_retention_days', 'error_log_retention_days', 'queue_retention_days', 'technical_log_retention_days',
             'error_log_capture_404', 'error_log_email_alert',
             'client_project_code_prefix', 'client_invoice_prefix', 'client_receipt_prefix',
@@ -116,6 +122,10 @@ class SiteSettings extends Page implements HasForms
             'queue_retention_days' => 30,
             'technical_log_retention_days' => 90,
             'client_portal_maintenance' => false,
+            'announcement_enabled' => false,
+            'announcement_tone' => 'info',
+            'announcement_surfaces' => ['admin', 'client'],
+            'announcement_dismissible' => true,
             'queue_async_mail' => true,
             'mail_sender_strict' => false,
             'mail_sender_general' => 'default',
@@ -201,6 +211,47 @@ class SiteSettings extends Page implements HasForms
                     Toggle::make('client_portal_maintenance')->label(__('fields.client_portal_maintenance_mode'))->helperText(__('fields.client_portal_maintenance_help'))->default(false)->columnSpanFull(),
                     $text('maintenance_message_id', 500), $text('maintenance_message_en', 500),
                 ], 'heroicon-o-magnifying-glass'),
+                $section('announcement', [
+                    Toggle::make('announcement_enabled')->label(__('fields.announcement_enabled'))->default(false),
+                    Toggle::make('announcement_dismissible')->label(__('fields.announcement_dismissible'))->default(true),
+                    Select::make('announcement_tone')
+                        ->label(__('fields.announcement_tone'))
+                        ->options([
+                            'info' => __('fields.tones.info'),
+                            'warning' => __('fields.tones.warning'),
+                            'success' => __('fields.tones.success'),
+                        ])
+                        ->default('info'),
+                    Select::make('announcement_surfaces')
+                        ->label(__('fields.announcement_surfaces'))
+                        ->options([
+                            'admin' => __('fields.announcement_surface_admin'),
+                            'client' => __('fields.announcement_surface_client'),
+                        ])
+                        ->multiple()
+                        ->minItems(1)
+                        ->default(['admin', 'client']),
+                    DateTimePicker::make('announcement_starts_at')
+                        ->label(__('fields.announcement_starts_at'))
+                        ->timezone(fn (): string => ResourceTable::zone())
+                        ->seconds(false),
+                    DateTimePicker::make('announcement_ends_at')
+                        ->label(__('fields.announcement_ends_at'))
+                        ->timezone(fn (): string => ResourceTable::zone())
+                        ->seconds(false)
+                        ->afterOrEqual('announcement_starts_at'),
+                    $input('announcement_title_id')->maxLength(140),
+                    $input('announcement_title_en')->maxLength(140),
+                    $text('announcement_body_id', 600, 2),
+                    $text('announcement_body_en', 600, 2),
+                    $input('announcement_link_label_id')->maxLength(60),
+                    $input('announcement_link_label_en')->maxLength(60),
+                    $input('announcement_link_url')
+                        ->url()
+                        ->rules(['nullable', 'url:http,https'])
+                        ->prefixIcon('heroicon-o-link')
+                        ->columnSpanFull(),
+                ], 'heroicon-o-megaphone'),
                 $section('retention', [
                     TextInput::make('analytics_retention_days')->label(__('analytics.retention'))->numeric()->required()->minValue(1)->maxValue(3650)->default(90)->helperText(__('analytics.retention_help')),
                     TextInput::make('trash_retention_days')->label(__('fields.trash_retention_days'))->numeric()->minValue(0)->maxValue(3650)->helperText(__('fields.trash_retention_help')),

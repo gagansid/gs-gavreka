@@ -185,6 +185,7 @@ return [
         'client_private' => 'Copying private client project files…',
         'manifest' => 'Writing checksum manifest & recovery key…',
         'verify' => 'Running in-memory restore & decryption drill…',
+        'offsite_sync' => 'Encrypting (AES-256-GCM) & uploading archive to S3/R2 cloud storage…',
         'done' => 'Backup completed & verified',
     ],
 

@@ -4597,3 +4597,25 @@ html.gv-confirm-open{overflow:hidden}
 .gv-session-event-left{display:flex;flex-wrap:wrap;align-items:center;gap:8px;min-width:0}
 .gv-session-event-detail{font-size:12.5px;color:var(--text-secondary);word-break:break-word}
 .gv-session-event-time{font-size:12px;color:var(--text-muted);font-variant-numeric:tabular-nums;white-space:nowrap}
+
+/* ===== Scheduled In-App System Announcement Banner ========================================== */
+.gv-announcement{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin:0 0 16px;padding:11px 14px;border-radius:var(--radius-lg,8px);border:1px solid var(--border-color);border-left-width:3px;background:var(--bg-surface);color:var(--text);box-shadow:var(--shadow)}
+.gv-announcement-info{border-left-color:var(--primary);background:color-mix(in srgb,var(--primary) 7%,var(--bg-surface))}
+.gv-announcement-warning{border-left-color:#d97706;background:color-mix(in srgb,#d97706 8%,var(--bg-surface))}
+.gv-announcement-success{border-left-color:#16a34a;background:color-mix(in srgb,#16a34a 8%,var(--bg-surface))}
+.gv-announcement-main{display:flex;align-items:flex-start;gap:10px;min-width:0;flex:1}
+.gv-announcement-icon{display:inline-flex;align-items:center;justify-content:center;width:20px;height:20px;margin-top:1px;flex:none}
+.gv-announcement-icon svg{width:18px;height:18px}
+.gv-announcement-info .gv-announcement-icon{color:var(--primary)}
+.gv-announcement-warning .gv-announcement-icon{color:#d97706}
+.dark .gv-announcement-warning .gv-announcement-icon{color:#fbbf24}
+.gv-announcement-success .gv-announcement-icon{color:#16a34a}
+.dark .gv-announcement-success .gv-announcement-icon{color:#4ade80}
+.gv-announcement-copy{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 10px;font-size:13px;line-height:1.5;min-width:0}
+.gv-announcement-title{font-weight:700;color:var(--text)}
+.gv-announcement-body{color:var(--text-secondary)}
+.gv-announcement-link{font-weight:600;color:var(--primary);text-decoration:underline;text-underline-offset:2px;white-space:nowrap}
+.gv-announcement-close{display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;padding:0;border:0;border-radius:var(--radius-sm,4px);background:transparent;color:var(--text-muted);cursor:pointer;flex:none}
+.gv-announcement-close:hover{background:var(--bg-surface-secondary);color:var(--text)}
+.gv-announcement-close:focus-visible{outline:2px solid var(--primary);outline-offset:2px}
+.gv-announcement-close svg{width:16px;height:16px}

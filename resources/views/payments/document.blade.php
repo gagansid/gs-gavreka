@@ -15,6 +15,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="robots" content="noindex, nofollow">
     <title>{{ $docTitle }} {{ $docNumber }} — {{ $billingCompanyName }}</title>
+    <link rel="stylesheet" href="{{ asset('fonts/local-fonts.css') }}">
     <style>
         @page {
             size: A4;
@@ -512,6 +513,18 @@
 
         @if (filled($billingFooterNote))
             <aside class="footer-note">{{ $billingFooterNote }}</aside>
+        @endif
+
+        @if (! empty($verificationQrSvg))
+            <div style="margin-top: 20px; display: flex; justify-content: flex-end;">
+                <div style="display: flex; align-items: center; gap: 12px; padding: 10px 12px; border: 1px solid var(--border); border-radius: 8px; background: var(--subtle); max-width: 280px;">
+                    <div style="width: 68px; height: 68px; flex: none; background: #fff; padding: 3px; border-radius: 4px; border: 1px solid var(--border);" aria-hidden="true">{!! $verificationQrSvg !!}</div>
+                    <div style="font-size: 11.5px; line-height: 1.4; color: var(--muted);">
+                        <strong style="display: block; color: var(--ink); font-size: 12px; margin-bottom: 2px;">{{ __('documents.qr_verified_heading') }}</strong>
+                        <span>{{ __('documents.qr_scan_caption') }}</span>
+                    </div>
+                </div>
+            </div>
         @endif
 
         <footer class="doc-foot">

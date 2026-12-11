@@ -12,6 +12,7 @@ use App\Services\SiteSettings;
 use App\Support\LegalPages;
 use App\Support\Locales;
 use App\Support\Money;
+use App\Support\PrintableDocument;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Gate;
@@ -119,6 +120,18 @@ class PaymentDocumentController extends Controller
         $billingCompanyName = trim((string) ($settings->get('client_billing_company_name') ?? ''));
         $logoPath = trim((string) ($settings->get('logo') ?? ''));
 
+        $docKindLabel = $type === 'receipt' ? __('client.doc_receipt_title') : __('client.doc_invoice_title');
+        $docNumValue = $type === 'receipt' ? (string) $term->receipt_number : (string) $term->invoice_number;
+        $issuedDisplay = $term->issued_at?->timezone($zone)->translatedFormat($dateFormat) ?? now('UTC')->timezone($zone)->translatedFormat($dateFormat);
+        $resolvedCompany = $billingCompanyName !== '' ? $billingCompanyName : $siteName;
+        $verificationUrl = PrintableDocument::signedVerificationUrl(
+            kind: $docKindLabel,
+            number: $docNumValue,
+            issuedDate: $issuedDisplay,
+            issuer: $resolvedCompany,
+            status: strtoupper($term->statusCode()),
+        );
+
         return response()
             ->view('payments.document', [
                 'type' => $type,
@@ -135,7 +148,7 @@ class PaymentDocumentController extends Controller
                 'buyerUser' => $project->buyerProfile?->user,
                 'manualGateways' => $manualGateways,
                 'siteName' => $siteName,
-                'billingCompanyName' => $billingCompanyName !== '' ? $billingCompanyName : $siteName,
+                'billingCompanyName' => $resolvedCompany,
                 'billingAddress' => trim((string) ($settings->get('client_billing_address') ?? '')),
                 'billingPhone' => trim((string) ($settings->get('client_billing_phone') ?? '')),
                 'billingTaxId' => trim((string) ($settings->get('client_billing_tax_id') ?? '')),
@@ -150,6 +163,7 @@ class PaymentDocumentController extends Controller
                 'dateTimeFormat' => $dateTimeFormat,
                 'idUrl' => route($routeName, ['term' => $term->id, 'lang' => 'id']),
                 'enUrl' => route($routeName, ['term' => $term->id, 'lang' => 'en']),
+                'verificationQrSvg' => PrintableDocument::qrSvg($verificationUrl),
             ])
             ->header('X-Robots-Tag', 'noindex, nofollow, noarchive')
             ->header('Cache-Control', 'private, no-store, max-age=0');

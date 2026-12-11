@@ -13,7 +13,7 @@ use Illuminate\Validation\ValidationException;
 class PageTranslation extends BusinessModel
 {
     /** Public paths owned by other routes; a page slug can never take them. */
-    public const RESERVED_SLUGS = ['admin', 'authors', 'blog', 'client', 'contact', 'feed', 'livewire', 'preview', 'projects', 'robots', 'search', 'sitemap', 'storage', 'tags', 'up', 'webhooks'];
+    public const RESERVED_SLUGS = ['admin', 'authors', 'blog', 'client', 'contact', 'feed', 'livewire', 'preview', 'projects', 'robots', 'search', 'sitemap', 'storage', 'tags', 'up', 'verify', 'webhooks'];
 
     public bool $resettingForRestore = false;
 

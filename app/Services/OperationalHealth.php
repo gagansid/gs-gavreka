@@ -167,6 +167,15 @@ class OperationalHealth
         }, $reports)) : null;
         $check('backup', $latest && time() - $latest <= 86400 ? 'ok' : 'warn', ['last_verified_at' => $latest ? gmdate('c', $latest) : null]);
 
+        if ((bool) config('gavreka.backup.offsite.enabled', false)) {
+            $offsiteState = storage_path('app/operations/offsite-backup.json');
+            $offsiteData = is_file($offsiteState) ? json_decode((string) file_get_contents($offsiteState), true) : null;
+            $syncedTs = is_array($offsiteData) ? (strtotime((string) ($offsiteData['synced_at'] ?? '')) ?: null) : null;
+            $check('offsite_backup', $syncedTs && (time() - $syncedTs <= 86400) ? 'ok' : 'warn', [
+                'last_synced_at' => $syncedTs ? gmdate('c', $syncedTs) : null,
+            ]);
+        }
+
         return ['checked_at' => now()->toIso8601String(), 'environment' => app()->environment(), 'checks' => $checks];
     }
 }

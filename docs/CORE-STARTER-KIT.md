@@ -174,6 +174,43 @@ public static function workflowTransitionsMap(): array
 - **Perangkat Aktif & Riwayat Login:** Halaman `Profil & Keamanan` di `/admin` dan `/client` menampilkan daftar perangkat aktif (`ActiveSessionManager`, menggunakan token HMAC sehingga ID cookie `sessions.id` tidak pernah diekspos ke HTML/Livewire), aksi *Putuskan* per perangkat, *Keluar dari Perangkat Lain* (merotasi `remember_token`), riwayat login/gagal login ber-throttle (`AuthSecuritySubscriber`), serta aksi *Cabut Semua Sesi* pada daftar `Pengguna`.
 - **Self-Hosted Webfonts:** `public/fonts/local-fonts.css` dan `NonBlockingFontProvider` menyajikan WOFF2 variabel lokal tanpa pemanggilan ke `fonts.googleapis.com` maupun `fonts.bunny.net` (100% siap jaringan intranet tertutup).
 
+### F. Cetak Dokumen A4 Korporat & Verifikasi QR (`PrintableDocument`)
+
+Untuk mencetak dokumen bisnis apa pun (*Purchase Order, Surat Jalan, Penawaran/Quotation, SPK, BAST, Kwitansi*) lengkap dengan kop badan usaha dari `SiteSettings`, kolom tanda tangan, dan kode QR SVG terverifikasi tanda tangan kriptografis HMAC (`/verify/document`):
+
+```php
+use App\Support\PrintableDocument;
+
+return PrintableDocument::make('Purchase Order', 'NERP/PO/XII/2026/0009')
+    ->stamp('APPROVED', 'success')
+    ->recipient('Kepada Vendor', 'PT Mitra Teknologi', ['Jl. Sudirman Kav. 10, Jakarta'])
+    ->metadata('Rincian PO', ['Tanggal Terbit' => '11 Des 2026', 'Gudang' => 'Utama'])
+    ->table(
+        columns: [
+            ['key' => 'item', 'label' => 'Uraian', 'align' => 'left'],
+            ['key' => 'qty', 'label' => 'Qty', 'align' => 'right'],
+            ['key' => 'total', 'label' => 'Jumlah', 'align' => 'right'],
+        ],
+        rows: [
+            ['item' => ['title' => 'Server Rack 2U', 'subtitle' => 'Garansi 3 tahun'], 'qty' => '2', 'total' => 'Rp 48.000.000'],
+        ],
+        totals: [
+            ['label' => 'Total PO', 'value' => 'Rp 48.000.000', 'emphasis' => true],
+        ],
+    )
+    ->signatures([
+        ['role' => 'Dibuat Oleh', 'name' => 'Budi Santoso', 'title' => 'Procurement'],
+        ['role' => 'Disetujui Oleh', 'name' => 'Siti Rahma', 'title' => 'Finance'],
+    ])
+    ->withSignedVerification('11 Des 2026', 'APPROVED')
+    ->toResponse();
+```
+
+### G. System Announcement Banner & Sinkronisasi Backup S3/Cloudflare R2
+
+- **Banner Pengumuman Internal Terjadwal (`App\Services\SystemAnnouncement`):** Dikelola langsung dari **Pengaturan → Pengumuman sistem terjadwal** (`settings.general.update`), mendukung pemilihan panel (`/admin` dan/atau `/client`), jendela waktu mulai/berakhir UTC, konten bilingual, tautan aksi tervalidasi, serta tombol tutup per pengumuman di browser.
+- **Replikasi Backup Terenkripsi ke S3 / Cloudflare R2 (`OffsiteBackupReplicator`):** Setel `GAVREKA_OFFSITE_BACKUP_ENABLED=true` beserta kredensial bucket HTTPS di `.env` (atau jalankan `php artisan core:backup --offsite`). Hanya bundel lokal yang sudah lolos uji pemulihan yang diarsipkan (tanpa menyertakan `recovery.json` dan `.env`), dienkripsi chunked **`AES-256-GCM`** di sisi server sebelum diunggah dengan AWS Signature V4, dirotasi sesuai `GAVREKA_OFFSITE_BACKUP_KEEP_COUNT`, dan dipantau di `OperationalHealth` (`offsite_backup`).
+
 ---
 
 ## 5. Referensi Perintah Operasional `core:*`
