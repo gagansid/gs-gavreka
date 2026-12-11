@@ -4579,3 +4579,21 @@ html.gv-confirm-open{overflow:hidden}
 @keyframes gv-confirm-pop{from{opacity:0;transform:scale(.96) translateY(4px)}to{opacity:1;transform:scale(1) translateY(0)}}
 @keyframes gv-confirm-shake{0%,100%{transform:translateX(0)}20%,60%{transform:translateX(-6px)}40%,80%{transform:translateX(6px)}}
 @media (prefers-reduced-motion:reduce){.gv-confirm-backdrop,.gv-confirm-dialog,.gv-confirm-dialog.gv-confirm-shake{animation:none}}
+
+/* ===== Active Sessions & Login Security Activity ============================================ */
+.gv-sessions-card .fi-section-content>.fi-sc{gap:14px}
+.gv-sessions-panel{display:grid;gap:16px}
+.gv-sessions-list{display:grid;gap:10px}
+.gv-session-row{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px}
+.gv-session-main{display:flex;align-items:flex-start;gap:10px;min-width:0;flex:1}
+.gv-session-device-icon{display:inline-flex;align-items:center;justify-content:center;width:32px;height:32px;border-radius:var(--radius);border:1px solid var(--border-color);background:var(--bg-surface);flex:none}
+.gv-session-meta{display:grid;gap:3px;min-width:0}
+.gv-session-title-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.gv-session-actions{flex:none}
+.gv-sessions-history{display:grid;gap:8px;padding-top:14px;border-top:1px solid var(--border-color-light)}
+.gv-sessions-subheading{margin:0;font-size:12px;font-weight:600;letter-spacing:.02em;text-transform:uppercase;color:var(--text-muted)}
+.gv-sessions-events{display:grid;gap:6px}
+.gv-session-event-row{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 12px;padding:8px 10px;border:1px solid var(--border-color-light);border-radius:var(--radius);background:var(--bg-surface-secondary)}
+.gv-session-event-left{display:flex;flex-wrap:wrap;align-items:center;gap:8px;min-width:0}
+.gv-session-event-detail{font-size:12.5px;color:var(--text-secondary);word-break:break-word}
+.gv-session-event-time{font-size:12px;color:var(--text-muted);font-variant-numeric:tabular-nums;white-space:nowrap}

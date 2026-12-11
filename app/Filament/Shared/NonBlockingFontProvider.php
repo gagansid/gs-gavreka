@@ -7,20 +7,19 @@ use Illuminate\Contracts\Support\Htmlable;
 use Illuminate\Support\HtmlString;
 
 /**
- * Loads web fonts from Bunny Fonts without blocking first paint on hard reload.
- * Eliminates the brief white-screen stall when external font CSS takes longer than local assets.
+ * Serves self-hosted local WOFF2 variable fonts without third-party CDN calls or render-blocking stalls.
+ * Safe for air-gapped intranet deployments and eliminates visitor/staff IP disclosure to external font CDNs.
  */
 class NonBlockingFontProvider implements FontProvider
 {
     public function getHtml(string $family, ?string $url = null): Htmlable
     {
-        $slug = (string) str($family)->replace(' ', '-')->lower()->kebab();
-        $href = e($url ?? "https://fonts.bunny.net/css?family={$slug}:400,500,600,700&display=swap");
+        $href = e($url ?? asset('fonts/local-fonts.css'));
+        $woff2 = e(asset('fonts/filament/filament/inter/inter-latin-wght-normal-DIHYUR35.woff2'));
 
         return new HtmlString(
-            "<link rel=\"preconnect\" href=\"https://fonts.bunny.net\" crossorigin />\n"
-            ."<link rel=\"preload\" as=\"style\" href=\"{$href}\" onload=\"this.onload=null;this.rel='stylesheet'\" />\n"
-            ."<noscript><link rel=\"stylesheet\" href=\"{$href}\" /></noscript>"
+            "<link rel=\"preload\" href=\"{$woff2}\" as=\"font\" type=\"font/woff2\" crossorigin />\n"
+            ."<link rel=\"stylesheet\" href=\"{$href}\" />"
         );
     }
 }

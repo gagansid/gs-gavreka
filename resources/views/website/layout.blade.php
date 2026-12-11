@@ -21,9 +21,8 @@
 @foreach($alternates as $language => $href)<link rel="alternate" hreflang="{{ $language }}" href="{{ $href }}">@endforeach
 <script type="application/ld+json">{!! \App\Support\Seo::json(\App\Support\Seo::organization()) !!}</script>
 @if(!empty($seoMeta['json_ld']))<script type="application/ld+json">{!! \App\Support\Seo::json($seoMeta['json_ld']) !!}</script>@endif
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Montserrat:wght@600;700&display=swap" rel="stylesheet">
+<link rel="preload" href="{{ asset('fonts/filament/filament/inter/inter-latin-wght-normal-DIHYUR35.woff2') }}" as="font" type="font/woff2" crossorigin>
+<link href="{{ asset('fonts/local-fonts.css') }}" rel="stylesheet">
 @vite(['resources/css/app.css', 'resources/js/app.js'])
 <style>:root{--brand:{{ \App\Support\Color::publicBrand($site->get('public_primary_color')) }};}</style>
 </head>

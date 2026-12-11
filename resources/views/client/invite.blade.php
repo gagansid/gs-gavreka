@@ -6,8 +6,7 @@
     <meta name="robots" content="noindex, nofollow">
     <title>{{ __('client.invite_page_title') }} — {{ \App\Support\Brand::name() }}</title>
     <link rel="icon" href="{{ $faviconUrl }}">
-    <link rel="preconnect" href="https://fonts.bunny.net">
-    <link href="https://fonts.bunny.net/css?family=plus-jakarta-sans:400,500,600,700,800&display=swap" rel="stylesheet">
+    <link href="{{ asset('fonts/local-fonts.css') }}" rel="stylesheet">
     @vite(['resources/css/filament/admin/theme.css', 'resources/js/admin.js'])
     @include('filament.theme-variables')
 </head>

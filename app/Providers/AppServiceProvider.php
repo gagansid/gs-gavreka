@@ -4,6 +4,7 @@ namespace App\Providers;
 
 use App\Filament\Shared\AdminDefaults;
 use App\Filament\Shared\Icons;
+use App\Listeners\AuthSecuritySubscriber;
 use App\Models\BusinessModel;
 use App\Models\BuyerProfile;
 use App\Models\ClientInvitation;
@@ -124,6 +125,7 @@ class AppServiceProvider extends ServiceProvider
         Event::listen(JobProcessed::class, fn (JobProcessed $event) => app(QueueTracker::class)->handleJobProcessed($event));
         Event::listen(JobExceptionOccurred::class, fn (JobExceptionOccurred $event) => app(QueueTracker::class)->handleJobExceptionOccurred($event));
         Event::listen(JobFailed::class, fn (JobFailed $event) => app(QueueTracker::class)->handleJobFailed($event));
+        Event::subscribe(AuthSecuritySubscriber::class);
 
         Event::listen(MessageLogged::class, function (MessageLogged $event): void {
             if (ErrorRecorder::isRecording()) {

@@ -3,6 +3,7 @@
 namespace App\Filament\Pages\Auth;
 
 use App\Filament\Shared\Concerns\HasIconBreadcrumbs;
+use App\Filament\Shared\Concerns\ManagesActiveSessions;
 use App\Filament\Shared\ResourceFields;
 use App\Filament\Shared\ResourceTable;
 use App\Models\User;
@@ -38,6 +39,7 @@ use Illuminate\Validation\ValidationException;
 class AccountSecurity extends EditProfile
 {
     use HasIconBreadcrumbs;
+    use ManagesActiveSessions;
 
     protected static string|\BackedEnum|null $navigationIcon = 'heroicon-o-user-circle';
 
@@ -229,7 +231,12 @@ class AccountSecurity extends EditProfile
             Grid::make(['default' => 1, 'xl' => 3])
                 ->extraAttributes(['class' => 'gv-security-grid'])
                 ->schema([
-                    $this->getFormContentComponent()->columnSpan(['default' => 1, 'xl' => 2]),
+                    Group::make([
+                        $this->getFormContentComponent(),
+                        $this->getActiveSessionsContentComponent(),
+                    ])
+                        ->extraAttributes(['class' => 'gv-stack'])
+                        ->columnSpan(['default' => 1, 'xl' => 2]),
                     Group::make(array_values(array_filter([
                         View::make('filament.account-security-summary')
                             ->viewData(fn (): array => $this->securitySummary()),

@@ -307,6 +307,25 @@ class Retention
             }
         }
 
+        // Clean up any orphaned temporary private CSV import files older than 24 hours.
+        $importDir = storage_path('app/private/imports');
+        if (is_dir($importDir) && ! is_link($importDir)) {
+            $staleImportCutoff = now('UTC')->subHours(24)->getTimestamp();
+            $staleFiles = 0;
+            foreach (glob($importDir.'/*.csv') ?: [] as $csvPath) {
+                if (is_file($csvPath) && ! is_link($csvPath) && (int) @filemtime($csvPath) < $staleImportCutoff) {
+                    $staleFiles++;
+                    if ($execute && @unlink($csvPath)) {
+                        $result['deleted']++;
+                    }
+                }
+            }
+            if ($staleFiles > 0) {
+                $result['candidates'] += $staleFiles;
+                $result['tables']['private_import_staging_files'] = $staleFiles;
+            }
+        }
+
         return $result;
     }
 

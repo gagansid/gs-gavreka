@@ -6,7 +6,7 @@
     <meta name="robots" content="noindex, nofollow">
     <title>{{ $status }} — {{ __('errors.'.$key.'.0') }} — {{ $brandName }}</title>
     <link rel="icon" href="/brand/favicon.svg" type="image/svg+xml">
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Montserrat:wght@600;700&display=swap" rel="stylesheet">
+    <link href="/fonts/local-fonts.css" rel="stylesheet">
     <style>@include('errors.styles')</style>
 </head>
 <body>

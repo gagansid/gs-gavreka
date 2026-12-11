@@ -2,7 +2,7 @@
 
 namespace App\Services\Payments\Drivers;
 
-use App\Models\ClientPaymentTerm;
+use App\Contracts\Payable;
 use App\Models\ClientPaymentTransaction;
 use App\Models\PaymentGateway;
 use Illuminate\Http\Request;
@@ -185,7 +185,7 @@ class TripayDriver extends AbstractPaymentDriver
 
     public function createCheckout(
         PaymentGateway $gateway,
-        ClientPaymentTerm $term,
+        Payable $payable,
         ClientPaymentTransaction $tx,
         array $urls,
     ): array {
@@ -195,8 +195,6 @@ class TripayDriver extends AbstractPaymentDriver
         $privateKey = (string) ($creds['server_key'] ?? '');
         $endpoint = $this->endpoints()[$tx->mode] ?? self::SANDBOX_CREATE_URL;
 
-        $project = $term->project;
-        $buyerUser = $project?->buyerProfile?->user;
         $channels = (array) ($gateway->enabled_channels ?? []);
         $method = match ($channels[0] ?? 'qris') {
             'va' => 'BRIVA',
@@ -212,12 +210,12 @@ class TripayDriver extends AbstractPaymentDriver
             'method' => $method,
             'merchant_ref' => $tx->order_id,
             'amount' => $amount,
-            'customer_name' => $buyerUser?->name ?: 'Client',
-            'customer_email' => $buyerUser?->email ?: 'client@example.com',
-            'customer_phone' => $project?->buyerProfile?->phone ?: '081234567890',
+            'customer_name' => $payable->getPayableCustomerName() ?: 'Client',
+            'customer_email' => $payable->getPayableCustomerEmail() ?: 'client@example.com',
+            'customer_phone' => $payable->getPayableCustomerPhone() ?: '081234567890',
             'order_items' => [[
-                'sku' => $term->invoice_number,
-                'name' => $term->title,
+                'sku' => $payable->getPayableReference(),
+                'name' => $payable->getPayableTitle(),
                 'price' => $amount,
                 'quantity' => 1,
             ]],

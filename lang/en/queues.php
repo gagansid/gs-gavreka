@@ -219,6 +219,7 @@ return [
         'payment_due_reminder' => 'Payment Due Reminder for :invoice',
         'payment_reconcile_overdue' => 'Payment Transaction & Overdue Reconciliation',
         'operational_health' => 'System Operational Health Check',
+        'csv_import' => 'CSV Import :module (:file)',
     ],
 
     'event_types' => [
@@ -264,4 +265,29 @@ return [
     'events_desc' => 'Showing :shown of :stored recorded timeline events.',
     'events_empty' => 'No timeline steps recorded for this job yet.',
     'notify_failed_title' => ':channel job failed (:code)',
+
+    'csv' => [
+        'export_action' => 'Export CSV',
+        'import_action' => 'Import CSV',
+        'import_modal_heading' => 'Import CSV Data — :module',
+        'import_modal_desc' => 'Upload a UTF-8 CSV file (comma or semicolon separated). Required columns: :columns.',
+        'import_submit' => 'Start Import',
+        'download_template' => 'Download CSV Template',
+        'file_label' => 'CSV File',
+        'file_help' => '.csv format up to 5 MB (max 5,000 rows per run). Processed via System Queue.',
+        'file_unreadable' => 'The CSV file could not be read.',
+        'file_empty' => 'The CSV file is empty or missing a header row.',
+        'file_too_large' => 'The CSV file exceeds the :max_mb MB limit.',
+        'binary_rejected' => 'The file was rejected because it contains invalid binary bytes.',
+        'too_many_columns' => 'The CSV file exceeds the maximum allowed column count (:max columns).',
+        'too_many_rows' => 'The CSV file exceeds the maximum of :max rows per import.',
+        'missing_columns' => 'Missing required CSV columns: :columns.',
+        'step_parsing' => 'Validating CSV headers and file structure…',
+        'step_importing' => 'Importing row :current of :total…',
+        'step_done' => 'Import finished (:imported imported, :failed failed)',
+        'queued_notice_title' => 'CSV import queued',
+        'queued_notice_body' => 'Track live progress under System → Queues (:code).',
+        'notify_done_title' => 'CSV import for :module finished',
+        'notify_done_body' => ':imported row(s) imported, :failed row(s) skipped or failed.',
+    ],
 ];

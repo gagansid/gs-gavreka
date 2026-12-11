@@ -3,6 +3,7 @@
 namespace App\Filament\Client\Pages;
 
 use App\Filament\Shared\Concerns\HasIconBreadcrumbs;
+use App\Filament\Shared\Concerns\ManagesActiveSessions;
 use App\Filament\Shared\ResourceFields;
 use App\Models\BuyerProfile;
 use App\Models\User;
@@ -30,6 +31,7 @@ use Illuminate\Contracts\Support\Htmlable;
 class ClientProfile extends EditProfile
 {
     use HasIconBreadcrumbs;
+    use ManagesActiveSessions;
 
     protected static string|\BackedEnum|null $navigationIcon = Heroicon::OutlinedUserCircle;
 
@@ -241,7 +243,12 @@ class ClientProfile extends EditProfile
             Grid::make(['default' => 1, 'xl' => 3])
                 ->extraAttributes(['class' => 'gv-security-grid'])
                 ->schema([
-                    $this->getFormContentComponent()->columnSpan(['default' => 1, 'xl' => 2]),
+                    Group::make([
+                        $this->getFormContentComponent(),
+                        $this->getActiveSessionsContentComponent(),
+                    ])
+                        ->extraAttributes(['class' => 'gv-stack'])
+                        ->columnSpan(['default' => 1, 'xl' => 2]),
                     Group::make(array_values(array_filter([
                         View::make('filament.client.profile-summary')
                             ->viewData(fn (): array => $this->profileSummary()),

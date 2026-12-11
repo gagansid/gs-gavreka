@@ -2,7 +2,7 @@
 
 namespace App\Services\Payments\Drivers;
 
-use App\Models\ClientPaymentTerm;
+use App\Contracts\Payable;
 use App\Models\ClientPaymentTransaction;
 use App\Models\PaymentGateway;
 use Illuminate\Http\Request;
@@ -191,14 +191,12 @@ class XenditDriver extends AbstractPaymentDriver
 
     public function createCheckout(
         PaymentGateway $gateway,
-        ClientPaymentTerm $term,
+        Payable $payable,
         ClientPaymentTransaction $tx,
         array $urls,
     ): array {
         $creds = $gateway->credentialsFor($tx->mode);
         $serverKey = (string) ($creds['server_key'] ?? '');
-        $project = $term->project;
-        $buyerUser = $project?->buyerProfile?->user;
 
         $apiAmount = $tx->currency === 'USD'
             ? round($tx->amount / 100, 2)
@@ -208,8 +206,8 @@ class XenditDriver extends AbstractPaymentDriver
             'external_id' => $tx->order_id,
             'amount' => $apiAmount,
             'currency' => $tx->currency,
-            'description' => $term->invoice_number.' — '.$term->title,
-            'payer_email' => $buyerUser?->email,
+            'description' => $payable->getPayableReference().' — '.$payable->getPayableTitle(),
+            'payer_email' => $payable->getPayableCustomerEmail(),
             'success_redirect_url' => $urls['return_url'],
             'failure_redirect_url' => $urls['return_url'],
             'invoice_duration' => 86400,

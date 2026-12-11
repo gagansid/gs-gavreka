@@ -2,7 +2,7 @@
 
 namespace App\Services\Payments\Drivers;
 
-use App\Models\ClientPaymentTerm;
+use App\Contracts\Payable;
 use App\Models\ClientPaymentTransaction;
 use App\Models\PaymentGateway;
 use Illuminate\Http\Request;
@@ -189,7 +189,7 @@ class DuitkuDriver extends AbstractPaymentDriver
 
     public function createCheckout(
         PaymentGateway $gateway,
-        ClientPaymentTerm $term,
+        Payable $payable,
         ClientPaymentTransaction $tx,
         array $urls,
     ): array {
@@ -198,8 +198,6 @@ class DuitkuDriver extends AbstractPaymentDriver
         $apiKey = (string) ($creds['server_key'] ?? '');
         $endpoint = $this->endpoints()[$tx->mode] ?? self::SANDBOX_INQUIRY_URL;
 
-        $project = $term->project;
-        $buyerUser = $project?->buyerProfile?->user;
         $channels = (array) ($gateway->enabled_channels ?? []);
         $paymentMethod = match ($channels[0] ?? 'qris') {
             'va' => 'I1',
@@ -216,9 +214,9 @@ class DuitkuDriver extends AbstractPaymentDriver
             'paymentAmount' => $amount,
             'paymentMethod' => $paymentMethod,
             'merchantOrderId' => $tx->order_id,
-            'productDetails' => $term->invoice_number.' - '.$term->title,
-            'email' => $buyerUser?->email ?: 'client@example.com',
-            'customerVaName' => $buyerUser?->name ?: 'Client',
+            'productDetails' => $payable->getPayableReference().' - '.$payable->getPayableTitle(),
+            'email' => $payable->getPayableCustomerEmail() ?: 'client@example.com',
+            'customerVaName' => $payable->getPayableCustomerName() ?: 'Client',
             'callbackUrl' => $urls['webhook_url'],
             'returnUrl' => $urls['return_url'],
             'expiryPeriod' => 1440,

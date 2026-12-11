@@ -2,12 +2,13 @@
 
 namespace App\Models;
 
+use App\Contracts\Payable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Validation\ValidationException;
 
-class ClientPaymentTerm extends BusinessModel
+class ClientPaymentTerm extends BusinessModel implements Payable
 {
     public const PAID_MODE_PRODUCTION = 'production';
 
@@ -212,5 +213,45 @@ class ClientPaymentTerm extends BusinessModel
         }
 
         return $this->transactions()->first();
+    }
+
+    public function getPayableKey(): string
+    {
+        return (string) $this->getKey();
+    }
+
+    public function getPayableReference(): string
+    {
+        return (string) $this->invoice_number;
+    }
+
+    public function getPayableTitle(): string
+    {
+        return (string) $this->title;
+    }
+
+    public function getPayableAmount(): int
+    {
+        return (int) $this->amount;
+    }
+
+    public function getPayableCurrency(): string
+    {
+        return (string) ($this->currency ?: 'IDR');
+    }
+
+    public function getPayableCustomerName(): string
+    {
+        return (string) ($this->project?->buyerProfile?->user?->name ?: 'Client');
+    }
+
+    public function getPayableCustomerEmail(): ?string
+    {
+        return $this->project?->buyerProfile?->user?->email;
+    }
+
+    public function getPayableCustomerPhone(): ?string
+    {
+        return $this->project?->buyerProfile?->phone ?: $this->project?->buyerProfile?->user?->phone;
     }
 }

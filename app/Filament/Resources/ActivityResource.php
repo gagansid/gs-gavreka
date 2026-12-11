@@ -53,6 +53,17 @@ class ActivityResource extends Resource
         'technical_logs_pruned',
         'payment_reminder_sent',
         'finance_report_exported',
+        'auth_login',
+        'auth_logout',
+        'auth_failed',
+        'auth_lockout',
+        'session_revoked',
+        'sessions_revoked_others',
+        'user_sessions_revoked',
+        'workflow_transitioned',
+        'csv_exported',
+        'csv_import_queued',
+        'csv_import_completed',
     ];
 
     public static function getModelLabel(): string
@@ -85,10 +96,10 @@ class ActivityResource extends Resource
     public static function eventTone(?string $event): string
     {
         return match ($event) {
-            'created', 'restored', 'email_verified', 'phone_verified' => 'success',
-            'deleted', 'force_deleted' => 'danger',
-            'recovery_code_used', 'account_recovered' => 'warning',
-            'relations_updated', 'recovery_codes_generated' => 'primary',
+            'created', 'restored', 'email_verified', 'phone_verified', 'auth_login', 'csv_import_completed' => 'success',
+            'deleted', 'force_deleted', 'auth_failed', 'auth_lockout', 'user_sessions_revoked' => 'danger',
+            'recovery_code_used', 'account_recovered', 'session_revoked', 'sessions_revoked_others' => 'warning',
+            'relations_updated', 'recovery_codes_generated', 'workflow_transitioned' => 'primary',
             default => 'info',
         };
     }

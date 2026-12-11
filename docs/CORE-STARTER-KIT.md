@@ -106,7 +106,77 @@ Pada subclass `BusinessModel`, Anda dapat menimpa metode opsional berikut:
 
 ---
 
-## 4. Referensi Perintah Operasional `core:*`
+## 4. Core Engines Lintas-Sistem (Siap Pakai di Modul Baru)
+
+### A. Penomoran Dokumen Otomatis (`App\Services\SequenceGenerator`)
+
+Menghasilkan nomor dokumen berurutan bebas duplikat menggunakan `lockForUpdate()` pada tabel `document_sequences` dan menghormati zona waktu situs di `SiteSettings`:
+
+```php
+use App\Services\SequenceGenerator;
+
+// Contoh hasil: "NERP/PO/XII/2026/0001" (reset otomatis setiap pergantian bulan)
+$poNumber = app(SequenceGenerator::class)->next(
+    scopeKey: 'procurement.purchase_order',
+    pattern: '{PREFIX}/PO/{ROMAN_MM}/{YYYY}/{SEQ:4}',
+    reset: SequenceGenerator::RESET_MONTHLY,
+);
+```
+
+Placeholder yang tersedia: `{PREFIX}` (otomatis dari `Brand::codePrefix()`), `{YYYY}`, `{YY}`, `{MM}`, `{DD}`, `{ROMAN_MM}` (`I`–`XII`), `{SEQ}` / `{SEQ:N}` (`1`–`12` digit). Mode reset: `RESET_YEARLY`, `RESET_MONTHLY`, `RESET_DAILY`, `RESET_NEVER`. Gunakan `peek(...)` untuk pratinjau tanpa menaikkan counter.
+
+### B. Checkout Multi-Gateway Lintas Domain (`App\Contracts\Payable`)
+
+Seluruh 5 driver pembayaran (`Midtrans`, `Xendit`, `Duitku`, `TriPay`, `ManualTransfer`) menerima kontrak `App\Contracts\Payable`. Model baru seperti `Order`, `Booking`, atau `Subscription` cukup mengimplementasikan `Payable` lalu memanggil `App\Services\Payments\PayableCheckoutService` (bahkan ketika `FEATURE_CLIENT_PROJECTS=false`):
+
+```php
+use App\Contracts\Payable;
+use App\Services\Payments\PayableCheckoutService;
+
+$checkout = app(PayableCheckoutService::class)->createCheckout(
+    payable: $order,
+    gateway: $activeGateway,
+    urls: ['return_url' => route('orders.payment.return', $order)],
+);
+```
+
+`PayableCheckoutService` otomatis memvalidasi status aktif gateway, mata uang, kelengkapan kredensial Sandbox/Production, allowlist domain HTTPS resmi `checkout_url`, serta verifikasi tanda tangan & nominal webhook melalui `verifyWebhookForExpectedOrder(...)`.
+
+### C. Workflow Status Master DB & *Maker-Checker* (`HasStatusWorkflow`)
+
+Untuk modul bisnis yang membutuhkan perpindahan status berizin dan pemisahan pengaju vs penyetuju (*Maker-Checker*):
+
+1. Tambahkan `use App\Models\Concerns\HasStatusWorkflow;` pada subclass `BusinessModel`.
+2. Definisikan `workflowStatusModel()` (menunjuk ke tabel master status non-ENUM) serta `workflowTransitionModel()` atau `workflowTransitionsMap()`:
+
+```php
+public static function workflowTransitionsMap(): array
+{
+    return [
+        'draft' => ['submitted' => 'purchase_requests.submit'],
+        'submitted' => [
+            'approved' => ['permission' => 'purchase_requests.approve', 'maker_checker' => true],
+            'rejected' => ['permission' => 'purchase_requests.approve', 'requires_note' => true],
+        ],
+    ];
+}
+```
+
+3. Pasang tombol Filament siap pakai `App\Filament\Shared\Actions\WorkflowTransitionAction::make()` pada `recordActions()` atau header halaman detail. Aturan transisi, permission server-side (tanpa bypass `Owner`), larangan self-approval, dan kewajiban catatan penolakan ditegakkan hingga ke event Eloquent `saving`.
+
+### D. Ekspor & Impor CSV Massal Berbasis Antrean (`TabularCsv`)
+
+- **Ekspor CSV Aman:** Pasang `App\Filament\Shared\Actions\CsvExportAction::make('work-orders', ['code', 'name'], fn ($actor) => ...)` pada `headerActions()`. Seluruh sel disanitasi dari OWASP CSV Formula Injection (`=`, `+`, `-`, `@`, `\t`, `\r`) dan dikirim ber-UTF-8 BOM.
+- **Impor CSV Terkelola:** Buat class yang mengimplementasikan `App\Contracts\CsvImportHandler`, lalu pasang `App\Filament\Shared\Actions\QueuedCsvImportAction::make(WorkOrderImportHandler::class)`. Berkas disimpan terisolasi di `storage/app/private/imports` (`0600`), mendukung pemisah `,` maupun `;` (Excel Indonesia), diproses lewat `ProcessCsvImportJob` dengan progress bar `0–100%` di `/admin/queues`, mengirim notifikasi lonceng saat selesai, dan menghapus berkas sementara otomatis.
+
+### E. Manajemen Sesi/Perangkat Aktif & Self-Hosted Webfonts
+
+- **Perangkat Aktif & Riwayat Login:** Halaman `Profil & Keamanan` di `/admin` dan `/client` menampilkan daftar perangkat aktif (`ActiveSessionManager`, menggunakan token HMAC sehingga ID cookie `sessions.id` tidak pernah diekspos ke HTML/Livewire), aksi *Putuskan* per perangkat, *Keluar dari Perangkat Lain* (merotasi `remember_token`), riwayat login/gagal login ber-throttle (`AuthSecuritySubscriber`), serta aksi *Cabut Semua Sesi* pada daftar `Pengguna`.
+- **Self-Hosted Webfonts:** `public/fonts/local-fonts.css` dan `NonBlockingFontProvider` menyajikan WOFF2 variabel lokal tanpa pemanggilan ke `fonts.googleapis.com` maupun `fonts.bunny.net` (100% siap jaringan intranet tertutup).
+
+---
+
+## 5. Referensi Perintah Operasional `core:*`
 
 Seluruh perintah CLI operasional menyediakan nama generik `core:*` (dengan tetap mempertahankan kompatibilitas mundur `gavreka:*`):
 

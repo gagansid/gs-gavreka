@@ -2,7 +2,7 @@
 
 namespace App\Services\Payments\Drivers;
 
-use App\Models\ClientPaymentTerm;
+use App\Contracts\Payable;
 use App\Models\ClientPaymentTransaction;
 use App\Models\PaymentGateway;
 use Illuminate\Http\Request;
@@ -200,7 +200,7 @@ class MidtransDriver extends AbstractPaymentDriver
 
     public function createCheckout(
         PaymentGateway $gateway,
-        ClientPaymentTerm $term,
+        Payable $payable,
         ClientPaymentTransaction $tx,
         array $urls,
     ): array {
@@ -208,24 +208,21 @@ class MidtransDriver extends AbstractPaymentDriver
         $serverKey = (string) ($creds['server_key'] ?? '');
         $endpoint = $this->endpoints()[$tx->mode] ?? self::SANDBOX_SNAP_URL;
 
-        $project = $term->project;
-        $buyerUser = $project?->buyerProfile?->user;
-
         $payload = [
             'transaction_details' => [
                 'order_id' => $tx->order_id,
                 'gross_amount' => (int) $tx->amount,
             ],
             'item_details' => [[
-                'id' => substr($term->invoice_number, 0, 50),
+                'id' => substr($payable->getPayableReference(), 0, 50),
                 'price' => (int) $tx->amount,
                 'quantity' => 1,
-                'name' => mb_substr($term->title, 0, 50),
+                'name' => mb_substr($payable->getPayableTitle(), 0, 50),
             ]],
             'customer_details' => array_filter([
-                'first_name' => $buyerUser?->name ?: 'Client',
-                'email' => $buyerUser?->email,
-                'phone' => $project?->buyerProfile?->phone,
+                'first_name' => $payable->getPayableCustomerName() ?: 'Client',
+                'email' => $payable->getPayableCustomerEmail(),
+                'phone' => $payable->getPayableCustomerPhone(),
             ]),
             'callbacks' => [
                 'finish' => $urls['return_url'],

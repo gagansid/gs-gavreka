@@ -54,4 +54,12 @@ return [
         'mail_sender_accounts' => 'mail sender profile',
         'audit' => 'record audit columns (created/updated/deleted by)',
     ],
+    'self_approval_forbidden' => 'The creator or submitter cannot approve their own submission (Maker-Checker policy).',
+    'transition_note_required' => 'A note or reason is required for this status transition.',
+    'change_status' => 'Change Status',
+    'change_status_heading' => 'Update Workflow Status',
+    'change_status_desc' => 'Choose an allowed target status and provide a note if required.',
+    'transition_note' => 'Note / Reason',
+    'transition_note_placeholder' => 'Add approval, revision, or rejection notes...',
+    'transition_succeeded' => 'Status updated to :status.',
 ];

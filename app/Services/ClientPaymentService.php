@@ -12,6 +12,7 @@ use App\Models\ClientPaymentWebhookLog;
 use App\Models\ClientProject;
 use App\Models\PaymentGateway;
 use App\Models\User;
+use App\Services\Payments\PayableCheckoutService;
 use App\Services\Payments\PaymentGatewayRegistry;
 use App\Support\Money;
 use Illuminate\Database\Eloquent\Collection;
@@ -21,8 +22,8 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Validator;
-use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
 /**
@@ -218,12 +219,7 @@ class ClientPaymentService
             ]);
         }
 
-        $orderId = sprintf(
-            'GVR-%s-%s-%s',
-            $mode === PaymentGateway::MODE_PRODUCTION ? 'LV' : 'SB',
-            now('UTC')->format('YmdHis'),
-            strtoupper(Str::random(6)),
-        );
+        $orderId = PayableCheckoutService::generateOrderId($mode);
 
         $reusedTx = null;
         $tx = DB::transaction(function () use ($term, $gateway, $buyer, $mode, $orderId, &$reusedTx): ClientPaymentTransaction {
@@ -665,39 +661,7 @@ class ClientPaymentService
 
     public function isTrustedCheckoutUrl(?string $url, string $driver): bool
     {
-        if ($url === null || trim($url) === '') {
-            return false;
-        }
-
-        $parts = parse_url(trim($url));
-        if (! is_array($parts) || isset($parts['user']) || isset($parts['pass'])) {
-            return false;
-        }
-
-        if (strtolower((string) ($parts['scheme'] ?? '')) !== 'https') {
-            return false;
-        }
-
-        $host = strtolower((string) ($parts['host'] ?? ''));
-        if ($host === '') {
-            return false;
-        }
-
-        $allowedSuffixes = match ($driver) {
-            PaymentGateway::DRIVER_MIDTRANS => ['midtrans.com', 'veritrans.co.id'],
-            PaymentGateway::DRIVER_XENDIT => ['xendit.co'],
-            PaymentGateway::DRIVER_TRIPAY => ['tripay.co.id'],
-            PaymentGateway::DRIVER_DUITKU => ['duitku.com'],
-            default => [],
-        };
-
-        foreach ($allowedSuffixes as $suffix) {
-            if ($host === $suffix || str_ends_with($host, '.'.$suffix)) {
-                return true;
-            }
-        }
-
-        return false;
+        return PayableCheckoutService::isTrustedCheckoutUrl($url, $driver);
     }
 
     /**
@@ -1107,6 +1071,22 @@ class ClientPaymentService
                 if (ctype_digit($suffix)) {
                     $maxSeq = max($maxSeq, (int) $suffix);
                 }
+            }
+
+            if (Schema::hasTable('document_sequences')) {
+                $scope = 'client_payment.'.$column.'.'.substr(hash('sha256', $pattern), 0, 16);
+                $generator = app(SequenceGenerator::class);
+
+                do {
+                    $candidate = $generator->next(
+                        scopeKey: $scope,
+                        pattern: $pattern.'{SEQ:4}',
+                        reset: SequenceGenerator::RESET_NEVER,
+                        minFloor: $maxSeq,
+                    );
+                } while (ClientPaymentTerm::withTrashed()->where($column, $candidate)->exists());
+
+                return $candidate;
             }
 
             $next = $maxSeq + 1;

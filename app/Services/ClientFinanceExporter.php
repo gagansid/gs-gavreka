@@ -6,6 +6,7 @@ use App\Models\ClientPaymentTerm;
 use App\Models\PaymentGateway;
 use App\Models\User;
 use App\Support\Money;
+use App\Support\TabularCsv;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Gate;
@@ -28,26 +29,7 @@ class ClientFinanceExporter
      */
     public static function sanitizeCsvCell(mixed $value): string
     {
-        if ($value === null) {
-            return '';
-        }
-
-        $text = str_replace("\0", '', (string) $value);
-        if ($text === '') {
-            return '';
-        }
-
-        $trimmedLeading = ltrim($text, " \x0B");
-        $first = $trimmedLeading[0] ?? '';
-
-        if (
-            in_array($text[0], ['=', '+', '-', '@', "\t", "\r"], true)
-            || in_array($first, ['=', '+', '-', '@', "\t", "\r"], true)
-        ) {
-            return "'".$text;
-        }
-
-        return $text;
+        return TabularCsv::sanitizeCell($value);
     }
 
     /**

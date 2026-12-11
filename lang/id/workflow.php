@@ -54,4 +54,12 @@ return [
         'mail_sender_accounts' => 'profil pengirim email',
         'audit' => 'kolom audit pembuat/pengubah/penghapus data',
     ],
+    'self_approval_forbidden' => 'Pembuat atau pengaju data tidak dapat menyetujui pengajuannya sendiri (aturan Maker-Checker).',
+    'transition_note_required' => 'Catatan atau alasan wajib diisi untuk perubahan status ini.',
+    'change_status' => 'Ubah Status',
+    'change_status_heading' => 'Perbarui Status Workflow',
+    'change_status_desc' => 'Pilih status tujuan yang diizinkan dan tambahkan catatan bila diperlukan.',
+    'transition_note' => 'Catatan / Alasan',
+    'transition_note_placeholder' => 'Tulis catatan persetujuan, revisi, atau penolakan...',
+    'transition_succeeded' => 'Status berhasil diperbarui menjadi :status.',
 ];

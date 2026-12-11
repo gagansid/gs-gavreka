@@ -2,7 +2,7 @@
 
 namespace App\Services\Payments\Drivers;
 
-use App\Models\ClientPaymentTerm;
+use App\Contracts\Payable;
 use App\Models\ClientPaymentTransaction;
 use App\Models\PaymentGateway;
 use Illuminate\Http\Request;
@@ -141,7 +141,7 @@ class ManualTransferDriver extends AbstractPaymentDriver
 
     public function createCheckout(
         PaymentGateway $gateway,
-        ClientPaymentTerm $term,
+        Payable $payable,
         ClientPaymentTransaction $tx,
         array $urls,
     ): array {

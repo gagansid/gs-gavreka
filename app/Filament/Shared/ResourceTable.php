@@ -11,6 +11,7 @@ use App\Models\NavigationItem;
 use App\Models\ProjectStatus;
 use App\Models\PublicationStatus;
 use App\Models\User;
+use App\Services\ActiveSessionManager;
 use App\Services\SiteSettings;
 use Filament\Actions\Action;
 use Filament\Actions\ActionGroup;
@@ -21,6 +22,7 @@ use Filament\Actions\RestoreAction;
 use Filament\Actions\ViewAction;
 use Filament\Forms\Components\DatePicker;
 use Filament\Infolists\Components\TextEntry;
+use Filament\Notifications\Notification;
 use Filament\Schemas\Components\Grid;
 use Filament\Support\Enums\FontWeight;
 use Filament\Support\Icons\Heroicon;
@@ -405,12 +407,52 @@ class ResourceTable
             $actions = [$icon(EditAction::make()->color('primary'))->hidden(fn (Model $record) => method_exists($record, 'trashed') && $record->trashed())];
         }
 
+        $moreActions = [ForceDeleteAction::make()];
+        if ($name === 'User') {
+            array_unshift($moreActions, self::revokeUserSessionsAction());
+        }
+
         return array_merge($actions, [
             $icon(DeleteAction::make()->color('danger')),
             $icon(RestoreAction::make()->color('success')),
-            ActionGroup::make([ForceDeleteAction::make()])
+            ActionGroup::make($moreActions)
                 ->icon(Heroicon::OutlinedEllipsisHorizontal)->iconButton()->color('gray')
                 ->label(__('ui.more_actions'))->tooltip(__('ui.more_actions')),
         ]);
+    }
+
+    private static function revokeUserSessionsAction(): Action
+    {
+        $canRevoke = static function (Model $record): bool {
+            $actor = auth()->user();
+
+            return $actor instanceof User
+                && $record instanceof User
+                && ! $record->trashed()
+                && ! $actor->is($record)
+                && $actor->can('users.update')
+                && RoleAssignments::canManageUser($actor, $record);
+        };
+
+        return Action::make('revokeUserSessions')
+            ->label(__('security.admin_revoke_sessions'))
+            ->icon(Heroicon::OutlinedArrowRightStartOnRectangle)
+            ->color('danger')
+            ->visible($canRevoke)
+            ->authorize($canRevoke)
+            ->requiresConfirmation()
+            ->modalHeading(fn (User $record): string => __('security.admin_revoke_sessions_heading', ['name' => $record->name]))
+            ->modalDescription(__('security.admin_revoke_sessions_desc'))
+            ->modalSubmitActionLabel(__('security.admin_revoke_sessions'))
+            ->action(function (User $record): void {
+                /** @var User $actor */
+                $actor = auth()->user();
+                $count = app(ActiveSessionManager::class)->revokeAllForUserByAdmin($actor, $record);
+
+                Notification::make()
+                    ->success()
+                    ->title(__('security.admin_sessions_revoked_notice', ['count' => $count]))
+                    ->send();
+            });
     }
 }

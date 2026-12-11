@@ -219,6 +219,7 @@ return [
         'payment_due_reminder' => 'Pengingat Jatuh Tempo Invoice :invoice',
         'payment_reconcile_overdue' => 'Rekonsiliasi Transaksi & Termin Jatuh Tempo',
         'operational_health' => 'Pemeriksaan Kesehatan Operasional Sistem',
+        'csv_import' => 'Impor CSV :module (:file)',
     ],
 
     'event_types' => [
@@ -264,4 +265,29 @@ return [
     'events_desc' => 'Menampilkan :shown dari :stored catatan kronologis tersimpan.',
     'events_empty' => 'Belum ada catatan langkah untuk antrean ini.',
     'notify_failed_title' => 'Antrean :channel gagal (:code)',
+
+    'csv' => [
+        'export_action' => 'Ekspor CSV',
+        'import_action' => 'Impor CSV',
+        'import_modal_heading' => 'Impor Data CSV — :module',
+        'import_modal_desc' => 'Unggah berkas CSV UTF-8 (pemisah koma atau titik koma). Kolom wajib: :columns.',
+        'import_submit' => 'Mulai Impor',
+        'download_template' => 'Unduh Template CSV',
+        'file_label' => 'Berkas CSV',
+        'file_help' => 'Format .csv maks. 5 MB (hingga 5.000 baris per impor). Diproses melalui Antrean Sistem.',
+        'file_unreadable' => 'Berkas CSV tidak dapat dibaca.',
+        'file_empty' => 'Berkas CSV kosong atau tidak memiliki baris header.',
+        'file_too_large' => 'Ukuran berkas CSV melebihi batas :max_mb MB.',
+        'binary_rejected' => 'Berkas ditolak karena mengandung karakter biner tidak valid.',
+        'too_many_columns' => 'Jumlah kolom CSV melebihi batas maksimum (:max kolom).',
+        'too_many_rows' => 'Jumlah baris CSV melebihi batas :max baris per proses impor.',
+        'missing_columns' => 'Kolom wajib CSV belum lengkap: :columns.',
+        'step_parsing' => 'Memeriksa struktur kolom & memvalidasi berkas CSV…',
+        'step_importing' => 'Mengimpor baris :current dari :total…',
+        'step_done' => 'Impor selesai (:imported berhasil, :failed gagal)',
+        'queued_notice_title' => 'Impor CSV dimasukkan ke antrean',
+        'queued_notice_body' => 'Pantau progres impor di menu Sistem → Antrean (:code).',
+        'notify_done_title' => 'Impor CSV :module selesai',
+        'notify_done_body' => ':imported baris berhasil diimpor, :failed baris dilewati/gagal.',
+    ],
 ];
