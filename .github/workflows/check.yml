@@ -1,5 +1,9 @@
 name: Application checks
-on: [push, pull_request]
+on:
+  push:
+  # Release PRs reuse the push checks of their source branch, to save Actions minutes.
+  pull_request:
+    branches-ignore: ['release/**']
 permissions:
   contents: read
 jobs:
