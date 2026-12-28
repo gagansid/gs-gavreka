@@ -15,7 +15,7 @@ class NonBlockingFontProvider implements FontProvider
     public function getHtml(string $family, ?string $url = null): Htmlable
     {
         $href = e($url ?? asset('fonts/local-fonts.css'));
-        $woff2 = e(asset('fonts/filament/filament/inter/inter-latin-wght-normal-DIHYUR35.woff2'));
+        $woff2 = e(asset('fonts/filament/filament/inter/inter-latin-wght-normal-BYOWESKO.woff2'));
 
         return new HtmlString(
             "<link rel=\"preload\" href=\"{$woff2}\" as=\"font\" type=\"font/woff2\" crossorigin />\n"

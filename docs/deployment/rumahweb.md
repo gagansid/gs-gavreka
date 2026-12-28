@@ -67,6 +67,18 @@ Tambahkan melalui cPanel → Cron Jobs:
 
 Ganti path dan siapkan folder log sesuai akun. Jalankan perintah manual pertama kali dan periksa log. Jadwal disimpan UTC; zona tampilan diatur pada dashboard. Cron penerbitan idempotent dan memakai lock database/lock scheduler.
 
+Scheduler membutuhkan fungsi PHP `proc_open`, dan backup MySQL membutuhkan biner `mysqldump`. Pastikan keduanya tersedia pada akun hosting. Bila `DB_SOCKET` diisi, backup memakai socket itu dan mengabaikan `DB_HOST`/`DB_PORT`, sama seperti koneksi aplikasi.
+
+## Memulihkan backup off-site
+
+Simpan `APP_KEY` **dan** `GAVREKA_OFFSITE_BACKUP_ENCRYPTION_KEY` (bila dipakai) di luar server. Tanpa keduanya arsip tidak dapat dibuka atau data terenkripsi tidak dapat dibaca.
+
+```bash
+php artisan gavreka:offsite-restore backups/NAMA-ARSIP.zip.enc
+```
+
+Argumen boleh berupa object key di bucket atau path berkas lokal `.zip.enc`. Perintah ini mendekripsi arsip ke `storage/app/private/offsite-restores/`, mencocokkan setiap berkas dengan manifest, dan tidak mengubah database, media, atau `.env` yang aktif. Mengimpor dump dan menyalin media tetap langkah manual. Hapus folder hasil pemulihan setelah selesai karena berisi data asli.
+
 ## Update
 
 Backup database, unggahan, dan `.env`/APP_KEY ke lokasi terpisah sebelum perubahan. Unggah source dan build baru; jalankan Composer, migration non-destruktif, dan `php artisan optimize`. Jangan menimpa `.env` atau `storage/app/public`.

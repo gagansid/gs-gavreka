@@ -134,7 +134,8 @@ return new class extends Migration
         Schema::create('client_payment_webhook_logs', function (Blueprint $t): void {
             $t->uuid('id')->primary();
             $t->foreignUuid('payment_gateway_id')->nullable()->constrained('payment_gateways')->nullOnDelete();
-            $t->foreignUuid('client_payment_transaction_id')->nullable()->constrained('client_payment_transactions')->nullOnDelete();
+            // Explicit name: the generated one exceeds MySQL's 64-character identifier limit.
+            $t->foreignUuid('client_payment_transaction_id')->nullable()->constrained('client_payment_transactions', indexName: 'client_payment_webhook_logs_transaction_foreign')->nullOnDelete();
             $t->string('driver', 40);
             $t->string('mode', 20)->nullable();
             $t->string('event_type', 60)->nullable();

@@ -36,7 +36,8 @@ return new class extends Migration
             $t->foreignUuid('to_status_id')->constrained('publication_statuses')->restrictOnDelete();
             $t->string('permission');
             $this->audit($t);
-            $t->unique(['from_status_id', 'to_status_id']);
+            // Explicit name: the generated one exceeds MySQL's 64-character identifier limit.
+            $t->unique(['from_status_id', 'to_status_id'], 'pub_status_transitions_from_to_unique');
         });
         Schema::create('categories', function (Blueprint $t) {
             $t->uuid('id')->primary();

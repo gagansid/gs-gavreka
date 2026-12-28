@@ -573,7 +573,7 @@ class CoreEnginesWave4Test extends TestCase
         $this->withoutVite();
 
         $this->assertFileExists(public_path('fonts/local-fonts.css'));
-        $this->assertFileExists(public_path('fonts/filament/filament/inter/inter-latin-wght-normal-DIHYUR35.woff2'));
+        $this->assertFileExists(public_path('fonts/filament/filament/inter/inter-latin-wght-normal-BYOWESKO.woff2'));
 
         foreach (['/id', '/admin/login', '/client/login', '/id/halaman-tidak-ditemukan-404'] as $uri) {
             $html = (string) $this->get($uri)->getContent();

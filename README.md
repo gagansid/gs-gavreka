@@ -4,7 +4,7 @@ Monolit bisnis bilingual (Indonesia & Inggris) berbasis **Laravel 12 + Blade + F
 
 ## Stack Inti
 
-- PHP 8.2+, Laravel 12, Filament 5, Livewire 4.
+- PHP 8.3+, Laravel 12, Filament 5, Livewire 4.
 - MySQL/MariaDB untuk produksi (kompatibel shared hosting maupun VPS); SQLite (WAL) untuk pengembangan lokal & pengujian `:memory:`.
 - Tailwind CSS 4 dan Vite 7 (Node.js 22.12+ saat build aset).
 - Spatie Laravel Permission & Activitylog dengan primary/foreign key **UUID v7**, audit aktor (`created_by`, `updated_by`, `deleted_by`), dan `SoftDeletes` pada seluruh model bisnis (`BusinessModel`).
