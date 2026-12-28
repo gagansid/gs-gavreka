@@ -51,7 +51,8 @@ return new class extends Migration
             $t->string('permission');
             $t->string('allowed_actor', 20)->default('internal');
             $this->audit($t);
-            $t->unique(['from_status_id', 'to_status_id']);
+            // Explicit name: the generated one exceeds MySQL's 64-character identifier limit.
+            $t->unique(['from_status_id', 'to_status_id'], 'client_status_transitions_from_to_unique');
         });
 
         (new ClientProjectMastersSeeder)->run();

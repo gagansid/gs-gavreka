@@ -3,6 +3,7 @@
 namespace App\Services\Backup;
 
 use Carbon\CarbonImmutable;
+use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Http;
 use RuntimeException;
 use ZipArchive;
@@ -98,6 +99,52 @@ class OffsiteBackupReplicator
         } finally {
             @unlink($tempZip);
             @unlink($tempEnc);
+        }
+    }
+
+    /**
+     * Downloads (or reads a local) `.zip.enc` archive, decrypts it, and unpacks it into a private directory with
+     * every file checked against the manifest. Never touches the live database, media, or `.env`.
+     *
+     * @return array{directory: string, files_checked: int, skipped: list<string>}
+     */
+    public function restoreArchive(string $source): array
+    {
+        $isLocal = is_file($source);
+        $name = basename($source, '.zip.enc');
+        if (! str_ends_with($source, '.zip.enc') || preg_match('/^[A-Za-z0-9][A-Za-z0-9_-]*$/', $name) !== 1) {
+            throw new RuntimeException('Off-site archive must be a .zip.enc object key or local file.');
+        }
+
+        $cfg = $isLocal ? null : $this->validatedConfig();
+        $passphrase = config('gavreka.backup.offsite.encryption_key');
+        $root = storage_path('app/private/offsite-restores');
+        if (is_link($root)) {
+            throw new RuntimeException('Off-site restore root must not be a symlink.');
+        }
+        if (! is_dir($root)) {
+            mkdir($root, 0700, true);
+        }
+        $target = $root.'/'.$name.'-'.bin2hex(random_bytes(4));
+        mkdir($target, 0700);
+
+        $work = $target.'/.work';
+        mkdir($work, 0700);
+        $succeeded = false;
+
+        try {
+            $encrypted = $source;
+            if ($cfg !== null) {
+                $encrypted = $work.'/archive.zip.enc';
+                $this->getObject($cfg, $source, $encrypted);
+            }
+            $this->decryptFile($encrypted, $work.'/archive.zip', is_string($passphrase) ? $passphrase : null);
+            [$checked, $skipped] = $this->extractVerified($work.'/archive.zip', $target);
+            $succeeded = true;
+
+            return ['directory' => $target, 'files_checked' => $checked, 'skipped' => $skipped];
+        } finally {
+            File::deleteDirectory($succeeded ? $work : $target);
         }
     }
 
@@ -338,6 +385,94 @@ class OffsiteBackupReplicator
             }
         } finally {
             $zip->close();
+        }
+    }
+
+    /**
+     * Unpacks only files listed in the manifest and rejects missing, altered, or path-escaping entries.
+     *
+     * @return array{0: int, 1: list<string>}
+     */
+    private function extractVerified(string $zipPath, string $target): array
+    {
+        $zip = new ZipArchive;
+        if ($zip->open($zipPath, ZipArchive::RDONLY) !== true) {
+            throw new RuntimeException('Decrypted off-site archive is not a valid ZIP.');
+        }
+
+        try {
+            $manifestJson = $zip->getFromName('manifest.json');
+            $manifest = is_string($manifestJson) ? json_decode($manifestJson, true) : null;
+            if (! is_array($manifest) || ! is_array($manifest['files'] ?? null) || $manifest['files'] === []) {
+                throw new RuntimeException('Off-site archive has no valid manifest.');
+            }
+
+            $checked = 0;
+            $skipped = [];
+            foreach ($manifest['files'] as $path => $hash) {
+                $path = (string) $path;
+                if ($path === '' || str_starts_with($path, '/') || str_contains($path, '\\') || in_array('..', explode('/', $path), true)) {
+                    throw new RuntimeException('Off-site archive contains an unsafe path.');
+                }
+                // Keys stay out of the bucket by design, so their absence is expected.
+                if (in_array($path, ['recovery.json', '.env'], true) && $zip->locateName($path) === false) {
+                    $skipped[] = $path;
+
+                    continue;
+                }
+
+                $in = $zip->getStream($path);
+                if ($in === false) {
+                    throw new RuntimeException("Off-site archive is missing [{$path}].");
+                }
+                $destination = $target.'/'.$path;
+                if (! is_dir(dirname($destination))) {
+                    mkdir(dirname($destination), 0700, true);
+                }
+                $out = fopen($destination, 'xb');
+                if ($out === false) {
+                    fclose($in);
+                    throw new RuntimeException("Unable to write [{$path}].");
+                }
+                stream_copy_to_stream($in, $out);
+                fclose($in);
+                fclose($out);
+                chmod($destination, 0600);
+                if (! hash_equals((string) $hash, (string) hash_file('sha256', $destination))) {
+                    throw new RuntimeException("Off-site archive integrity check failed for [{$path}].");
+                }
+                $checked++;
+            }
+
+            file_put_contents($target.'/manifest.json', $manifestJson);
+            chmod($target.'/manifest.json', 0600);
+
+            return [$checked, $skipped];
+        } finally {
+            $zip->close();
+        }
+    }
+
+    /**
+     * @param  array<string, mixed>  $cfg
+     */
+    private function getObject(array $cfg, string $objectKey, string $targetPath): void
+    {
+        [$url, $hostHeader, $canonicalUri] = $this->buildObjectEndpoint($cfg, $objectKey);
+        $headers = $this->signS3Request(
+            method: 'GET',
+            canonicalUri: $canonicalUri,
+            canonicalQuery: '',
+            hostHeader: $hostHeader,
+            payloadSha256: hash('sha256', ''),
+            accessKeyId: (string) $cfg['access_key_id'],
+            secretAccessKey: (string) $cfg['secret_access_key'],
+            region: (string) $cfg['region'],
+        );
+
+        $response = Http::withoutRedirecting()->timeout(600)->withHeaders($headers)->sink($targetPath)->get($url);
+        if (! $response->successful()) {
+            throw new RuntimeException('Off-site S3/R2 GET failed with HTTP '.$response->status().'.');
         }
     }
 

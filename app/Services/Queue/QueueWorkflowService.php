@@ -16,6 +16,7 @@ use App\Services\MailSenderResolver;
 use App\Services\WhatsAppChannel;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Facade;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Validation\ValidationException;
@@ -392,15 +393,17 @@ class QueueWorkflowService
         if ($connection === 'database' && $hasJobsTable && $pendingBefore > 0) {
             $memoryLimitMb = max(256, (int) ceil(memory_get_usage(true) / 1048576) + 64);
 
-            Artisan::call('queue:work', [
-                'connection' => $connection,
-                '--queue' => implode(',', $queues),
-                '--stop-when-empty' => true,
-                '--max-time' => max(5, min(55, $maxSeconds)),
-                '--max-jobs' => max(1, min(200, $maxJobs)),
-                '--memory' => $memoryLimitMb,
-                '--sleep' => 0,
-            ]);
+            $this->preservingRequestScope(function () use ($connection, $queues, $maxSeconds, $maxJobs, $memoryLimitMb): void {
+                Artisan::call('queue:work', [
+                    'connection' => $connection,
+                    '--queue' => implode(',', $queues),
+                    '--stop-when-empty' => true,
+                    '--max-time' => max(5, min(55, $maxSeconds)),
+                    '--max-jobs' => max(1, min(200, $maxJobs)),
+                    '--memory' => $memoryLimitMb,
+                    '--sleep' => 0,
+                ]);
+            });
         }
 
         $pendingAfter = $hasJobsTable ? (int) DB::table('jobs')->count() : 0;
@@ -427,6 +430,29 @@ class QueueWorkflowService
             'processed' => $processed,
             'stale' => $stale,
         ];
+    }
+
+    /**
+     * The worker drops every scoped container instance around each job. When the tick runs inside a web request,
+     * that also drops the caller's own state (Filament would then answer its Livewire request with a 404), so put it back.
+     */
+    private function preservingRequestScope(\Closure $callback): void
+    {
+        $app = app();
+        $scoped = (fn (): array => array_intersect_key(
+            $this->instances,
+            array_flip(array_filter($this->scopedInstances, 'is_string')),
+        ))->call($app);
+
+        try {
+            $callback();
+        } finally {
+            $app->forgetScopedInstances();
+            foreach ($scoped as $abstract => $instance) {
+                $app->instance($abstract, $instance);
+            }
+            Facade::clearResolvedInstances();
+        }
     }
 
     public function staleCount(): int
