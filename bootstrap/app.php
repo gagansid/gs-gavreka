@@ -15,6 +15,8 @@ return Application::configure(basePath: dirname(__DIR__))
         commands: __DIR__.'/../routes/console.php',
         health: '/up',
     )
+    // Listeners are registered explicitly in AppServiceProvider; discovery would register subscribers twice.
+    ->withEvents(discover: false)
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->web(append: [EnforceDomainSurface::class, WebsiteContext::class, RecordWebsiteVisit::class]);
         $middleware->validateCsrfTokens(except: ['webhooks/payments/*']);

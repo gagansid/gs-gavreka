@@ -1,5 +1,12 @@
 name: Application checks
-on: [push, pull_request]
+on:
+  # deploy.yml runs these checks for master, so they are not run twice.
+  workflow_call:
+  push:
+    branches-ignore: [master]
+  # Release PRs reuse the push checks of their source branch, to save Actions minutes.
+  pull_request:
+    branches-ignore: ['release/**']
 permissions:
   contents: read
 jobs:

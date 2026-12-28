@@ -263,6 +263,31 @@ class LocalBackup
         return $args;
     }
 
+    /**
+     * Option-file lines for mysqldump. Like Laravel's MySQL connector, a configured socket wins over host/port:
+     * passing both makes the client connect over TCP, possibly to a different server.
+     *
+     * @param  array<string, mixed>  $connectionConfig
+     * @return list<string>
+     */
+    public function mysqlClientOptions(array $connectionConfig): array
+    {
+        $escape = static fn (string $v): string => '"'.str_replace(['\\', '"', "\n", "\r"], ['\\\\', '\\"', '', ''], $v).'"';
+        $endpoint = trim((string) ($connectionConfig['unix_socket'] ?? '')) !== ''
+            ? []
+            : [
+                'host='.$escape((string) ($connectionConfig['host'] ?? '127.0.0.1')),
+                'port='.(int) ($connectionConfig['port'] ?? 3306),
+            ];
+
+        return [
+            '[client]',
+            ...$endpoint,
+            'user='.$escape((string) ($connectionConfig['username'] ?? '')),
+            'password='.$escape((string) ($connectionConfig['password'] ?? '')),
+        ];
+    }
+
     private function createMysqlDump(string $targetGzPath): void
     {
         $connectionName = DB::getDefaultConnection();
@@ -273,14 +298,7 @@ class LocalBackup
             throw new RuntimeException('Unable to create temporary MySQL credentials file.');
         }
 
-        $escapeCnf = static fn (string $v): string => '"'.str_replace(['\\', '"', "\n", "\r"], ['\\\\', '\\"', '', ''], $v).'"';
-        $lines = [
-            '[client]',
-            'host='.$escapeCnf((string) ($connConfig['host'] ?? '127.0.0.1')),
-            'port='.(int) ($connConfig['port'] ?? 3306),
-            'user='.$escapeCnf((string) ($connConfig['username'] ?? '')),
-            'password='.$escapeCnf((string) ($connConfig['password'] ?? '')),
-        ];
+        $lines = $this->mysqlClientOptions($connConfig);
 
         try {
             chmod($cnfFile, 0600);
@@ -308,7 +326,9 @@ class LocalBackup
 
             if (! $process->isSuccessful()) {
                 @unlink($targetGzPath);
-                throw new RuntimeException('mysqldump failed (exit '.$process->getExitCode().'): '.Str::limit(trim($stderr), 200));
+                // Drop client warnings so the actual failure is not truncated away.
+                $reason = trim((string) preg_replace('/^(?:mysqldump: )?\[?Warning\b.*$/mi', '', $stderr));
+                throw new RuntimeException('mysqldump failed (exit '.$process->getExitCode().'): '.Str::limit($reason !== '' ? $reason : trim($stderr), 200));
             }
 
             chmod($targetGzPath, 0600);

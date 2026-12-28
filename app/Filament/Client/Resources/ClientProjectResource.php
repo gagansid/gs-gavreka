@@ -18,6 +18,7 @@ use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
+use Illuminate\Auth\Access\Response;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Gate;
@@ -58,13 +59,14 @@ class ClientProjectResource extends Resource
             && ! $user->can('dashboard.access');
     }
 
-    public static function canView(Model $record): bool
+    /** Buyers are authorized by `accessAsBuyer`, not the staff `view` ability. Filament also derives `canView()` from this. */
+    public static function getViewAuthorizationResponse(Model $record): Response
     {
         $user = Filament::auth()->user();
 
-        return $user instanceof User
-            && $record instanceof ClientProject
-            && Gate::forUser($user)->allows('accessAsBuyer', $record);
+        return $user instanceof User && $record instanceof ClientProject
+            ? Gate::forUser($user)->inspect('accessAsBuyer', $record)
+            : Response::deny();
     }
 
     public static function canCreate(): bool

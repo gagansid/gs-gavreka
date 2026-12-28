@@ -226,6 +226,7 @@ Seluruh perintah CLI operasional menyediakan nama generik `core:*` (dengan tetap
 | `php artisan core:check` | Pemeriksaan cepat kesiapan instalasi (key, DB, status master, aset, storage, Owner). |
 | `php artisan core:health --strict` | Pemeriksaan kesehatan operasional, keamanan sesi, antrean, log error, dan backup. |
 | `php artisan core:backup` | Backup privat SQLite / `mysqldump --no-tablespaces` + media + lampiran privat + drill verifikasi. |
+| `php artisan core:offsite-restore {arsip}` | Dekripsi arsip off-site (object key atau berkas `.zip.enc`) ke folder privat + cek manifest; data aktif tidak diubah. |
 | `php artisan core:queue-tick` | Pemroses antrean terprioritas ramah cron shared hosting + heartbeat worker. |
 | `php artisan core:client-project-tick` | Pemeliharaan terjadwal undangan, jatuh tempo tagihan, dan pengingat pembayaran. |
 | `php artisan core:publish-scheduled` | Menerbitkan konten terjadwal yang sudah jatuh tempo UTC. |
