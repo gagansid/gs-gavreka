@@ -1,0 +1,19 @@
+#!/bin/sh
+# Forced command of the GitHub Actions key. Accepts only `deploy <sha256> <version>` with the release on stdin.
+set -eu
+set -f
+
+refuse() {
+  echo "Hanya 'deploy <sha256> <versi>' yang diizinkan untuk kunci ini." >&2
+  exit 64
+}
+
+# shellcheck disable=SC2086 # word splitting is intended; globbing is off
+set -- ${SSH_ORIGINAL_COMMAND:-}
+[ "$#" -eq 3 ] && [ "$1" = deploy ] || refuse
+case "$2" in *[!0-9a-f]*) refuse ;; esac
+[ "${#2}" -eq 64 ] || refuse
+case "$3" in *[!0-9a-f-]*) refuse ;; esac
+[ "${#3}" -eq 22 ] || refuse
+
+exec sudo -n /usr/local/sbin/gavreka-deploy deploy "$2" "$3"

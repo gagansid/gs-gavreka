@@ -1,0 +1,165 @@
+#!/usr/bin/env bash
+# Root-side installer for Gavreka releases (installed to /usr/local/sbin by setup-ci.sh).
+#
+#   gavreka-deploy deploy <sha256> <version>   release on stdin; used by GitHub Actions
+#   gavreka-deploy rollback [version]          back to the previous (or given) release; database is not touched
+#   gavreka-deploy list                        releases on this server
+#
+# deploy: verify -> unpack -> back up the database -> cache -> migrate -> switch `current` -> health check.
+# The old release keeps serving until the switch; an unhealthy release is switched back.
+# stdout reaches the public Actions log, so command output goes only to $LOG.
+set -Eeuo pipefail
+umask 027
+export PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin LC_ALL=C
+
+BASE=/var/www/gavreka
+RELEASES="$BASE/releases"
+SHARED="$BASE/shared"
+APP_USER=gavreka
+FPM=php8.3-fpm
+LOG=/var/log/gavreka-deploy.log
+LOCK=/run/lock/gavreka-deploy.lock
+KEEP=5
+MAX_BYTES=$((200 * 1024 * 1024))
+VERSION_RE='^[0-9]{14}-[0-9a-f]{7}$'
+
+[[ "$EUID" -eq 0 ]] || { echo "Jalankan sebagai root" >&2; exit 1; }
+[[ -e "$LOG" ]] || install -m 0600 /dev/null "$LOG"
+
+say() { echo "$*"; echo "[$(date -u +%FT%TZ)] $*" >>"$LOG"; }
+die() { say "GAGAL: $*"; exit 1; }
+art() { # release-dir args...
+  local dir="$1"; shift
+  (cd "$dir" && runuser -u "$APP_USER" -- env VIEW_COMPILED_PATH="$dir/bootstrap/cache/views" php artisan "$@" --no-interaction) >>"$LOG" 2>&1 </dev/null
+}
+active() { if [[ -L "$BASE/current" ]]; then basename "$(readlink "$BASE/current")"; fi; }
+switch_to() {
+  rm -f "$BASE/current.next"
+  ln -s "releases/$1" "$BASE/current.next"
+  mv -Tf "$BASE/current.next" "$BASE/current"
+  systemctl reload "$FPM" # OPcache does not check timestamps
+}
+code() { curl -s -o /dev/null -m 10 -w '%{http_code}' --resolve "${1%%/*}:443:127.0.0.1" "https://$1" || true; }
+healthy() { # expected status of the public home page
+  local try page want got bad
+  for try in 1 2 3 4 5 6; do
+    bad=""
+    for page in gavreka.com/up gavreka.com/id admin.gavreka.com/login client.gavreka.com/login; do
+      want=200
+      if [[ "$page" == gavreka.com/id ]]; then want="$1"; fi
+      got="$(code "$page")"
+      if [[ "$got" != 200 && "$got" != "$want" ]]; then bad+=" $page=$got"; fi
+    done
+    [[ -n "$bad" ]] || return 0
+    sleep 2
+  done
+  say "Tidak sehat:$bad"
+  return 1
+}
+
+exec 9>"$LOCK"
+flock -n 9 || die "deploy lain sedang berjalan"
+
+case "${1:-}" in
+  list)
+    cur="$(active)"
+    for d in "$RELEASES"/*/; do
+      v="$(basename "$d")"
+      if [[ "$v" == "$cur" ]]; then echo "$v (aktif)"; else echo "$v"; fi
+    done
+    ;;
+
+  rollback)
+    cur="$(active)"
+    [[ -n "$cur" ]] || die "belum ada rilis aktif"
+    target="${2:-}"
+    if [[ -z "$target" ]]; then
+      for d in "$RELEASES"/*/; do
+        v="$(basename "$d")"
+        if [[ "$v" =~ $VERSION_RE && "$v" < "$cur" ]]; then target="$v"; fi
+      done
+      [[ -n "$target" ]] || die "tidak ada rilis sebelum $cur"
+    fi
+    [[ "$target" =~ $VERSION_RE && -f "$RELEASES/$target/artisan" ]] || die "rilis '$target' tidak ada"
+    was="$(code gavreka.com/id)"
+    switch_to "$target"
+    if ! healthy "$was"; then
+      switch_to "$cur"
+      die "rilis $target tidak sehat; kembali ke $cur"
+    fi
+    say "Rollback selesai: $target aktif. Database tidak diubah."
+    ;;
+
+  deploy)
+    [[ $# -eq 3 && "$2" =~ ^[0-9a-f]{64}$ && "$3" =~ $VERSION_RE ]] || die "argumen tidak valid"
+    sha="$2"; version="$3"; dir="$RELEASES/$version"
+    [[ -f "$SHARED/.env" ]] || die "$SHARED/.env belum ada"
+    [[ ! -e "$dir" ]] || die "rilis $version sudah ada"
+    prev="$(active)"
+    say "Deploy $version (aktif sekarang: ${prev:-tidak ada})"
+
+    # Receive outside the web tree, readable by root only.
+    work="$(mktemp -d /var/tmp/gavreka-deploy.XXXXXX)"
+    installed=false
+    finish() {
+      rm -rf "$work"
+      # A release that never went live is removed; the log keeps the reason.
+      if [[ "$installed" == false && -d "$dir" && "$(active)" != "$version" ]]; then rm -rf "$dir"; fi
+    }
+    trap finish EXIT
+    trap 'say "GAGAL di baris $LINENO; rincian di $LOG pada server"' ERR
+
+    head -c $((MAX_BYTES + 1)) >"$work/release.tar.gz"
+    [[ "$(stat -c %s "$work/release.tar.gz")" -le $MAX_BYTES ]] || die "paket terlalu besar"
+    echo "$sha  $work/release.tar.gz" | sha256sum -c --quiet - >>"$LOG" 2>&1 || die "checksum tidak cocok"
+    mkdir "$work/x"
+    tar -xzf "$work/release.tar.gz" -C "$work/x" --no-same-owner --no-same-permissions >>"$LOG" 2>&1 || die "paket rusak"
+    [[ -z "$(find "$work/x" ! -type f ! -type d -print -quit)" ]] || die "paket berisi link atau file khusus"
+    [[ -f "$work/x/artisan" && -f "$work/x/vendor/autoload.php" && -f "$work/x/public/build/manifest.json" ]] || die "paket tidak lengkap"
+    for f in .env storage public/storage; do [[ ! -e "$work/x/$f" ]] || die "paket tidak boleh berisi $f"; done
+
+    mv "$work/x" "$dir"
+    ln -s "$SHARED/.env" "$dir/.env"
+    ln -s "$SHARED/storage" "$dir/storage"
+    ln -s "$SHARED/storage/app/public" "$dir/public/storage"
+    # Compiled views live inside the release: they would otherwise be shared and break a rollback.
+    mkdir -p "$dir/bootstrap/cache/views"
+    chown -hR "$APP_USER:$APP_USER" "$dir"
+    chmod -R u+rwX,g+rX,g-w,o-rwx "$dir"
+
+    art "$dir" optimize || die "aplikasi tidak bisa disiapkan"
+    art "$dir" filament:optimize || die "komponen admin tidak bisa disiapkan"
+    was="$(code gavreka.com/id)"
+    if [[ -n "$prev" ]]; then
+      say "Backup database"
+      art "$RELEASES/$prev" gavreka:backup || die "backup gagal; rilis $prev tetap aktif"
+    fi
+    say "Migrasi database"
+    art "$dir" migrate --force || die "migrasi gagal; rilis $prev tetap aktif, periksa apakah sebagian migrasi sudah masuk"
+
+    say "Aktifkan $version"
+    switch_to "$version"
+    if ! healthy "$was"; then
+      if [[ -n "$prev" ]]; then
+        switch_to "$prev"
+        die "rilis baru tidak sehat; kembali ke $prev. Migrasi tidak dibatalkan"
+      fi
+      rm -f "$BASE/current"
+      die "rilis pertama tidak sehat; dinonaktifkan"
+    fi
+    installed=true
+    art "$dir" queue:restart || say "Peringatan: queue:restart gagal"
+
+    # Keep the newest releases plus the one just replaced.
+    mapfile -t old < <(find "$RELEASES" -mindepth 1 -maxdepth 1 -type d -printf '%f\n' | grep -E "$VERSION_RE" | sort -r | tail -n +$((KEEP + 1)))
+    for v in "${old[@]}"; do
+      if [[ "$v" != "$version" && "$v" != "$prev" ]]; then rm -rf "${RELEASES:?}/$v"; fi
+    done
+    say "Deploy $version selesai"
+    ;;
+
+  *)
+    echo "Pemakaian: gavreka-deploy deploy <sha256> <versi> | rollback [versi] | list" >&2
+    exit 64
+    ;;
+esac

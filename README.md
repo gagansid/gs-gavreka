@@ -74,5 +74,5 @@ Seluruh test PHPUnit berjalan terisolasi menggunakan SQLite `:memory:` tanpa men
 - [Arsitektur](docs/architecture/README.md) & [Spesifikasi](docs/SPEC.md)
 - [Proyek Klien & Pembayaran](docs/CLIENT-PROJECTS.md)
 - [Manajemen Antrean](docs/QUEUE-MANAGEMENT.md) & [Pelacakan Log Error](docs/ERROR-TRACKING.md)
-- [Operasional Lokal & Backup](docs/LOCAL-OPERATIONS.md) & [Deployment Rumahweb](docs/deployment/rumahweb.md)
+- [Operasional Lokal & Backup](docs/LOCAL-OPERATIONS.md) & [Deployment VPS](docs/deployment/vps.md) & [Deployment Rumahweb](docs/deployment/rumahweb.md)
 - [Panduan Admin](docs/ADMIN.md), [Standar UI Admin](docs/ADMIN-UI-STANDARD.md), & [Identitas Brand](docs/BRAND.md)
