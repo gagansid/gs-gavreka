@@ -469,3 +469,9 @@ Penyelesaian 3 fitur pendukung sekunder Core System serta finalisasi instalasi l
 - **Dependensi:** Composer dan npm diperbarui dalam batas versi yang ada; `composer audit` dan `npm audit` bersih. PHP minimum naik dari 8.2 ke 8.3 karena versi `openspout` yang sudah ditambal mensyaratkannya.
 - **Penyesuaian Filament 5.12:** izin lihat proyek di portal klien dipindah dari `canView()` ke `getViewAuthorizationResponse()` dengan aturan `accessAsBuyer` yang sama. `runWorkerTick()` mengembalikan scope request setelah worker selesai agar tombol "Proses antrean" tidak berakhir 404. Nama berkas Inter di `local-fonts.css` disesuaikan dengan rilis Filament yang terpasang.
 - **Verifikasi:** `composer validate --strict`, Pint, build Vite, 24 test UI JS, dan 352 test aplikasi (SQLite `:memory:`, empat salinan terisolasi) lolos. Pada MySQL 9.5 sementara: migrasi + seeder, satu baris `auth_login` per login, backup lewat socket, dan pemulihan arsip off-site ke database kosong berhasil. Pemeriksaan visual setelah pembaruan dependensi hanya mencakup beranda serta halaman login admin dan klien (desktop). Belum diuji: halaman dalam panel secara visual, bucket S3/R2 nyata, MySQL/MariaDB Rumahweb, dan CI.
+
+### Workflow Deploy `[DEPLOY]` — 28 Desember 2026
+
+- **`deploy.yml`:** PR berjudul `[DEPLOY] ...` yang di-merge ke `master` menjalankan pemeriksaan, build, lalu kirim ke VPS. Nonaktif sampai variable `DEPLOY_ENABLED` bernilai `true`.
+- **Skrip server (`scripts/deploy`):** rilis atomik, backup sebelum migrasi, cek kesehatan, dan rollback otomatis. Kunci CI hanya dapat mengirim rilis.
+- **Belum dilakukan:** pemasangan di VPS, pengisian secret GitHub, dan deploy sungguhan lewat workflow. Skrip server baru diuji dengan perintah tiruan. Panduan: `docs/deployment/vps.md`.

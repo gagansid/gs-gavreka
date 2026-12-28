@@ -1,0 +1,116 @@
+# Deploy Gavreka to the VPS when a commit landing on master carries a line starting with [DEPLOY]
+# (name the pull request "[DEPLOY] ..."). Setup and rollback: docs/deployment/vps.md.
+#
+# Off until the repository variable DEPLOY_ENABLED is "true".
+# GitHub Environment "production": secrets DEPLOY_SSH_KEY, DEPLOY_KNOWN_HOSTS; variable DEPLOY_HOST
+# (optional DEPLOY_PORT, DEPLOY_USER). This repository is public, and so are these logs.
+name: Deploy
+
+on:
+  push:
+    branches: [master]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  plan:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      deploy: ${{ steps.plan.outputs.deploy }}
+    steps:
+      - id: plan
+        # The commit message is untrusted text: it only reaches the shell through env.
+        env:
+          EVENT: ${{ github.event_name }}
+          REF: ${{ github.ref }}
+          MESSAGE: ${{ github.event.head_commit.message }}
+          ENABLED: ${{ vars.DEPLOY_ENABLED }}
+        run: |
+          set -euo pipefail
+          wanted=false
+          if [[ "$EVENT" == workflow_dispatch ]] || grep -qE '^\[DEPLOY\]' <<<"$MESSAGE"; then wanted=true; fi
+          if [[ "$REF" != refs/heads/master ]]; then
+            echo "::error::Deploy hanya boleh dari master"; exit 1
+          elif [[ "$wanted" == true && "$ENABLED" != true ]]; then
+            echo "::warning::Deploy diminta, tetapi variable DEPLOY_ENABLED belum 'true' (docs/deployment/vps.md)"
+            wanted=false
+          fi
+          echo "deploy=$wanted" | tee -a "$GITHUB_OUTPUT"
+
+  checks:
+    uses: ./.github/workflows/check.yml
+
+  build:
+    needs: [plan, checks]
+    if: needs.plan.outputs.deploy == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    outputs:
+      version: ${{ steps.package.outputs.version }}
+      sha256: ${{ steps.package.outputs.sha256 }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a # v2
+        with:
+          php-version: '8.3'
+          extensions: mbstring, intl, pdo_mysql, gd, exif, fileinfo, zip, dom
+          coverage: none
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: '22'
+          cache: npm
+      - run: composer install --no-dev --prefer-dist --optimize-autoloader --no-interaction --no-progress
+      - run: npm ci
+      - run: npm run build
+      - id: package
+        run: bash scripts/deploy/package.sh
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: gavreka-release
+          path: dist/release.tar.gz
+          retention-days: 7
+          if-no-files-found: error
+
+  # Separate job: third-party build scripts never run where the SSH key exists.
+  deploy:
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    environment:
+      name: production
+      url: https://gavreka.com
+    concurrency:
+      group: deploy-production
+      cancel-in-progress: false
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: gavreka-release
+      - name: Kirim ke VPS
+        env:
+          SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+          HOST: ${{ vars.DEPLOY_HOST }}
+          PORT: ${{ vars.DEPLOY_PORT || '22' }}
+          USER_NAME: ${{ vars.DEPLOY_USER || 'gavreka-ci' }}
+          SHA256: ${{ needs.build.outputs.sha256 }}
+          VERSION: ${{ needs.build.outputs.version }}
+        run: |
+          set -euo pipefail
+          for v in SSH_KEY KNOWN_HOSTS HOST; do
+            if [[ -z "${!v}" ]]; then echo "::error::$v belum diisi di environment production"; exit 1; fi
+          done
+          echo "$SHA256  release.tar.gz" | sha256sum -c -
+          install -d -m 0700 ~/.ssh
+          (umask 077; printf '%s\n' "$SSH_KEY" > ~/.ssh/deploy_key; printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts)
+          ssh -i ~/.ssh/deploy_key -p "$PORT" -o BatchMode=yes -o IdentitiesOnly=yes \
+            -o StrictHostKeyChecking=yes -o ConnectTimeout=20 -o ServerAliveInterval=15 \
+            "$USER_NAME@$HOST" "deploy $SHA256 $VERSION" < release.tar.gz
+      - name: Hapus kunci SSH
+        if: always()
+        run: rm -f ~/.ssh/deploy_key
